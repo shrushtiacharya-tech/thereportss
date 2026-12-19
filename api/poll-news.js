@@ -155,10 +155,12 @@ function supabase(env) {
   const url = (env.SUPABASE_URL || "").replace(/\/$/, "");
   const key = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || "";
   const headers = {
-    apikey: key,
-    Authorization: `Bearer ${key}`,
+    apikey: key.trim(),
     "Content-Type": "application/json",
   };
+  // Legacy service-role JWTs go in Authorization; new sb_secret_ keys
+  // are apikey-only and are rejected as Bearer tokens.
+  if (key.trim().startsWith("eyJ")) headers.Authorization = `Bearer ${key.trim()}`;
   return {
     configured: Boolean(url && key),
     async select(table, query) {

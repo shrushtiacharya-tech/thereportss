@@ -186,13 +186,13 @@ test("Gemini 404 on primary model falls back to next model and inserts draft", a
     // no deeper fallback is needed.
     assert.equal(geminiModelsTried[0], "gemini-2.5-flash");
     assert.ok(geminiModelsTried.includes("gemini-2.0-flash")); // fallback succeeded
-    assert.ok(!geminiModelsTried.includes("gemini-1.5-flash"));
+    assert.ok(!geminiModelsTried.includes("gemini-flash-latest")); // order: 2.5 -> 2.0 -> flash-latest -> 1.5
   } finally {
     globalThis.fetch = originalFetch;
   }
 });
 
-test("Gemini non-404 error surfaces Google message/status and does not fall back", async () => {
+test("Gemini non-fallback error surfaces Google message/status and does not fall back", async () => {
   const originalFetch = globalThis.fetch;
   const geminiModelsTried = [];
   globalThis.fetch = async (url) => {
@@ -301,14 +301,47 @@ test("working Gemini model is cached and reused within a run; 404 model not re-p
   }
 });
 
-test("Gemini call that hangs is aborted at the per-call timeout and reported, no fallback", async () => {
+test("Gemini 503 high demand falls back through models in order", async () => {
+  const originalFetch = globalThis.fetch;
+  const tried = [];
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes("generativelanguage.googleapis.com")) {
+      const model = decodeURIComponent(u.split("/models/")[1].split(":")[0]);
+      tried.push(model);
+      if (model === "gemini-2.5-flash" || model === "gemini-2.0-flash") {
+        return replyJson(503, { error: { code: 503, message: "This model is currently experiencing high demand.", status: "UNAVAILABLE" } });
+      }
+      return replyJson(200, geminiOk());
+    }
+    throw new Error("unexpected fetch " + u);
+  };
+  try {
+    const cluster = clusterItems(dedupeItems(normaliseCurrents(sample)))[0];
+    const state = createModelState();
+    const draft = await generateDraft({ GEMINI_API_KEY: "g" }, cluster, state);
+    assert.ok(draft.headline);
+    assert.deepEqual(tried, ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"]);
+    assert.equal(state.workingModel, "gemini-flash-latest");
+    // Overloaded models are not re-probed within the same run.
+    tried.length = 0;
+    await generateDraft({ GEMINI_API_KEY: "g" }, cluster, state);
+    assert.deepEqual(tried, ["gemini-flash-latest"]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Gemini call that hangs times out and falls back to next model", async () => {
   const originalFetch = globalThis.fetch;
   const tried = [];
   globalThis.fetch = async (url, options = {}) => {
     const u = String(url);
     if (u.includes("currentsapi.services")) return replyJson(200, sample);
     if (u.includes("generativelanguage.googleapis.com")) {
-      tried.push(decodeURIComponent(u.split("/models/")[1].split(":")[0]));
+      const model = decodeURIComponent(u.split("/models/")[1].split(":")[0]);
+      tried.push(model);
+      if (model !== "gemini-2.5-flash") return replyJson(200, geminiOk());
       // Hang until the AbortController in fetchJson fires.
       return new Promise((_, reject) => {
         options.signal.addEventListener("abort", () => {
@@ -319,7 +352,7 @@ test("Gemini call that hangs is aborted at the per-call timeout and reported, no
       });
     }
     if (u.includes("/rpc/poll_seen")) return replyJson(200, { hashes: [], slugs: [] });
-    if (u.includes("/rpc/poll_insert")) throw new Error("must not insert on Gemini timeout");
+    if (u.includes("/rpc/poll_insert")) return replyJson(200, { inserted: true, candidate_id: "c", draft_id: "d" });
     throw new Error("unexpected fetch " + u);
   };
   try {
@@ -327,15 +360,44 @@ test("Gemini call that hangs is aborted at the per-call timeout and reported, no
     const result = await runPoll({
       env: {
         NEWS_API_KEY: "k", GEMINI_API_KEY: "g", CRON_SECRET: "cron-test",
-        GEMINI_TIMEOUT_MS: "40", // test override; production default is 15000
+        GEMINI_TIMEOUT_MS: "40", GEMINI_FALLBACK_TIMEOUT_MS: "40", // test overrides; production defaults 20000/12000
       },
       dryRun: false,
     });
     assert.ok(Date.now() - started < 5000, "run must not hang on a stuck Gemini call");
+    assert.ok(result.inserted >= 1); // fallback model produced the draft
+    assert.ok(tried.includes("gemini-2.0-flash")); // timeout triggered model fallback
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Gemini unavailable on every model reports all models tried, inserts nothing", async () => {
+  const originalFetch = globalThis.fetch;
+  const tried = [];
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes("currentsapi.services")) return replyJson(200, sample);
+    if (u.includes("generativelanguage.googleapis.com")) {
+      tried.push(decodeURIComponent(u.split("/models/")[1].split(":")[0]));
+      return replyJson(503, { error: { code: 503, message: "high demand", status: "UNAVAILABLE" } });
+    }
+    if (u.includes("/rpc/poll_seen")) return replyJson(200, { hashes: [], slugs: [] });
+    if (u.includes("/rpc/poll_insert")) throw new Error("must not insert when Gemini is unavailable");
+    throw new Error("unexpected fetch " + u);
+  };
+  try {
+    const result = await runPoll({
+      env: { NEWS_API_KEY: "k", GEMINI_API_KEY: "g", CRON_SECRET: "cron-test" },
+      dryRun: false,
+    });
     assert.equal(result.inserted, 0);
     assert.ok(result.errors.length >= 1);
-    assert.match(result.errors[0].error, /Timeout after 40ms fetching generativelanguage\.googleapis\.com/);
-    assert.ok(tried.every((m) => m === "gemini-2.5-flash")); // timeout does not trigger model fallback
+    assert.match(result.errors[0].error, /Gemini unavailable on all models/);
+    assert.match(result.errors[0].error, /UNAVAILABLE/);
+    for (const m of ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest", "gemini-1.5-flash"]) {
+      assert.ok(tried.includes(m), `expected ${m} to be tried`);
+    }
   } finally {
     globalThis.fetch = originalFetch;
   }

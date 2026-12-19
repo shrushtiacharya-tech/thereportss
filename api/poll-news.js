@@ -55,7 +55,9 @@ async function fetchJson(url, options = {}, timeoutMs = 12000) {
     let data = null;
     try { data = text ? JSON.parse(text) : null; } catch { /* non-JSON body */ }
     if (!res.ok) {
-      const err = new Error(`HTTP ${res.status}`);
+      const detail = data?.message || data?.msg || data?.error || "";
+      const host = (() => { try { return new URL(url).host; } catch { return ""; } })();
+      const err = new Error(`HTTP ${res.status} from ${host}${detail ? `: ${String(detail).slice(0, 160)}` : ""}`);
       err.status = res.status;
       throw err;
     }

@@ -56,7 +56,15 @@ test("clustering merges same story across sources and flags cross-check", () => 
 test("validateDraft enforces shape and category whitelist", () => {
   const cluster = clusterItems(dedupeItems(normaliseCurrents(sample)))[0];
   const draft = validateDraft({
-    headline: "Satellite launched", summary: "Summary.", body: ["One.", "Two."],
+    headline: "Satellite launched", summary: "Summary.", body: [
+  "India has launched a new satellite mission from the Satish Dhawan Space Centre at Sriharikota, according to reports from two outlets covering the event, marking another step in the country's expanding space programme and its ambitions in orbit.",
+  "The launch vehicle lifted off carrying the satellite towards its intended orbit, with officials monitoring the flight from mission control as the stages separated in sequence and the spacecraft was placed on its planned trajectory, reports said.",
+  "Scientists associated with the mission said the satellite is expected to support communications and observation work once it is fully operational, and that initial health checks on the spacecraft would be carried out over the coming days before regular operations begin.",
+  "The mission follows a series of recent launches by the Indian Space Research Organisation, which has been increasing the pace of its programme while also preparing for more ambitious human spaceflight and deep-space missions in the years ahead, according to reports.",
+  "Reactions to the launch were positive, with officials describing it as a demonstration of India's growing capability in space technology and a boost for the domestic industry that supplies components and services to the programme.",
+  "What happens next will depend on the satellite reaching its final orbit and passing its commissioning tests, after which it is expected to enter service; further official updates on its status are awaited.",
+  "This report is based on the linked sources and is pending editor verification against the originals before publication.",
+],
     category: "Nonsense", slug: "Satellite Launched!", meta_title: "x".repeat(90),
     meta_description: "y".repeat(200), tags: ["ISRO"], image_prompt: "illustration",
   }, cluster);
@@ -106,7 +114,15 @@ test("full run inserts candidate + pending draft via stubbed Supabase/Gemini", a
       return reply({ candidates: [{ content: { parts: [{ text: JSON.stringify({
         headline: "India launches satellite mission from Sriharikota",
         summary: "India has launched a satellite mission, according to reports.",
-        body: ["Para one.", "Para two.", "Pending editor verification against the linked sources."],
+        body: [
+  "India has launched a new satellite mission from the Satish Dhawan Space Centre at Sriharikota, according to reports from two outlets covering the event, marking another step in the country's expanding space programme and its ambitions in orbit.",
+  "The launch vehicle lifted off carrying the satellite towards its intended orbit, with officials monitoring the flight from mission control as the stages separated in sequence and the spacecraft was placed on its planned trajectory, reports said.",
+  "Scientists associated with the mission said the satellite is expected to support communications and observation work once it is fully operational, and that initial health checks on the spacecraft would be carried out over the coming days before regular operations begin.",
+  "The mission follows a series of recent launches by the Indian Space Research Organisation, which has been increasing the pace of its programme while also preparing for more ambitious human spaceflight and deep-space missions in the years ahead, according to reports.",
+  "Reactions to the launch were positive, with officials describing it as a demonstration of India's growing capability in space technology and a boost for the domestic industry that supplies components and services to the programme.",
+  "What happens next will depend on the satellite reaching its final orbit and passing its commissioning tests, after which it is expected to enter service; further official updates on its status are awaited.",
+  "This report is based on the linked sources and is pending editor verification against the originals before publication.",
+],
         category: "India", slug: "india-satellite-launch",
         meta_title: "India satellite launch | The Reports",
         meta_description: "India launches a satellite mission from Sriharikota.",
@@ -148,7 +164,15 @@ test("full run inserts candidate + pending draft via stubbed Supabase/Gemini", a
 const geminiOk = () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({
   headline: "India launches satellite mission from Sriharikota",
   summary: "India has launched a satellite mission, according to reports.",
-  body: ["Para one.", "Para two.", "Pending editor verification against the linked sources."],
+  body: [
+  "India has launched a new satellite mission from the Satish Dhawan Space Centre at Sriharikota, according to reports from two outlets covering the event, marking another step in the country's expanding space programme and its ambitions in orbit.",
+  "The launch vehicle lifted off carrying the satellite towards its intended orbit, with officials monitoring the flight from mission control as the stages separated in sequence and the spacecraft was placed on its planned trajectory, reports said.",
+  "Scientists associated with the mission said the satellite is expected to support communications and observation work once it is fully operational, and that initial health checks on the spacecraft would be carried out over the coming days before regular operations begin.",
+  "The mission follows a series of recent launches by the Indian Space Research Organisation, which has been increasing the pace of its programme while also preparing for more ambitious human spaceflight and deep-space missions in the years ahead, according to reports.",
+  "Reactions to the launch were positive, with officials describing it as a demonstration of India's growing capability in space technology and a boost for the domestic industry that supplies components and services to the programme.",
+  "What happens next will depend on the satellite reaching its final orbit and passing its commissioning tests, after which it is expected to enter service; further official updates on its status are awaited.",
+  "This report is based on the linked sources and is pending editor verification against the originals before publication.",
+],
   category: "India", slug: "india-satellite-launch",
   meta_title: "India satellite launch | The Reports",
   meta_description: "India launches a satellite mission from Sriharikota.",
@@ -432,5 +456,45 @@ test("findCommonsImage fail-soft: errors and unlicensed images return null", asy
   globalThis.fetch = async () => { throw new Error("network down"); };
   try {
     assert.equal(await findCommonsImage("Any headline here"), null);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("validateDraft rejects stub-length bodies (2-line news)", () => {
+  const cluster = clusterItems(dedupeItems(normaliseCurrents(sample)))[0];
+  assert.throws(() => validateDraft({
+    headline: "Short", summary: "Summary.", body: ["One line.", "Two lines."],
+    category: "India", slug: "short", tags: ["India"],
+  }, cluster), /too short/);
+  assert.throws(() => validateDraft({
+    headline: "Short", summary: "Summary.",
+    body: ["a".repeat(300), "b".repeat(300), "c".repeat(300), "d".repeat(300)],
+    category: "India", slug: "short2", tags: ["India"],
+  }, cluster), /too short/); // 4 paragraphs even at 1200 chars
+});
+
+test("too-short Gemini draft retries on the next model", async () => {
+  const originalFetch = globalThis.fetch;
+  const tried = [];
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes("generativelanguage.googleapis.com")) {
+      const model = decodeURIComponent(u.split("/models/")[1].split(":")[0]);
+      tried.push(model);
+      if (model === "gemini-2.5-flash") {
+        return replyJson(200, { candidates: [{ content: { parts: [{ text: JSON.stringify({
+          headline: "Stub", summary: "Summary.", body: ["Only one line.", "And another."],
+          category: "India", slug: "stub", tags: ["India"],
+        }) }] } }] });
+      }
+      return replyJson(200, geminiOk());
+    }
+    throw new Error("unexpected fetch " + u);
+  };
+  try {
+    const cluster = clusterItems(dedupeItems(normaliseCurrents(sample)))[0];
+    const draft = await generateDraft({ GEMINI_API_KEY: "g" }, cluster, createModelState());
+    assert.ok(draft.body.length >= 5);
+    assert.ok(draft.body.join("").length >= 1200);
+    assert.deepEqual(tried, ["gemini-2.5-flash", "gemini-2.0-flash"]);
   } finally { globalThis.fetch = originalFetch; }
 });

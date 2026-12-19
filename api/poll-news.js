@@ -258,18 +258,28 @@ Strict rules:
 - Never copy sentences or phrasing from the supplied material; write entirely in your own words.
 - Never invent facts, quotes, numbers, names, dates or outcomes. If the facts are thin or uncertain, say what is not yet known and attribute claims ("according to reports", naming the outlet where given).
 - Neutral, serious newspaper tone. No sensationalism, no clickbait.
-- 3-5 short body paragraphs. The final paragraph must note that the report is based on the linked sources and is pending editor verification against the originals.
+- Write a FULL news article: 6-8 substantial body paragraphs (at least 1200 characters of body text in total), structured as: (1) lead paragraph with the key development, (2-3) the reported details with attribution, (4) background/context from the supplied facts, (5) reactions, significance or what it means, (6) what happens next / what is not yet known. Never submit a 2-3 line summary as the body. Where facts are thin, expand with attributed context and clearly flagged uncertainty — never invented detail.
+- The final paragraph must note that the report is based on the linked sources and is pending editor verification against the originals.
 - image_prompt: an editorial ILLUSTRATION concept only, no real people, no recognisable faces, no text, never a fake photograph of a real event.
 Reply with ONLY valid JSON in exactly this shape:
-{"headline":"...","summary":"2-3 sentences","body":["para1","para2","para3"],"category":"India|World|Business|Technology|Sports|Entertainment|Opinion","slug":"kebab-case","meta_title":"<=60 chars","meta_description":"<=155 chars","tags":["..."],"image_prompt":"..."}`;
+{"headline":"...","summary":"2-3 sentences","body":["para1","para2","para3","para4","para5","para6"],"category":"India|World|Business|Technology|Sports|Entertainment|Opinion","slug":"kebab-case","meta_title":"<=60 chars","meta_description":"<=155 chars","tags":["..."],"image_prompt":"..."}`;
 
 export function validateDraft(raw, cluster) {
   if (!raw || typeof raw !== "object") throw new Error("Gemini returned no draft object");
   const headline = String(raw.headline || "").trim();
   const summary = String(raw.summary || "").trim();
-  const body = (Array.isArray(raw.body) ? raw.body : [])
-    .map((p) => String(p || "").trim()).filter(Boolean).slice(0, 6);
-  if (!headline || !summary || body.length < 2) throw new Error("Gemini draft missing headline/summary/body");
+  const rawBody = typeof raw.body === "string" ? raw.body.split(/\n\s*\n/) : (Array.isArray(raw.body) ? raw.body : []);
+  const body = rawBody
+    .map((p) => String((p && typeof p === "object" ? (p.p ?? p.text ?? "") : p) || "").trim())
+    .filter(Boolean).slice(0, 8);
+  if (!headline || !summary || !body.length) throw new Error("Gemini draft missing headline/summary/body");
+  const bodyChars = body.reduce((n, p) => n + p.length, 0);
+  if (body.length < 5 || bodyChars < 1200) {
+    const err = new Error(
+      `Gemini draft body too short (${body.length} paragraphs, ${bodyChars} chars; need >=5 paragraphs and >=1200 chars)`);
+    err.code = "DRAFT_TOO_SHORT";
+    throw err;
+  }
   const category = CATEGORIES.includes(raw.category) ? raw.category : cluster.category;
   const tags = (Array.isArray(raw.tags) ? raw.tags : [])
     .map((t) => String(t).trim()).filter(Boolean).slice(0, 8);
@@ -337,7 +347,7 @@ export async function generateDraft(env, cluster, modelState = createModelState(
       role: "user",
       parts: [{ text: JSON.stringify({ category_hint: cluster.category, cross_checked: cluster.crossChecked, sources: facts }) }],
     }],
-    generationConfig: { temperature: 0.25, maxOutputTokens: 1800, responseMimeType: "application/json" },
+    generationConfig: { temperature: 0.25, maxOutputTokens: 2600, responseMimeType: "application/json" },
   });
   const models = geminiModels(env);
   // Start from the model already proven to work in this run, if any.
@@ -377,10 +387,21 @@ export async function generateDraft(env, cluster, modelState = createModelState(
     }
     const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
     if (!text) throw new Error("Gemini returned empty response");
-    modelState.workingModel = model; // cache for the rest of this run
-    return validateDraft(JSON.parse(text), cluster);
+    try {
+      const draft = validateDraft(JSON.parse(text), cluster);
+      modelState.workingModel = model; // cache for the rest of this run
+      return draft;
+    } catch (err) {
+      // A stub-length article is not publishable: retry on the next model
+      // instead of inserting a 2-line draft into the editor queue.
+      if (err?.code !== "DRAFT_TOO_SHORT") throw err;
+      lastErr = err;
+      continue;
+    }
   }
-  throw new Error(`Gemini unavailable on all models (tried ${models.join(", ")}): ${lastErr?.message || "no model responded"}`);
+  throw new Error(lastErr?.code === "DRAFT_TOO_SHORT"
+    ? `Gemini draft too short on all models (tried ${models.join(", ")}): ${lastErr.message}`
+    : `Gemini unavailable on all models (tried ${models.join(", ")}): ${lastErr?.message || "no model responded"}`);
 }
 
 /* ---------------- handler ---------------- */

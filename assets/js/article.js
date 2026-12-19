@@ -20,6 +20,12 @@
   }
 
   function render(story, pool) {
+    // DB stories must show a photo hero too: apply the licensed
+    // representative-photo fallback if the row has no image of its own.
+    if (TR.withPhotoFallback) story = TR.withPhotoFallback(story);
+    pool = (pool || []).map(function (s) {
+      return TR.withPhotoFallback ? TR.withPhotoFallback(s) : s;
+    });
     var canonical = "https://www.thereports.co.in/article.html?id=" +
       encodeURIComponent(story.slug || story.id);
     var description = story.metaDescription || story.summary || "";
@@ -33,6 +39,7 @@
     setMeta('meta[property="og:title"]', story.headline);
     setMeta('meta[property="og:description"]', description);
     setMeta('meta[property="og:url"]', canonical);
+    if (story.imageUrl) setMeta('meta[property="og:image"]', story.imageUrl);
     setMeta('meta[name="twitter:title"]', story.headline);
     setMeta('meta[name="twitter:description"]', description);
     var canonEl = document.querySelector('link[rel="canonical"]');
@@ -67,7 +74,14 @@
       return '<a href="' + esc(s.url) + '" rel="noopener" target="_blank">' + esc(s.name) + "</a>";
     }).join(", ");
 
-    var body = (story.body || []).map(function (p) { return "<p>" + esc(p) + "</p>"; }).join("");
+    var bodyItems = TR.normalizeBody ? TR.normalizeBody(story.body) : (story.body || []);
+    var body = bodyItems.map(function (item) {
+      if (item && typeof item === "object" && item.h != null) {
+        return "<h2>" + esc(item.h) + "</h2>";
+      }
+      var text = item && typeof item === "object" ? (item.p != null ? item.p : "") : item;
+      return text ? "<p>" + esc(text) + "</p>" : "";
+    }).join("");
 
     document.getElementById("article-root").innerHTML =
       '<p class="eyebrow">' + esc(story.category || "News") + "</p>" +

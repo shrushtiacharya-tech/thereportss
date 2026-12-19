@@ -1,0 +1,136 @@
+// Offline tests for api/poll-news.js — no real keys, stubbed fetch.
+// Run: node --test pipeline/poll-news-endpoint.test.mjs
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import handler, {
+  isAuthorized, normaliseCurrents, dedupeItems, clusterItems, validateDraft, runPoll,
+} from "../api/poll-news.js";
+
+const now = new Date().toISOString();
+const sample = {
+  news: [
+    { title: "India launches new satellite mission from Sriharikota", description: "ISRO launched a satellite.", url: "https://example-a.com/sat", author: "Wire A", published: now, category: ["india"] },
+    { title: "India launches satellite mission from Sriharikota spaceport", description: "A satellite was launched.", url: "https://example-b.com/sat", author: "Wire B", published: now, category: ["india"] },
+    { title: "India launches new satellite mission from Sriharikota", description: "duplicate", url: "https://example-a.com/sat", author: "Wire A", published: now },
+    { title: "Local council debates park benches", description: "Benches.", url: "https://example-c.com/benches", author: "Wire C", published: now },
+  ],
+};
+
+test("auth accepts bearer and x-cron-secret, rejects others", () => {
+  assert.equal(isAuthorized({ headers: { authorization: "Bearer s3cret" } }, "s3cret"), true);
+  assert.equal(isAuthorized({ headers: { "x-cron-secret": "s3cret" } }, "s3cret"), true);
+  assert.equal(isAuthorized({ headers: { authorization: "Bearer wrong" } }, "s3cret"), false);
+  assert.equal(isAuthorized({ headers: {} }, "s3cret"), false);
+  assert.equal(isAuthorized({ headers: { authorization: "Bearer s3cret" } }, ""), false);
+});
+
+test("handler rejects unauthenticated requests with 401", async () => {
+  process.env.CRON_SECRET = "s3cret";
+  let status; let body;
+  const res = { status(c) { status = c; return { json(b) { body = b; } }; } };
+  await handler({ method: "POST", url: "/api/poll-news", headers: {} }, res);
+  assert.equal(status, 401);
+  assert.equal(body.ok, false);
+});
+
+test("normalise + dedupe drops exact duplicates and seen hashes", () => {
+  const items = normaliseCurrents(sample);
+  assert.equal(items.length, 4);
+  const fresh = dedupeItems(items);
+  assert.equal(fresh.length, 3);
+  const again = dedupeItems(items, new Set(fresh.map((i) => i.hash)));
+  assert.equal(again.length, 0);
+});
+
+test("clustering merges same story across sources and flags cross-check", () => {
+  const clusters = clusterItems(dedupeItems(normaliseCurrents(sample)));
+  const sat = clusters.find((c) => c.lead.title.includes("satellite"));
+  assert.ok(sat);
+  assert.equal(sat.sourceCount, 2);
+  assert.equal(sat.crossChecked, true);
+  assert.ok(sat.score > 50);
+  assert.equal(clusters[0], sat); // India relevance + cross-check ranks first
+});
+
+test("validateDraft enforces shape and category whitelist", () => {
+  const cluster = clusterItems(dedupeItems(normaliseCurrents(sample)))[0];
+  const draft = validateDraft({
+    headline: "Satellite launched", summary: "Summary.", body: ["One.", "Two."],
+    category: "Nonsense", slug: "Satellite Launched!", meta_title: "x".repeat(90),
+    meta_description: "y".repeat(200), tags: ["ISRO"], image_prompt: "illustration",
+  }, cluster);
+  assert.equal(draft.category, cluster.category);
+  assert.equal(draft.slug, "satellite-launched");
+  assert.ok(draft.meta_title.length <= 60);
+  assert.ok(draft.meta_description.length <= 155);
+  assert.throws(() => validateDraft({ headline: "", summary: "", body: [] }, cluster));
+});
+
+test("dry run with stubbed fetch returns candidates and writes nothing", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url) => {
+    calls.push(String(url));
+    return { ok: true, status: 200, text: async () => JSON.stringify(sample) };
+  };
+  try {
+    const result = await runPoll({ env: { NEWS_API_KEY: "test-key" }, dryRun: true });
+    assert.equal(result.ok, true);
+    assert.equal(result.dryRun, true);
+    assert.ok(result.candidates.length >= 1);
+    assert.ok(calls.every((u) => u.includes("currentsapi.services")));
+    assert.ok(!JSON.stringify(result).includes("test-key"));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("full run inserts candidate + pending draft via stubbed Supabase/Gemini", async () => {
+  const originalFetch = globalThis.fetch;
+  const posts = [];
+  globalThis.fetch = async (url, options = {}) => {
+    const u = String(url);
+    const reply = (obj) => ({ ok: true, status: 200, text: async () => JSON.stringify(obj) });
+    if (u.includes("currentsapi.services")) return reply(sample);
+    if (u.includes("generativelanguage.googleapis.com")) {
+      return reply({ candidates: [{ content: { parts: [{ text: JSON.stringify({
+        headline: "India launches satellite mission from Sriharikota",
+        summary: "India has launched a satellite mission, according to reports.",
+        body: ["Para one.", "Para two.", "Pending editor verification against the linked sources."],
+        category: "India", slug: "india-satellite-launch",
+        meta_title: "India satellite launch | The Reports",
+        meta_description: "India launches a satellite mission from Sriharikota.",
+        tags: ["ISRO", "India"], image_prompt: "Editorial illustration of a rocket launch, no text, no real people",
+      }) }] } }] });
+    }
+    if (u.includes("/rest/v1/")) {
+      if ((options.method || "GET") === "POST") {
+        posts.push({ url: u, body: JSON.parse(options.body) });
+        return reply([{ id: "row-id" }]);
+      }
+      return reply([]);
+    }
+    throw new Error("unexpected fetch " + u);
+  };
+  try {
+    const result = await runPoll({
+      env: {
+        NEWS_API_KEY: "k", GEMINI_API_KEY: "g",
+        SUPABASE_URL: "https://example.supabase.co", SUPABASE_SECRET_KEY: "sb_secret_test",
+      },
+      dryRun: false,
+    });
+    assert.equal(result.ok, true);
+    assert.ok(result.inserted >= 1);
+    const candidate = posts.find((p) => p.url.includes("/candidates"));
+    const draft = posts.find((p) => p.url.includes("/drafts"));
+    assert.ok(candidate && draft);
+    assert.equal(candidate.body.summary, null); // Currents text never stored
+    assert.equal(draft.body.status, "pending");
+    assert.equal(draft.body.ai_assisted, true);
+    assert.ok(Array.isArray(draft.body.sources) && draft.body.sources.length >= 1);
+    assert.ok(!JSON.stringify(result).includes("sb_secret_test"));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

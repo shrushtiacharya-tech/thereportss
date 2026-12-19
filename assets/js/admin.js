@@ -11,6 +11,7 @@
   var esc = TR.esc;
   var sb = TR.supabase();
   var editingId = null;
+  var editingPublishedId = null;
   var busy = false;
   var drafts = [];       // all drafts, newest first
   var published = [];    // stories rows, newest first
@@ -58,11 +59,14 @@
   /* ---------- rendering ---------- */
 
   function draftCard(d) {
-    var sources = (d.sources || []).map(function (s) {
-      return '<li><a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.name) + "</a></li>";
+    var normSources = TR.normalizeSources ? TR.normalizeSources(d.sources) : (d.sources || []);
+    var sources = normSources.map(function (s) {
+      return s.url
+        ? '<li><a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.name) + "</a></li>"
+        : "<li>" + esc(s.name) + "</li>";
     }).join("");
     var cross = d.cross_checked
-      ? '<span class="badge ok">Cross-checked · ' + (d.sources || []).length + " sources</span>"
+      ? '<span class="badge ok">Cross-checked · ' + normSources.length + " sources</span>"
       : '<span class="badge warn">Needs cross-check · single source</span>';
 
     var editForm = "";
@@ -123,12 +127,34 @@
     var pub = document.getElementById("published-list");
     pub.innerHTML = published.length
       ? published.map(function (s) {
+          var editForm = "";
+          if (editingPublishedId === s.id) {
+            editForm =
+              '<form class="edit-form" data-edit-published-form="' + esc(s.id) + '">' +
+              '<label>Headline<input name="headline" value="' + esc(s.headline) + '" required></label>' +
+              '<label>Summary<textarea name="summary" rows="3" required>' + esc(s.summary) + "</textarea></label>" +
+              '<label>Body (one paragraph per blank line; ## for a heading)<textarea name="body" rows="14" required>' +
+                esc(bodyToText(s.body)) + "</textarea></label>" +
+              '<label>Category<select name="category">' +
+                ["India", "World", "Business", "Technology", "Sports", "Entertainment", "Opinion"].map(function (c) {
+                  return '<option' + (c === s.category ? " selected" : "") + ">" + c + "</option>";
+                }).join("") + "</select></label>" +
+              '<label>Tags (comma separated)<input name="tags" value="' + esc((s.tags || []).join(", ")) + '"></label>' +
+              '<label>Image URL (optional — images are not displayed on the site yet; ' +
+                'this is saved for when you add your own)<input name="imageUrl" value="' +
+                esc(s.image_url || "") + '"></label>' +
+              '<div class="actions"><button type="submit" class="btn-approve">Save changes</button>' +
+              '<button type="button" class="btn-ghost" data-action="cancel-edit-published" data-id="' +
+              esc(s.id) + '">Cancel</button></div></form>';
+          }
           return '<article class="draft"><p class="eyebrow">' + esc(s.category) + "</p>" +
             '<h3><a href="article.html?id=' + encodeURIComponent(s.slug) + '">' + esc(s.headline) + "</a></h3>" +
             '<p class="summary">' + esc(s.summary) + "</p>" +
             '<p><span class="badge ok">Published ' + esc(fmt(s.published_at)) + "</span></p>" +
-            '<div class="actions"><button class="btn-reject" data-action="unpublish" data-id="' + esc(s.id) +
-            '">Unpublish</button></div></article>';
+            '<div class="actions">' +
+            '<button class="btn-ghost" data-action="edit-published" data-id="' + esc(s.id) + '">Edit</button>' +
+            '<button class="btn-reject" data-action="unpublish" data-id="' + esc(s.id) +
+            '">Unpublish</button></div>' + editForm + "</article>";
         }).join("")
       : '<p class="empty">No stories in the database yet. Approved stories will be listed here and on the homepage.</p>';
   }
@@ -257,9 +283,34 @@
     else if (action === "unpublish") unpublish(id);
     else if (action === "edit") { editingId = id; render(); }
     else if (action === "cancel-edit") { editingId = null; render(); }
+    else if (action === "edit-published") { editingPublishedId = id; render(); }
+    else if (action === "cancel-edit-published") { editingPublishedId = null; render(); }
   });
 
   document.addEventListener("submit", function (e) {
+    var pubForm = e.target.closest("[data-edit-published-form]");
+    if (pubForm) {
+      e.preventDefault();
+      var pubId = pubForm.getAttribute("data-edit-published-form");
+      var pfd = new FormData(pubForm);
+      var pubPatch = {
+        headline: pfd.get("headline").trim(),
+        summary: pfd.get("summary").trim(),
+        body: textToBody(pfd.get("body")),
+        category: pfd.get("category"),
+        tags: pfd.get("tags").split(",").map(function (t) { return t.trim(); }).filter(Boolean),
+        image_url: pfd.get("imageUrl").trim() || null,
+        updated_at: new Date().toISOString()
+      };
+      guard(
+        sb.from("stories").update(pubPatch).eq("id", pubId)
+          .then(function (res) {
+            if (res.error) throw new Error("save failed: " + res.error.message);
+          }).then(function () { editingPublishedId = null; }),
+        "Published story updated."
+      );
+      return;
+    }
     var form = e.target.closest("[data-edit-form]");
     if (!form) return;
     e.preventDefault();

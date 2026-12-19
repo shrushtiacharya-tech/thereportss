@@ -6,7 +6,7 @@
 <title>Editorial Approval Queue | The Reports</title>
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/css/styles.css?v=8">
+<link rel="stylesheet" href="assets/css/styles.css?v=9">
 </head>
 <body>
 <header>
@@ -32,42 +32,34 @@
   <!-- Signed out: editor login only -->
   <section id="auth-view" hidden>
     <div class="admin-note">
-      This is the editor-only newsroom. Sign in with the editor email and
-      password, or ask for a one-time magic link by email. Only the editor
-      account can open the approval queue.
+      Editor sign-in. Only the editor account can open the approval queue.
     </div>
     <form id="login-form" class="edit-form" style="max-width:480px">
-      <label>Editor email
+      <label>Email
         <input name="email" type="email" autocomplete="email" required>
       </label>
-      <div class="actions">
-        <button type="submit" class="btn-approve" id="login-btn">Email me a magic link</button>
-      </div>
-      <p id="login-status" role="status" aria-live="polite"></p>
-    </form>
-    <form id="password-form" class="edit-form" style="max-width:480px">
-      <p style="margin:0">Already set a password? Sign in with the editor
-      email above and your password:</p>
       <label>Password
         <input name="password" type="password" autocomplete="current-password" required>
       </label>
       <div class="actions">
-        <button type="submit" class="btn-approve" id="password-btn">Sign in with password</button>
+        <button type="submit" class="btn-approve" id="password-btn">Sign in</button>
+        <button type="button" class="btn-ghost" id="magic-btn">Email me a sign-in link</button>
       </div>
-      <p id="password-status" role="status" aria-live="polite"></p>
+      <p id="login-status" role="status" aria-live="polite"></p>
     </form>
-    <form id="otp-form" class="edit-form" style="max-width:480px">
-      <p style="margin:0">Link not opening in this browser? If the email
-      contains a 6-digit code, enter it here instead:</p>
-      <label>6-digit code
-        <input name="code" type="text" inputmode="numeric" autocomplete="one-time-code"
-               pattern="[0-9]*" maxlength="6" placeholder="123456" required>
-      </label>
-      <div class="actions">
-        <button type="submit" class="btn-approve" id="otp-btn">Verify code &amp; sign in</button>
-      </div>
-      <p id="otp-status" role="status" aria-live="polite"></p>
-    </form>
+    <details style="max-width:480px;margin-top:14px">
+      <summary style="cursor:pointer;font-size:14px;color:var(--muted)">Have a 6-digit code from the email?</summary>
+      <form id="otp-form" class="edit-form" style="margin-top:12px">
+        <label>6-digit code
+          <input name="code" type="text" inputmode="numeric" autocomplete="one-time-code"
+                 pattern="[0-9]*" maxlength="6" placeholder="123456" required>
+        </label>
+        <div class="actions">
+          <button type="submit" class="btn-approve" id="otp-btn">Verify code &amp; sign in</button>
+        </div>
+        <p id="otp-status" role="status" aria-live="polite"></p>
+      </form>
+    </details>
   </section>
 
   <!-- Signed in, but not the editor -->
@@ -110,9 +102,9 @@
 </footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="assets/js/config.js?v=8"></script>
-<script src="assets/js/data.js?v=8"></script>
-<script src="assets/js/admin.js?v=8"></script>
+<script src="assets/js/config.js?v=9"></script>
+<script src="assets/js/data.js?v=9"></script>
+<script src="assets/js/admin.js?v=9"></script>
 <script>
   // Last-resort fallback: if the session check never settles (CDN or
   // network hiccup), show the login form instead of hanging forever.

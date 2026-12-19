@@ -6,6 +6,7 @@
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+[hidden]{display:none!important}
 body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);line-height:1.5;overflow-x:hidden}
 a{color:inherit;text-decoration:none;overflow-wrap:break-word}
 a:hover{text-decoration:underline}
@@ -24,7 +25,6 @@ img,table{max-width:100%}
 .mainnav .wrap::-webkit-scrollbar{display:none}
 .mainnav a{padding:13px 14px;min-height:44px;display:flex;align-items:center;font:700 13.5px var(--sans);letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
 .mainnav a:hover{background:var(--wash);text-decoration:none}
-.mainnav a.admin-link{margin-left:auto;color:var(--accent)}
 
 /* Ticker */
 .ticker{display:flex;align-items:stretch;border-bottom:1px solid var(--rule);background:var(--wash)}
@@ -73,7 +73,6 @@ img,table{max-width:100%}
 .article .meta strong{color:var(--ink);text-transform:uppercase;letter-spacing:.04em;font-size:12.5px}
 .article .body{font-family:var(--serif);font-size:clamp(17.5px,4.6vw,19px);line-height:1.72;color:#1d1d1d}
 .article .body p{margin:0 0 20px;overflow-wrap:break-word}
-.article .body p:first-of-type::first-letter{font-size:2.9em;line-height:.85;float:left;padding:4px 10px 0 0;font-weight:700}
 .article .body h2{font-family:var(--serif);font-size:clamp(21px,5.4vw,24px);line-height:1.3;margin:30px 0 12px}
 .article .body h3{font-family:var(--sans);font-size:16px;text-transform:uppercase;letter-spacing:.05em;margin:26px 0 10px}
 .article .body blockquote{margin:24px 0;padding:4px 0 4px 18px;border-left:3px solid var(--accent);
@@ -189,3 +188,9 @@ footer li a{display:inline-block;padding:7px 0}
 .photo-label{font-weight:700}
 .photo-preview img{display:block;max-width:320px;width:100%;height:auto;border-radius:4px}
 .photo-none{color:#666;font-size:14px}
+
+.timestamp{font:600 11.5px var(--sans);letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:8px 0 0}
+.card .timestamp,.story .timestamp{margin-top:8px}
+.most-read .timestamp{margin-top:4px}
+.ticker-time{color:var(--accent);font-weight:700;font-size:12px;white-space:nowrap}
+footer .editor-login{font-size:12.5px;color:var(--muted)}

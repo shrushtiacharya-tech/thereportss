@@ -19,6 +19,17 @@
     }) + " IST";
   }
 
+  function stamp(s) {
+    var iso = s.publishedAt || s.updatedAt || "";
+    var d = new Date(iso);
+    if (isNaN(d)) return "";
+    var text = d.toLocaleString("en-IN", {
+      day: "numeric", month: "short", year: "numeric",
+      hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata"
+    }) + " IST";
+    return '<p class="timestamp"><time datetime="' + esc(iso) + '">' + esc(text) + "</time></p>";
+  }
+
   function render(story, pool) {
     var canonical = "https://www.thereports.co.in/article.html?id=" +
       encodeURIComponent(story.slug || story.id);
@@ -108,9 +119,13 @@
         return '<a href="index.html">' + esc(t) + "</a>";
       }).join("") + "</nav>";
 
-    var related = pool.filter(function (s) {
+    var others = (TR.dedupeStories ? TR.dedupeStories(pool) : pool).filter(function (s) {
       return (s.slug || s.id) !== (story.slug || story.id);
-    }).slice(0, 4);
+    });
+    var sameSection = others.filter(function (s) { return s.category === story.category; });
+    var related = (sameSection.length ? sameSection : others).slice(0, 4);
+    var relHead = document.getElementById("related-heading");
+    if (relHead) relHead.textContent = sameSection.length ? "Related Stories" : "More Stories";
     document.getElementById("related-cards").innerHTML = related.map(function (s) {
       var relPhoto = TR.dbPhoto ? TR.dbPhoto(s) : "";
       return '<article class="card">' +
@@ -118,7 +133,7 @@
           '" alt="' + esc(s.imageCaption || s.headline) + '" loading="lazy"></figure>' : "") +
         '<p class="eyebrow">' + esc(s.category) + "</p>" +
         '<h3><a href="article.html?id=' + encodeURIComponent(s.slug || s.id) + '">' + esc(s.headline) + "</a></h3>" +
-        "<p>" + esc(s.summary || "") + "</p></article>";
+        "<p>" + esc(s.summary || "") + "</p>" + stamp(s) + "</article>";
     }).join("");
   }
 

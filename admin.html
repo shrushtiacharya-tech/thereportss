@@ -90,5 +90,16 @@
 <script src="assets/js/config.js"></script>
 <script src="assets/js/data.js"></script>
 <script src="assets/js/admin.js"></script>
+<script>
+  // Last-resort fallback: if the session check never settles (CDN or
+  // network hiccup), show the login form instead of hanging forever.
+  setTimeout(function () {
+    var loading = document.getElementById("admin-loading");
+    if (loading && !loading.hidden) {
+      loading.hidden = true;
+      document.getElementById("auth-view").hidden = false;
+    }
+  }, 8000);
+</script>
 </body>
 </html>

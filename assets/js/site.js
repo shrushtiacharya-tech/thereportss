@@ -16,8 +16,17 @@
 
   function articleUrl(story) { return "article.html?id=" + encodeURIComponent(story.slug || story.id); }
   function imgPh(story, label) {
+    if (story.imageUrl) {
+      return '<img class="story-img" src="' + esc(story.imageUrl) + '" alt="' +
+        esc(story.imageCaption || story.headline || "News photograph") + '" loading="lazy">';
+    }
     return '<div class="ph" role="img" aria-label="' + esc(story.imageCaption || "AI-generated illustration") + '">' +
       esc(label || "AI-generated illustration") + "</div>";
+  }
+  function captionHtml(story) {
+    var cap = esc(story.imageCaption || "");
+    if (story.imageSourceUrl) cap += ' <a href="' + esc(story.imageSourceUrl) + '" rel="noopener" target="_blank">Source</a>';
+    return cap;
   }
   function card(s) {
     return '<article class="card">' + imgPh(s) +
@@ -53,7 +62,7 @@
         '<p class="standfirst">' + esc(lead.summary) + "</p>" +
         '<p class="byline">' + esc(lead.author) + "</p>" +
         "<figure>" + imgPh(lead, "Lead image — labelled AI-generated illustration") +
-        "<figcaption>" + esc(lead.imageCaption) + "</figcaption></figure>";
+        "<figcaption>" + captionHtml(lead) + "</figcaption></figure>";
     }
 
     var secondary = document.getElementById("secondary-stories");

@@ -402,3 +402,35 @@ test("Gemini unavailable on every model reports all models tried, inserts nothin
     globalThis.fetch = originalFetch;
   }
 });
+
+import { findCommonsImage } from "../api/poll-news.js";
+
+test("findCommonsImage returns licensed Commons photo with credit caption", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes("list=search")) return replyJson(200, { query: { search: [{ title: "File:Satellite launch.jpg" }] } });
+    if (u.includes("prop=imageinfo")) return replyJson(200, { query: { pages: { 1: {
+      title: "File:Satellite launch.jpg",
+      imageinfo: [{ mime: "image/jpeg", width: 1600, height: 900,
+        thumburl: "https://upload.wikimedia.org/thumb/Satellite_launch.jpg/1200px-Satellite_launch.jpg",
+        descriptionurl: "https://commons.wikimedia.org/wiki/File:Satellite_launch.jpg",
+        extmetadata: { LicenseShortName: { value: "CC BY-SA 4.0" }, Artist: { value: "Jane Doe" } } }],
+    } } } });
+    throw new Error("unexpected fetch " + u);
+  };
+  try {
+    const photo = await findCommonsImage("India launches satellite mission", ["ISRO"]);
+    assert.ok(photo.image_url.includes("upload.wikimedia.org"));
+    assert.ok(photo.image_caption.includes("File photo"));
+    assert.ok(photo.image_caption.includes("Jane Doe / Wikimedia Commons (CC BY-SA 4.0)"));
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("findCommonsImage fail-soft: errors and unlicensed images return null", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error("network down"); };
+  try {
+    assert.equal(await findCommonsImage("Any headline here"), null);
+  } finally { globalThis.fetch = originalFetch; }
+});

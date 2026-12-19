@@ -1,3 +1,6 @@
+-- Representative-photo caption on drafts (licensed file photos).
+alter table public.drafts add column if not exists image_caption text;
+
 -- The Reports — poll endpoint RPC access (run once in Supabase SQL editor).
 --
 -- Why: transferring the Supabase service-role/secret key into Vercel kept
@@ -96,7 +99,7 @@ begin
   insert into public.drafts
     (candidate_id, status, headline, summary, body, category, author,
      sources, cross_checked, score, slug, meta_title, meta_description,
-     tags, image_prompt, image_url, ai_assisted)
+     tags, image_prompt, image_url, image_caption, ai_assisted)
   values (
     v_candidate_id,
     'pending',
@@ -117,7 +120,8 @@ begin
       '{}'::text[]
     ),
     nullif(p_draft->>'image_prompt', ''),
-    null,
+    nullif(p_draft->>'image_url', ''),
+    nullif(p_draft->>'image_caption', ''),
     true
   )
   on conflict (slug) do nothing

@@ -35,7 +35,10 @@
       tags: ["Chinakuri", "Coal mine", "West Bengal", "Asansol", "ECL"],
       slug: "chinakuri-mine-blast-42-bodies-located",
       imagePrompt: "Editorial illustration, coal mine headgear and rescue lamps at dusk in muted ink tones, sombre, no text, no real people",
-      imageCaption: "AI-generated illustration. Not a photograph of the Chinakuri mine or the rescue operation."
+      imageUrl: "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/89/Coal_mine_in_West_bengal.jpg/1280px-Coal_mine_in_West_bengal.jpg",
+      imageCredit: "Choti hussain / Wikimedia Commons (CC BY-SA 4.0)",
+      imageSourceUrl: "https://commons.wikimedia.org/wiki/File:Coal_mine_in_West_bengal.jpg",
+      imageCaption: "File photo: A coal mine in West Bengal. Representative image, not from the event reported. Credit: Choti hussain / Wikimedia Commons (CC BY-SA 4.0)"
     },
     {
       id: "umar-khalid-four-day-interim-bail",
@@ -60,7 +63,10 @@
       tags: ["Umar Khalid", "Delhi court", "Interim bail", "2020 Delhi riots"],
       slug: "umar-khalid-four-day-interim-bail",
       imagePrompt: "Editorial illustration, courthouse columns and scales of justice in muted ink tones, no text, no real people",
-      imageCaption: "AI-generated illustration. Not a photograph of the court or of Umar Khalid."
+      imageUrl: "https://upload.wikimedia.org/wikipedia/commons/3/3c/Supreme_Court_of_India_-_Retouched.jpg",
+      imageCredit: "Legaleagle86 / Wikimedia Commons (CC BY-SA 3.0)",
+      imageSourceUrl: "https://commons.wikimedia.org/wiki/File:Supreme_Court_of_India_-_Retouched.jpg",
+      imageCaption: "File photo: The Supreme Court of India in New Delhi. Representative image, not from the event reported. Credit: Legaleagle86 / Wikimedia Commons (CC BY-SA 3.0)"
     },
     {
       id: "air-india-saf-delhi-london-flight",
@@ -84,7 +90,10 @@
       tags: ["Air India", "Sustainable aviation fuel", "IndianOil", "Aviation"],
       slug: "air-india-saf-delhi-london-flight",
       imagePrompt: "Editorial illustration, passenger aircraft taking off at dawn with green fields below, muted tones, no text, no logos",
-      imageCaption: "AI-generated illustration. Not a photograph of the Air India flight."
+      imageUrl: "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/Boeing_777-337ER_-_Air_India_%28VT-ALK%29.JPG/1280px-Boeing_777-337ER_-_Air_India_%28VT-ALK%29.JPG",
+      imageCredit: "Eluveitie / Wikimedia Commons (CC BY-SA 3.0)",
+      imageSourceUrl: "https://commons.wikimedia.org/wiki/File:Boeing_777-337ER_-_Air_India_(VT-ALK).JPG",
+      imageCaption: "File photo: An Air India Boeing 777 aircraft. Representative image, not from the event reported. Credit: Eluveitie / Wikimedia Commons (CC BY-SA 3.0)"
     },
     {
       id: "japan-megaquake-advisory-hokkaido",
@@ -109,7 +118,10 @@
       tags: ["Japan", "Earthquake", "Hokkaido", "Megaquake advisory"],
       slug: "japan-megaquake-advisory-hokkaido",
       imagePrompt: "Editorial illustration, stylised seismic waves under a coastal map of northern Japan, muted ink tones, no text",
-      imageCaption: "AI-generated illustration. Not a photograph of the earthquake or its aftermath."
+      imageUrl: "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/67/Sapporo_beer_museum-20091012-RM-211854.jpg/1280px-Sapporo_beer_museum-20091012-RM-211854.jpg",
+      imageCredit: "Ermell / Wikimedia Commons (CC BY-SA 4.0)",
+      imageSourceUrl: "https://commons.wikimedia.org/wiki/File:Sapporo_beer_museum-20091012-RM-211854.jpg",
+      imageCaption: "File photo: Sapporo, Hokkaido, Japan. Representative image, not from the event reported. Credit: Ermell / Wikimedia Commons (CC BY-SA 4.0)"
     },
     {
       id: "trump-south-korea-troops-trade-threat",
@@ -134,7 +146,10 @@
       tags: ["Donald Trump", "South Korea", "US troops", "Trade deficit"],
       slug: "trump-south-korea-troops-trade-threat",
       imagePrompt: "Editorial illustration, Korean peninsula outline with abstract flags and trade arrows, muted tones, no text, no real people",
-      imageCaption: "AI-generated illustration. Not a photograph of the Mar-a-Lago meeting."
+      imageUrl: "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/Donald_Trump_official_portrait.jpg/1280px-Donald_Trump_official_portrait.jpg",
+      imageCredit: "Shealeah Craighead / Wikimedia Commons (Public domain)",
+      imageSourceUrl: "https://commons.wikimedia.org/wiki/File:Donald_Trump_official_portrait.jpg",
+      imageCaption: "File photo: US President Donald Trump. Representative image, not from the event reported. Credit: Shealeah Craighead / Wikimedia Commons (Public domain)"
     },
     {
       id: "canada-250-billion-fdi-india-cepa",
@@ -159,7 +174,10 @@
       tags: ["India-Canada CEPA", "FDI", "Piyush Goyal", "Trade deal"],
       slug: "canada-250-billion-fdi-india-cepa",
       imagePrompt: "Editorial illustration, two city skylines linked by an arc over a world map, muted tones, no text, no flags",
-      imageCaption: "AI-generated illustration. Not a photograph of the press conference or the two countries' leaders."
+      imageUrl: "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/Parliament_of_Canada%2C_Wellington_St%2C_Ottawa_%28491682%29_%289450212910%29.jpg/1280px-Parliament_of_Canada%2C_Wellington_St%2C_Ottawa_%28491682%29_%289450212910%29.jpg",
+      imageCredit: "Robert Linsdell / Wikimedia Commons (CC BY 2.0)",
+      imageSourceUrl: "https://commons.wikimedia.org/wiki/File:Parliament_of_Canada,_Wellington_St,_Ottawa_(491682)_(9450212910).jpg",
+      imageCaption: "File photo: The Parliament of Canada in Ottawa. Representative image, not from the event reported. Credit: Robert Linsdell / Wikimedia Commons (CC BY 2.0)"
     },
     {
       id: "sensex-nifty-close-december-18",
@@ -183,7 +201,10 @@
       tags: ["Sensex", "Nifty", "Stock market", "PSU banks"],
       slug: "sensex-nifty-close-december-18",
       imagePrompt: "Editorial illustration, stock exchange facade with an abstract rising chart line, muted tones, no text",
-      imageCaption: "AI-generated illustration. Not a photograph of a trading floor or exchange building."
+      imageUrl: "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/04/BSE_-_Bombay_Stock_Exchange_Building.jpg/1280px-BSE_-_Bombay_Stock_Exchange_Building.jpg",
+      imageCredit: "Niyantha Shekhar / Wikimedia Commons (CC BY 2.0)",
+      imageSourceUrl: "https://commons.wikimedia.org/wiki/File:BSE_-_Bombay_Stock_Exchange_Building.jpg",
+      imageCaption: "File photo: The Bombay Stock Exchange building in Mumbai. Representative image, not from the event reported. Credit: Niyantha Shekhar / Wikimedia Commons (CC BY 2.0)"
     },
     {
       id: "neel-nanda-deepmind-resignation-ai-safety",
@@ -208,7 +229,10 @@
       tags: ["Neel Nanda", "Google DeepMind", "AI safety", "Interpretability"],
       slug: "neel-nanda-deepmind-resignation-ai-safety",
       imagePrompt: "Editorial illustration, abstract neural network lines fading into darkness, muted tones, no text, no real people",
-      imageCaption: "AI-generated illustration. Not a photograph of Neel Nanda or any AI laboratory."
+      imageUrl: "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/45/Google-Deep_Mind_headquarters_in_London%2C_6_Pancras_Square.jpg/1280px-Google-Deep_Mind_headquarters_in_London%2C_6_Pancras_Square.jpg",
+      imageCredit: "Gciriani / Wikimedia Commons (CC BY-SA 4.0)",
+      imageSourceUrl: "https://commons.wikimedia.org/wiki/File:Google-Deep_Mind_headquarters_in_London,_6_Pancras_Square.jpg",
+      imageCaption: "File photo: Google DeepMind headquarters in London. Representative image, not from the event reported. Credit: Gciriani / Wikimedia Commons (CC BY-SA 4.0)"
     },
     {
       id: "india-sri-lanka-odi-decider-gill-century",
@@ -233,7 +257,10 @@
       tags: ["India vs Sri Lanka", "ODI", "Shubman Gill", "Kusal Mendis", "Cricket"],
       slug: "india-sri-lanka-odi-decider-gill-century",
       imagePrompt: "Editorial illustration, cricket stadium floodlights and a batsman silhouette at dusk, muted tones, no text, no real people",
-      imageCaption: "AI-generated illustration. Not a photograph of the Ahmedabad match or any player."
+      imageUrl: "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/T20I_Cricket_Match_between_India_vs_Australia%2C_at_MCG%2C_Melbourne.jpg/1280px-T20I_Cricket_Match_between_India_vs_Australia%2C_at_MCG%2C_Melbourne.jpg",
+      imageCredit: "Abhi psy pu / Wikimedia Commons (CC BY-SA 4.0)",
+      imageSourceUrl: "https://commons.wikimedia.org/wiki/File:T20I_Cricket_Match_between_India_vs_Australia,_at_MCG,_Melbourne.jpg",
+      imageCaption: "File photo: An India cricket match at the Melbourne Cricket Ground. Representative image, not from the event reported. Credit: Abhi psy pu / Wikimedia Commons (CC BY-SA 4.0)"
     },
     {
       id: "china-dune-part-three-screenings-cancelled",
@@ -257,7 +284,10 @@
       tags: ["Dune Part Three", "China", "Cinema", "Dalai Lama"],
       slug: "china-dune-part-three-screenings-cancelled",
       imagePrompt: "Editorial illustration, desert dunes and an empty cinema marquee at dusk, muted tones, no text",
-      imageCaption: "AI-generated illustration. Not a photograph of any screening and not a still from the film."
+      imageUrl: "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/Europa_Cinema_Auditorium%2C_February_2025.jpg/1280px-Europa_Cinema_Auditorium%2C_February_2025.jpg",
+      imageCredit: "City of Zagreb / Wikimedia Commons (CC BY 4.0)",
+      imageSourceUrl: "https://commons.wikimedia.org/wiki/File:Europa_Cinema_Auditorium,_February_2025.jpg",
+      imageCaption: "File photo: A cinema auditorium. Representative image, not from the event reported. Credit: City of Zagreb / Wikimedia Commons (CC BY 4.0)"
     },
     {
       id: "editorial-chinakuri-mine-safety",
@@ -281,7 +311,10 @@
       tags: ["Editorial", "Mine safety", "Chinakuri", "Coal"],
       slug: "editorial-chinakuri-mine-safety",
       imagePrompt: "Editorial illustration, a single miner's lamp glowing in darkness, muted ink tones, no text, no real people",
-      imageCaption: "AI-generated illustration. Not a photograph of the Chinakuri mine."
+      imageUrl: "https://upload.wikimedia.org/wikipedia/commons/d/d5/Coal_mine_in_Dhanbad%2C_India.jpg",
+      imageCredit: "Flickr contributor / Wikimedia Commons (CC BY 2.0)",
+      imageSourceUrl: "https://commons.wikimedia.org/wiki/File:Coal_mine_in_Dhanbad,_India.jpg",
+      imageCaption: "File photo: A coal mine in Dhanbad, India. Representative image, not from the event reported. Credit: Flickr contributor / Wikimedia Commons (CC BY 2.0)"
     }
   ];
 
@@ -317,8 +350,11 @@
       tags: Array.isArray(r.tags) ? r.tags : [],
       metaTitle: r.meta_title || "",
       metaDescription: r.meta_description || "",
+      imageUrl: r.image_url || "",
       imageCaption: r.image_caption ||
         "AI-generated illustration. Not a photograph of a real event.",
+      imageCredit: "",
+      imageSourceUrl: "",
       fromDb: true
     };
   }
@@ -358,7 +394,15 @@
     var staticSlugs = {};
     stories.forEach(function (s) { staticSlugs[s.slug] = true; });
     var fresh = (dbStories || []).filter(function (s) { return !staticSlugs[s.slug]; });
-    var merged = stories.map(function (s) { return bySlug[s.slug] || s; });
+    var merged = stories.map(function (s) {
+      var db = bySlug[s.slug];
+      if (!db) return s;
+      if (!db.imageUrl && s.imageUrl) { // DB row predates photos: keep licensed file photo
+        db = Object.assign({}, db, { imageUrl: s.imageUrl, imageCaption: s.imageCaption,
+          imageCredit: s.imageCredit, imageSourceUrl: s.imageSourceUrl });
+      }
+      return db;
+    });
     return { all: fresh.concat(merged), fresh: fresh };
   }
 

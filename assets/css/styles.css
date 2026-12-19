@@ -137,3 +137,6 @@ footer li{margin:6px 0;font-size:14px}
   .draft dl{grid-template-columns:1fr}
 }
 @media(max-width:540px){.cards{grid-template-columns:1fr}}
+
+.story-img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block;border:1px solid var(--rule);background:#ece9e1}
+figure .story-img{aspect-ratio:16/9}

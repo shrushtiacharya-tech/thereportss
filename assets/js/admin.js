@@ -344,11 +344,24 @@
     return;
   }
 
+  var sessionSettled = false;
+  function settle(session) {
+    sessionSettled = true;
+    applySession(session);
+  }
+  // Never leave the editor staring at "Checking editor session…":
+  // if the session check hangs, fall back to the login form.
+  setTimeout(function () {
+    if (!sessionSettled) settle(null);
+  }, 6000);
+
   sb.auth.getSession().then(function (res) {
-    applySession(res.data ? res.data.session : null);
-  }).catch(function () { applySession(null); });
+    settle(res.data ? res.data.session : null);
+  }).catch(function () { settle(null); });
 
   sb.auth.onAuthStateChange(function (_event, session) {
-    applySession(session);
+    // Defer out of the auth callback to avoid supabase-js lock deadlocks
+    // when applySession triggers further Supabase queries.
+    setTimeout(function () { settle(session); }, 0);
   });
 })();

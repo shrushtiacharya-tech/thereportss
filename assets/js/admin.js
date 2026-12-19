@@ -1,6 +1,6 @@
-/* The Reports — editorial approval queue (MVP, localStorage-backed).
-   Production: same workflow against Supabase tables (pipeline/schema.sql)
-   behind authenticated admin access. Nothing publishes without approval. */
+/* The Reports — editorial approval queue. Decisions are stored in this
+   browser until the CMS backend (pipeline/schema.sql) is connected behind
+   authenticated editor access. Nothing publishes without approval. */
 (function () {
   "use strict";
   var TR = window.TheReports;
@@ -51,7 +51,7 @@
     }
 
     return '<article class="draft" id="draft-' + esc(d.id) + '">' +
-      '<p class="eyebrow">' + esc(d.category) + (d.demo ? ' <span class="demo-flag">DEMO DRAFT</span>' : "") + "</p>" +
+      '<p class="eyebrow">' + esc(d.category) + "</p>" +
       "<h3>" + esc(d.headline) + "</h3>" +
       '<p class="summary">' + esc(d.summary) + "</p>" +
       "<p>" + cross + ' <span class="badge">Score ' + esc(d.score != null ? d.score : "—") + "</span>" +
@@ -87,8 +87,7 @@
     var pub = document.getElementById("published-list");
     pub.innerHTML = published.length
       ? published.map(function (s) {
-          return '<article class="draft"><p class="eyebrow">' + esc(s.category) +
-            (s.demo ? ' <span class="demo-flag">DEMO</span>' : "") + "</p>" +
+          return '<article class="draft"><p class="eyebrow">' + esc(s.category) + "</p>" +
             '<h3><a href="article.html?id=' + encodeURIComponent(s.id) + '">' + esc(s.headline) + "</a></h3>" +
             '<p class="summary">' + esc(s.summary) + "</p>" +
             '<p><span class="badge ok">Published ' + esc(fmt(s.publishedAt)) + "</span></p>" +
@@ -174,13 +173,13 @@
     toast("Edits saved. Draft is still pending approval.");
   });
 
-  var reset = document.getElementById("reset-demo");
+  var reset = document.getElementById("reset-queue");
   if (reset) reset.addEventListener("click", function () {
-    window.localStorage.removeItem("thereports_drafts_v1");
-    window.localStorage.removeItem("thereports_published_v1");
+    window.localStorage.removeItem("thereports_drafts_v2");
+    window.localStorage.removeItem("thereports_published_v2");
     editingId = null;
     render();
-    toast("Demo data reset.");
+    toast("Queue data reset to the latest drafts.");
   });
 
   render();

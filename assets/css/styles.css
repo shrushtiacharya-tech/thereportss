@@ -10,8 +10,6 @@ body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);l
 a{color:inherit;text-decoration:none}
 a:hover{text-decoration:underline}
 .wrap{max-width:1180px;margin:0 auto;padding:0 20px}
-.demo-flag{display:inline-block;background:#fff3cd;border:1px solid #e3c878;color:#6b5510;
-  font:700 11px/1 var(--sans);letter-spacing:.08em;padding:4px 7px;border-radius:2px;vertical-align:middle}
 
 /* Masthead */
 .topbar{border-bottom:1px solid var(--rule);font-size:12.5px;color:var(--muted)}

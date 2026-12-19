@@ -29,10 +29,10 @@
   </div>
 
   <div class="admin-note">
-    <span class="demo-flag">DEMO</span>
-    This MVP queue runs in your browser (localStorage) with sample drafts so the workflow can be
-    tested end to end. In production it connects to Supabase behind a real editor login, and
-    approving publishes to the live site, updates the news sitemap and pings search engines.
+    Note: until the CMS backend is connected, queue decisions are stored in this browser
+    (localStorage) and there is no editor login yet — do not share this page publicly.
+    Once connected, approving will publish to the live site for all readers and update the
+    news sitemap.
   </div>
 
   <div class="stats">
@@ -42,7 +42,7 @@
   </div>
 
   <div class="section-head"><h2>Pending Drafts</h2>
-    <button class="btn-ghost" id="reset-demo" type="button">Reset demo data</button></div>
+    <button class="btn-ghost" id="reset-queue" type="button">Reset queue data</button></div>
   <div id="queue" style="margin-top:18px"></div>
 
   <div class="section-head"><h2>Published</h2></div>

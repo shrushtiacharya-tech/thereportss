@@ -1,4 +1,4 @@
-/* The Reports — homepage rendering (MVP, localStorage-backed). */
+/* The Reports — homepage rendering. */
 (function () {
   "use strict";
   var TR = window.TheReports;
@@ -11,26 +11,25 @@
   if (dateEl) dateEl.textContent = fmtDate(new Date()) + " | New Delhi";
 
   function articleUrl(story) { return "article.html?id=" + encodeURIComponent(story.id); }
-  function demoFlag(story) { return story.demo ? ' <span class="demo-flag">DEMO</span>' : ""; }
   function imgPh(story, label) {
-    return '<div class="ph" role="img" aria-label="' + esc(story.imageCaption || "AI illustration placeholder") + '">' +
-      esc(label || "AI illustration placeholder") + "</div>";
+    return '<div class="ph" role="img" aria-label="' + esc(story.imageCaption || "AI-generated illustration") + '">' +
+      esc(label || "AI-generated illustration") + "</div>";
   }
 
-  /* Approved stories (from admin queue) appear above the demo front page. */
+  /* Stories approved in the editorial queue appear above the front page. */
   var published = TR.getPublished();
   var pubSection = document.getElementById("published-section");
   if (pubSection && published.length) {
     pubSection.hidden = false;
     document.getElementById("published-cards").innerHTML = published.map(function (s) {
       return '<article class="card">' + imgPh(s) +
-        '<p class="eyebrow">' + esc(s.category) + demoFlag(s) + "</p>" +
+        '<p class="eyebrow">' + esc(s.category) + "</p>" +
         '<h3><a href="' + articleUrl(s) + '">' + esc(s.headline) + "</a></h3>" +
         "<p>" + esc(s.summary) + "</p></article>";
     }).join("");
   }
 
-  var stories = TR.demoStories;
+  var stories = TR.stories;
   var lead = stories[0];
 
   var ticker = document.getElementById("ticker-items");
@@ -44,18 +43,18 @@
   var leadEl = document.getElementById("lead-story");
   if (leadEl) {
     leadEl.innerHTML =
-      '<p class="eyebrow">' + esc(lead.category) + demoFlag(lead) + "</p>" +
+      '<p class="eyebrow">' + esc(lead.category) + "</p>" +
       '<h2><a href="' + articleUrl(lead) + '">' + esc(lead.headline) + "</a></h2>" +
       '<p class="standfirst">' + esc(lead.summary) + "</p>" +
       '<p class="byline">' + esc(lead.author) + "</p>" +
-      "<figure>" + imgPh(lead, "Lead image — labelled AI illustration will appear here") +
+      "<figure>" + imgPh(lead, "Lead image — labelled AI-generated illustration") +
       "<figcaption>" + esc(lead.imageCaption) + "</figcaption></figure>";
   }
 
   var secondary = document.getElementById("secondary-stories");
   if (secondary) {
     secondary.innerHTML = stories.slice(1, 5).map(function (s) {
-      return '<article class="story"><p class="eyebrow">' + esc(s.category) + demoFlag(s) + "</p>" +
+      return '<article class="story"><p class="eyebrow">' + esc(s.category) + "</p>" +
         '<h3><a href="' + articleUrl(s) + '">' + esc(s.headline) + "</a></h3>" +
         "<p>" + esc(s.summary) + "</p>" +
         '<p class="byline">' + esc(s.author) + "</p></article>";
@@ -80,7 +79,7 @@
     }
     el.innerHTML = inSection.slice(0, 4).map(function (s) {
       return '<article class="card">' + imgPh(s) +
-        '<p class="eyebrow">' + esc(s.category) + demoFlag(s) + "</p>" +
+        '<p class="eyebrow">' + esc(s.category) + "</p>" +
         '<h3><a href="' + articleUrl(s) + '">' + esc(s.headline) + "</a></h3>" +
         "<p>" + esc(s.summary) + "</p></article>";
     }).join("");

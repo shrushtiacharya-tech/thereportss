@@ -1,22 +1,129 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Google News sitemap template.
-  Rules: only articles published in the LAST 48 HOURS, max 1,000 URLs,
-  one file updated on every publish (never a new file per article).
-  The pipeline regenerates this file when a story is approved/published.
-  The entry below is a DEMO placeholder showing the exact format.
+  Google News sitemap: only articles published in the last 48 hours,
+  max 1,000 URLs. Updated when stories are published.
 -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
   <url>
-    <loc>https://www.thereports.co.in/article.html?id=demo-lead</loc>
+    <loc>https://www.thereports.co.in/article.html?id=chinakuri-mine-blast-42-bodies-located</loc>
     <news:news>
       <news:publication>
         <news:name>The Reports</news:name>
         <news:language>en</news:language>
       </news:publication>
-      <news:publication_date>2026-12-19T09:00:00+05:30</news:publication_date>
-      <news:title>DEMO: Lead story headline placeholder</news:title>
+      <news:publication_date>2026-12-19T19:55:00+05:30</news:publication_date>
+      <news:title>Chinakuri mine disaster: 42 bodies located, 34 recovered as search enters seventh day</news:title>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://www.thereports.co.in/article.html?id=umar-khalid-four-day-interim-bail</loc>
+    <news:news>
+      <news:publication>
+        <news:name>The Reports</news:name>
+        <news:language>en</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-19T18:40:00+05:30</news:publication_date>
+      <news:title>Umar Khalid granted four-day interim bail to be with ailing mother</news:title>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://www.thereports.co.in/article.html?id=air-india-saf-delhi-london-flight</loc>
+    <news:news>
+      <news:publication>
+        <news:name>The Reports</news:name>
+        <news:language>en</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-19T17:30:00+05:30</news:publication_date>
+      <news:title>Air India flies Delhi–London on India-made sustainable aviation fuel</news:title>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://www.thereports.co.in/article.html?id=japan-megaquake-advisory-hokkaido</loc>
+    <news:news>
+      <news:publication>
+        <news:name>The Reports</news:name>
+        <news:language>en</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-19T18:55:00+05:30</news:publication_date>
+      <news:title>Japan warns of possible megaquake after strong tremor off Hokkaido</news:title>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://www.thereports.co.in/article.html?id=trump-south-korea-troops-trade-threat</loc>
+    <news:news>
+      <news:publication>
+        <news:name>The Reports</news:name>
+        <news:language>en</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-19T17:05:00+05:30</news:publication_date>
+      <news:title>Trump threatens to pull US troops from South Korea over trade deficit</news:title>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://www.thereports.co.in/article.html?id=canada-250-billion-fdi-india-cepa</loc>
+    <news:news>
+      <news:publication>
+        <news:name>The Reports</news:name>
+        <news:language>en</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-19T16:35:00+05:30</news:publication_date>
+      <news:title>Canada commits $250 billion FDI over 15 years under trade deal, says Goyal</news:title>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://www.thereports.co.in/article.html?id=sensex-nifty-close-december-18</loc>
+    <news:news>
+      <news:publication>
+        <news:name>The Reports</news:name>
+        <news:language>en</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-19T15:50:00+05:30</news:publication_date>
+      <news:title>Sensex, Nifty snap three-day losing streak; PSU banks, pharma and IT lead</news:title>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://www.thereports.co.in/article.html?id=neel-nanda-deepmind-resignation-ai-safety</loc>
+    <news:news>
+      <news:publication>
+        <news:name>The Reports</news:name>
+        <news:language>en</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-19T16:05:00+05:30</news:publication_date>
+      <news:title>DeepMind researcher Neel Nanda resigns, warns AI is moving too fast for safety</news:title>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://www.thereports.co.in/article.html?id=india-sri-lanka-odi-decider-gill-century</loc>
+    <news:news>
+      <news:publication>
+        <news:name>The Reports</news:name>
+        <news:language>en</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-19T20:40:00+05:30</news:publication_date>
+      <news:title>Mendis hundred sets up decider, Gill century puts India in control of chase</news:title>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://www.thereports.co.in/article.html?id=china-dune-part-three-screenings-cancelled</loc>
+    <news:news>
+      <news:publication>
+        <news:name>The Reports</news:name>
+        <news:language>en</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-19T19:15:00+05:30</news:publication_date>
+      <news:title>China cancels 'Dune: Part Three' premiere and early screenings</news:title>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://www.thereports.co.in/article.html?id=editorial-chinakuri-mine-safety</loc>
+    <news:news>
+      <news:publication>
+        <news:name>The Reports</news:name>
+        <news:language>en</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-19T20:05:00+05:30</news:publication_date>
+      <news:title>Editorial: After Chinakuri, mine safety cannot wait for inquiry reports</news:title>
     </news:news>
   </url>
 </urlset>

@@ -68,6 +68,14 @@ async function fetchJson(url, options = {}, timeoutMs = 12000) {
       throw err;
     }
     return data;
+  } catch (err) {
+    if (err?.name === "AbortError") {
+      const host = (() => { try { return new URL(url).host; } catch { return ""; } })();
+      const timeoutErr = new Error(`Timeout after ${timeoutMs}ms fetching ${host}`);
+      timeoutErr.code = "ETIMEDOUT";
+      throw timeoutErr;
+    }
+    throw err;
   } finally {
     clearTimeout(timer);
   }
@@ -244,7 +252,25 @@ export function geminiModels(env) {
   return [...new Set([primary, ...GEMINI_FALLBACK_MODELS])];
 }
 
-async function generateDraft(env, cluster) {
+// Per-call Gemini timeouts: ~15s for the first model tried, shorter for
+// 404 fallbacks, so a run stays well inside the 60s function limit even
+// when several drafts are generated in parallel. Env overrides exist for
+// tests/tuning only.
+const GEMINI_TIMEOUT_MS = 15000;
+const GEMINI_FALLBACK_TIMEOUT_MS = 10000;
+
+function timeoutFromEnv(env, name, fallback) {
+  const n = Number.parseInt(env[name] || "", 10);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+// Shared across one run's parallel drafts: once a model succeeds it is
+// reused for the remaining drafts, and models that 404 are not retried.
+export function createModelState() {
+  return { workingModel: null, deadModels: new Set() };
+}
+
+export async function generateDraft(env, cluster, modelState = createModelState()) {
   const facts = cluster.items.map((i) => ({
     headline: i.title,
     metadata_summary: i.description,
@@ -261,23 +287,43 @@ async function generateDraft(env, cluster) {
     generationConfig: { temperature: 0.25, maxOutputTokens: 1800, responseMimeType: "application/json" },
   });
   const models = geminiModels(env);
+  // Start from the model already proven to work in this run, if any.
+  let queue = modelState.workingModel
+    ? [modelState.workingModel, ...models.filter((m) => m !== modelState.workingModel)]
+    : [...models];
+  const attempted = new Set();
   let lastErr = null;
-  for (const model of models) {
+  while (queue.length) {
+    let model = queue.shift();
+    if (modelState.deadModels.has(model) || attempted.has(model)) continue;
+    // A parallel draft may have found the working model while this one was
+    // walking fallbacks — jump straight to it instead of probing further.
+    const working = modelState.workingModel;
+    if (working && working !== model && !attempted.has(working) && !modelState.deadModels.has(working)) {
+      queue = [model, ...queue.filter((m) => m !== working)];
+      model = working;
+    }
+    attempted.add(model);
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const timeoutMs = attempted.size === 1
+      ? timeoutFromEnv(env, "GEMINI_TIMEOUT_MS", GEMINI_TIMEOUT_MS)
+      : timeoutFromEnv(env, "GEMINI_FALLBACK_TIMEOUT_MS", GEMINI_FALLBACK_TIMEOUT_MS);
     let data;
     try {
       data = await fetchJson(url, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
         body,
-      }, 30000);
+      }, timeoutMs);
     } catch (err) {
-      if (err.status !== 404) throw err; // auth/quota/etc: fallback won't help
+      if (err.status !== 404) throw err; // auth/quota/timeout: fallback won't help
+      modelState.deadModels.add(model);
       lastErr = err;
       continue;
     }
     const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
     if (!text) throw new Error("Gemini returned empty response");
+    modelState.workingModel = model; // cache for the rest of this run
     return validateDraft(JSON.parse(text), cluster);
   }
   throw new Error(`Gemini model not found (tried ${models.join(", ")}): ${lastErr?.message || "HTTP 404"}`);
@@ -350,62 +396,71 @@ export async function runPoll({ env = process.env, dryRun = false } = {}) {
     return summary;
   }
 
-  for (const cluster of clusters) {
-    try {
-      // Draft first: if Gemini fails we skip without marking the story seen,
-      // so a later run can retry and the queue stays clean.
-      const draft = await generateDraft(env, cluster);
-      let slug = draft.slug;
-      if (seen.slugs.has(slug)) slug = `${slug}-${cluster.lead.hash.slice(0, 6)}`;
+  // Drafts are generated in parallel: sequentially, 3 drafts x Gemini
+  // latency (plus any 404 model fallbacks) blew the function time limit
+  // (504 FUNCTION_INVOCATION_TIMEOUT). One shared modelState means the
+  // first model that works is reused and 404 models are not re-probed.
+  const modelState = createModelState();
+  const processCluster = async (cluster) => {
+    // Draft first: if Gemini fails we skip without marking the story seen,
+    // so a later run can retry and the queue stays clean.
+    const draft = await generateDraft(env, cluster, modelState);
+    // Reserve the slug synchronously (no await between check and add) so
+    // parallel drafts cannot claim the same slug.
+    let slug = draft.slug;
+    if (seen.slugs.has(slug)) slug = `${slug}-${cluster.lead.hash.slice(0, 6)}`;
+    seen.slugs.add(slug);
 
-      const inserted = await db.insertCandidateDraft(
-        {
-          hash: cluster.lead.hash,
-          title: cluster.lead.title,
-          summary: null, // metadata only; Currents text is not stored
-          url: cluster.lead.url,
-          category: cluster.category,
-          score: cluster.score,
-          source_count: cluster.sourceCount,
-          published_at: cluster.lead.publishedAt || null,
-        },
-        {
-          status: "pending",
-          headline: draft.headline,
-          summary: draft.summary,
-          body: draft.body,
-          category: draft.category,
-          author: "The Reports Desk",
-          sources: cluster.sources,
-          cross_checked: cluster.crossChecked,
-          score: cluster.score,
-          slug,
-          meta_title: draft.meta_title,
-          meta_description: draft.meta_description,
-          tags: draft.tags,
-          image_prompt: draft.image_prompt,
-          image_url: null,
-          ai_assisted: true,
-        },
-      );
-      if (!inserted?.inserted) {
-        summary.errors.push({ headline: cluster.lead.title, error: "candidate already seen; skipped" });
-        continue;
-      }
-      seen.slugs.add(slug);
-      summary.drafts.push({
-        id: inserted.draft_id || null,
-        headline: draft.headline,
-        slug,
-        category: draft.category,
+    const inserted = await db.insertCandidateDraft(
+      {
+        hash: cluster.lead.hash,
+        title: cluster.lead.title,
+        summary: null, // metadata only; Currents text is not stored
+        url: cluster.lead.url,
+        category: cluster.category,
         score: cluster.score,
-        crossChecked: cluster.crossChecked,
+        source_count: cluster.sourceCount,
+        published_at: cluster.lead.publishedAt || null,
+      },
+      {
         status: "pending",
-      });
-    } catch (err) {
-      summary.errors.push({ headline: cluster.lead.title, error: String(err?.message || err) });
+        headline: draft.headline,
+        summary: draft.summary,
+        body: draft.body,
+        category: draft.category,
+        author: "The Reports Desk",
+        sources: cluster.sources,
+        cross_checked: cluster.crossChecked,
+        score: cluster.score,
+        slug,
+        meta_title: draft.meta_title,
+        meta_description: draft.meta_description,
+        tags: draft.tags,
+        image_prompt: draft.image_prompt,
+        image_url: null,
+        ai_assisted: true,
+      },
+    );
+    if (!inserted?.inserted) {
+      throw new Error("candidate already seen; skipped");
     }
-  }
+    return {
+      id: inserted.draft_id || null,
+      headline: draft.headline,
+      slug,
+      category: draft.category,
+      score: cluster.score,
+      crossChecked: cluster.crossChecked,
+      status: "pending",
+    };
+  };
+
+  const results = await Promise.allSettled(clusters.map(processCluster));
+  // Report in cluster (score) order regardless of completion order.
+  results.forEach((r, i) => {
+    if (r.status === "fulfilled") summary.drafts.push(r.value);
+    else summary.errors.push({ headline: clusters[i].lead.title, error: String(r.reason?.message || r.reason) });
+  });
   summary.inserted = summary.drafts.length;
   return summary;
 }

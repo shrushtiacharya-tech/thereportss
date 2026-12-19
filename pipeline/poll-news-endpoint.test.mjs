@@ -143,3 +143,77 @@ test("full run inserts candidate + pending draft via stubbed Supabase/Gemini", a
     globalThis.fetch = originalFetch;
   }
 });
+
+const geminiOk = () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({
+  headline: "India launches satellite mission from Sriharikota",
+  summary: "India has launched a satellite mission, according to reports.",
+  body: ["Para one.", "Para two.", "Pending editor verification against the linked sources."],
+  category: "India", slug: "india-satellite-launch",
+  meta_title: "India satellite launch | The Reports",
+  meta_description: "India launches a satellite mission from Sriharikota.",
+  tags: ["ISRO", "India"], image_prompt: "Editorial illustration of a rocket launch, no text, no real people",
+}) }] } }] });
+const replyJson = (status, obj) => ({ ok: status < 300, status, text: async () => JSON.stringify(obj) });
+
+test("Gemini 404 on primary model falls back to next model and inserts draft", async () => {
+  const originalFetch = globalThis.fetch;
+  const geminiModelsTried = [];
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes("currentsapi.services")) return replyJson(200, sample);
+    if (u.includes("generativelanguage.googleapis.com")) {
+      const model = decodeURIComponent(u.split("/models/")[1].split(":")[0]);
+      geminiModelsTried.push(model);
+      if (model === "gemini-2.5-flash") {
+        return replyJson(404, { error: { code: 404, message: "models/gemini-2.5-flash is not found for API version v1beta", status: "NOT_FOUND" } });
+      }
+      return replyJson(200, geminiOk());
+    }
+    if (u.includes("/rpc/poll_seen")) return replyJson(200, { hashes: [], slugs: [] });
+    if (u.includes("/rpc/poll_insert")) return replyJson(200, { inserted: true, candidate_id: "c", draft_id: "d" });
+    throw new Error("unexpected fetch " + u);
+  };
+  try {
+    const result = await runPoll({
+      env: { NEWS_API_KEY: "k", GEMINI_API_KEY: "g", CRON_SECRET: "cron-test" },
+      dryRun: false,
+    });
+    assert.equal(result.ok, true);
+    assert.ok(result.inserted >= 1);
+    assert.equal(geminiModelsTried[0], "gemini-2.5-flash");
+    assert.equal(geminiModelsTried[1], "gemini-2.0-flash"); // fallback succeeded
+    assert.ok(!geminiModelsTried.includes("gemini-1.5-flash"));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Gemini non-404 error surfaces Google message/status and does not fall back", async () => {
+  const originalFetch = globalThis.fetch;
+  const geminiModelsTried = [];
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes("currentsapi.services")) return replyJson(200, sample);
+    if (u.includes("generativelanguage.googleapis.com")) {
+      geminiModelsTried.push(decodeURIComponent(u.split("/models/")[1].split(":")[0]));
+      return replyJson(400, { error: { code: 400, message: "API key not valid. Please pass a valid API key.", status: "INVALID_ARGUMENT" } });
+    }
+    if (u.includes("/rpc/poll_seen")) return replyJson(200, { hashes: [], slugs: [] });
+    if (u.includes("/rpc/poll_insert")) throw new Error("must not insert on Gemini failure");
+    throw new Error("unexpected fetch " + u);
+  };
+  try {
+    const result = await runPoll({
+      env: { NEWS_API_KEY: "k", GEMINI_API_KEY: "g", CRON_SECRET: "cron-test" },
+      dryRun: false,
+    });
+    assert.equal(result.inserted, 0);
+    assert.ok(result.errors.length >= 1);
+    assert.match(result.errors[0].error, /INVALID_ARGUMENT/);
+    assert.match(result.errors[0].error, /API key not valid/);
+    assert.ok(!result.errors[0].error.includes("[object Object]"));
+    assert.ok(geminiModelsTried.every((m) => m === "gemini-2.5-flash")); // no fallback on 400
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

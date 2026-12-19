@@ -15,8 +15,16 @@
   if (dateEl) dateEl.textContent = fmtDate(new Date()) + " | New Delhi";
 
   function articleUrl(story) { return "article.html?id=" + encodeURIComponent(story.slug || story.id); }
+  function photo(s) {
+    var url = TR.dbPhoto ? TR.dbPhoto(s) : "";
+    if (!url) return "";
+    return '<figure class="card-photo"><img src="' + esc(url) + '" alt="' +
+      esc(s.imageCaption || s.headline) + '" loading="lazy">' +
+      (s.imageCaption ? "<figcaption>" + esc(s.imageCaption) + "</figcaption>" : "") +
+      "</figure>";
+  }
   function card(s) {
-    return '<article class="card">' +
+    return '<article class="card">' + photo(s) +
       '<p class="eyebrow">' + esc(s.category) + "</p>" +
       '<h3><a href="' + articleUrl(s) + '">' + esc(s.headline) + "</a></h3>" +
       "<p>" + esc(s.summary) + "</p></article>";
@@ -43,7 +51,7 @@
 
     var leadEl = document.getElementById("lead-story");
     if (leadEl && lead) {
-      leadEl.innerHTML =
+      leadEl.innerHTML = photo(lead) +
         '<p class="eyebrow">' + esc(lead.category) + "</p>" +
         '<h2><a href="' + articleUrl(lead) + '">' + esc(lead.headline) + "</a></h2>" +
         '<p class="standfirst">' + esc(lead.summary) + "</p>" +
@@ -53,7 +61,7 @@
     var secondary = document.getElementById("secondary-stories");
     if (secondary) {
       secondary.innerHTML = all.slice(1, 5).map(function (s) {
-        return '<article class="story">' +
+        return '<article class="story">' + photo(s) +
           '<p class="eyebrow">' + esc(s.category) + "</p>" +
           '<h3><a href="' + articleUrl(s) + '">' + esc(s.headline) + "</a></h3>" +
           "<p>" + esc(s.summary) + "</p>" +

@@ -419,8 +419,7 @@
       metaTitle: r.meta_title || "",
       metaDescription: r.meta_description || "",
       imageUrl: r.image_url || "",
-      imageCaption: r.image_caption ||
-        "AI-generated illustration. Not a photograph of a real event.",
+      imageCaption: r.image_caption || "",
       imageCredit: "",
       imageSourceUrl: "",
       fromDb: true
@@ -520,6 +519,15 @@
     });
   }
 
+  /* Only a photo the editor herself uploaded (Supabase Storage bucket
+     "story-images") may render. Static licensed imageUrl values and any
+     pipeline-sourced DB image_url stay hidden. */
+  function dbPhoto(story) {
+    if (!story || !story.fromDb || !story.imageUrl) return "";
+    return story.imageUrl.indexOf("/storage/v1/object/public/story-images/") !== -1
+      ? story.imageUrl : "";
+  }
+
   function fetchDbStories() {
     var sb = supabase();
     if (!sb) return Promise.resolve([]);
@@ -538,7 +546,7 @@
     return sb.from("stories").select("*").eq("slug", slug).maybeSingle()
       .then(function (res) {
         if (res.error || !res.data) return null;
-        return withPhotoFallback(rowToStory(res.data));
+        return rowToStory(res.data);
       })
       .catch(function () { return null; });
   }
@@ -553,15 +561,11 @@
     var staticSlugs = {};
     stories.forEach(function (s) { staticSlugs[s.slug] = true; });
     var fresh = (dbStories || []).filter(function (s) { return !staticSlugs[s.slug]; })
-      .map(function (s) { return withPhotoFallback(Object.assign({}, s, { body: normalizeBody(s.body) })); });
+      .map(function (s) { return Object.assign({}, s, { body: normalizeBody(s.body) }); });
     var merged = stories.map(function (s) {
       var db = bySlug[s.slug];
       if (!db) return Object.assign({}, s, { body: normalizeBody(s.body) });
-      if (!db.imageUrl && s.imageUrl) { // DB row predates photos: keep licensed file photo
-        db = Object.assign({}, db, { imageUrl: s.imageUrl, imageCaption: s.imageCaption,
-          imageCredit: s.imageCredit, imageSourceUrl: s.imageSourceUrl });
-      }
-      return withPhotoFallback(Object.assign({}, db, { body: normalizeBody(db.body) }));
+      return Object.assign({}, db, { body: normalizeBody(db.body) });
     });
     return { all: fresh.concat(merged), fresh: fresh };
   }
@@ -583,6 +587,7 @@
     mergeStories: mergeStories,
     findStaticStory: findStaticStory,
     withPhotoFallback: withPhotoFallback,
+    dbPhoto: dbPhoto,
     normalizeBody: normalizeBody,
     normalizeSources: normalizeSources,
     esc: esc

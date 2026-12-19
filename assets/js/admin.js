@@ -56,6 +56,60 @@
     }).filter(Boolean);
   }
 
+
+  /* ---------- photo upload (editor's own photos only) ---------- */
+  function uploadedPhotoUrl(url) {
+    return url && url.indexOf("/storage/v1/object/public/story-images/") !== -1 ? url : "";
+  }
+  function photoField(row) {
+    var current = uploadedPhotoUrl(row.image_url);
+    return '<div class="photo-field"><span class="photo-label">Photo</span>' +
+      '<div class="photo-preview" data-photo-preview>' +
+      (current ? '<img src="' + esc(current) + '" alt="Current story photo">' :
+        '<span class="photo-none">No photo</span>') + "</div>" +
+      '<label>Upload photo<input type="file" name="photo" accept="image/*"></label>' +
+      (current ? '<button type="button" class="btn-ghost" data-action="remove-photo">Remove photo</button>' : "") +
+      '<input type="hidden" name="removePhoto" value="">' +
+      '<label>Photo caption<input name="imageCaption" value="' +
+        esc(current ? (row.image_caption || "") : "") +
+        '" placeholder="Caption / credit for the photo"></label></div>';
+  }
+  function safeFileName(name) {
+    return String(name || "photo").toLowerCase().replace(/[^a-z0-9.]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "photo";
+  }
+  /* Resolve the photo fields of an edit form: upload a newly chosen file
+     to Storage, honour Remove, otherwise keep the existing uploaded photo.
+     Resolves {image_url, image_caption}; rejects with a plain message. */
+  function resolvePhoto(form, slug, existingUrl) {
+    var caption = form.elements.imageCaption.value.trim() || null;
+    var fileInput = form.elements.photo;
+    var file = fileInput && fileInput.files && fileInput.files[0];
+    if (form.elements.removePhoto.value === "1" && !file) {
+      return Promise.resolve({ image_url: null, image_caption: null });
+    }
+    if (!file) {
+      var keep = uploadedPhotoUrl(existingUrl) || null;
+      return Promise.resolve({ image_url: keep, image_caption: keep ? caption : null });
+    }
+    if (file.type && file.type.indexOf("image/") !== 0) {
+      return Promise.reject(new Error("that file is not an image — choose a photo file"));
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      return Promise.reject(new Error("photo is larger than 10 MB — choose a smaller photo"));
+    }
+    var path = (slug || "story") + "/" + Date.now() + "-" + safeFileName(file.name);
+    return sb.storage.from("story-images")
+      .upload(path, file, { upsert: false, contentType: file.type || undefined })
+      .then(function (res) {
+        if (res.error) throw new Error("photo upload failed: " + res.error.message);
+        var pub = sb.storage.from("story-images").getPublicUrl(path);
+        var url = pub && pub.data ? pub.data.publicUrl : "";
+        if (!url) throw new Error("photo uploaded but its public link could not be read");
+        return { image_url: url, image_caption: caption };
+      });
+  }
+
   /* ---------- rendering ---------- */
 
   function draftCard(d) {
@@ -85,7 +139,7 @@
         '<label>Meta title<input name="metaTitle" value="' + esc(d.meta_title || "") + '"></label>' +
         '<label>Meta description<textarea name="metaDescription" rows="2">' + esc(d.meta_description || "") + "</textarea></label>" +
         '<label>Tags (comma separated)<input name="tags" value="' + esc((d.tags || []).join(", ")) + '"></label>' +
-        '<label>Image prompt<textarea name="imagePrompt" rows="2">' + esc(d.image_prompt || "") + "</textarea></label>" +
+        photoField(d) +
         '<div class="actions"><button type="submit" class="btn-approve">Save edits</button>' +
         '<button type="button" class="btn-ghost" data-action="cancel-edit" data-id="' + esc(d.id) + '">Cancel</button></div>' +
         "</form>";
@@ -102,7 +156,7 @@
         "<dt>Meta title</dt><dd>" + esc(d.meta_title || "") + "</dd>" +
         "<dt>Meta description</dt><dd>" + esc(d.meta_description || "") + "</dd>" +
         "<dt>Tags</dt><dd>" + esc((d.tags || []).join(", ")) + "</dd>" +
-        "<dt>Image prompt</dt><dd>" + esc(d.image_prompt || "") + "</dd>" +
+        "<dt>Photo</dt><dd>" + (uploadedPhotoUrl(d.image_url) ? "Uploaded" : "None") + "</dd>" +
       "</dl>" +
       '<p><strong>Sources</strong></p><ul class="sources">' + sources + "</ul>" +
       '<div class="actions">' +
@@ -140,9 +194,7 @@
                   return '<option' + (c === s.category ? " selected" : "") + ">" + c + "</option>";
                 }).join("") + "</select></label>" +
               '<label>Tags (comma separated)<input name="tags" value="' + esc((s.tags || []).join(", ")) + '"></label>' +
-              '<label>Image URL (optional — images are not displayed on the site yet; ' +
-                'this is saved for when you add your own)<input name="imageUrl" value="' +
-                esc(s.image_url || "") + '"></label>' +
+              photoField(s) +
               '<div class="actions"><button type="submit" class="btn-approve">Save changes</button>' +
               '<button type="button" class="btn-ghost" data-action="cancel-edit-published" data-id="' +
               esc(s.id) + '">Cancel</button></div></form>';
@@ -215,8 +267,8 @@
         tags: d.tags || [],
         meta_title: d.meta_title || null,
         meta_description: d.meta_description || null,
-        image_url: d.image_url || null,
-        image_caption: d.image_url ? (d.image_caption || "File photo. Representative image.") : "AI-generated illustration. Not a photograph of a real event.",
+        image_url: uploadedPhotoUrl(d.image_url) || null,
+        image_caption: uploadedPhotoUrl(d.image_url) ? (d.image_caption || null) : null,
         ai_assisted: d.ai_assisted !== false,
         published_at: now,
         updated_at: now
@@ -273,9 +325,30 @@
 
   /* ---------- events ---------- */
 
+  document.addEventListener("change", function (e) {
+    if (!e.target.matches('input[type="file"][name="photo"]')) return;
+    var form = e.target.closest("form");
+    var preview = form && form.querySelector("[data-photo-preview]");
+    var file = e.target.files && e.target.files[0];
+    if (form) form.elements.removePhoto.value = "";
+    if (preview && file && window.URL && URL.createObjectURL) {
+      preview.innerHTML = '<img src="' + URL.createObjectURL(file) + '" alt="Chosen photo preview">';
+    }
+  });
+
   document.addEventListener("click", function (e) {
     var btn = e.target.closest("[data-action]");
     if (!btn) return;
+    if (btn.getAttribute("data-action") === "remove-photo") {
+      var form = btn.closest("form");
+      if (form) {
+        form.elements.removePhoto.value = "1";
+        form.elements.photo.value = "";
+        var preview = form.querySelector("[data-photo-preview]");
+        if (preview) preview.innerHTML = '<span class="photo-none">Photo will be removed on save</span>';
+      }
+      return;
+    }
     var id = btn.getAttribute("data-id");
     var action = btn.getAttribute("data-action");
     if (action === "approve") approve(id);
@@ -293,17 +366,20 @@
       e.preventDefault();
       var pubId = pubForm.getAttribute("data-edit-published-form");
       var pfd = new FormData(pubForm);
-      var pubPatch = {
-        headline: pfd.get("headline").trim(),
-        summary: pfd.get("summary").trim(),
-        body: textToBody(pfd.get("body")),
-        category: pfd.get("category"),
-        tags: pfd.get("tags").split(",").map(function (t) { return t.trim(); }).filter(Boolean),
-        image_url: pfd.get("imageUrl").trim() || null,
-        updated_at: new Date().toISOString()
-      };
+      var pubStory = published.find(function (x) { return x.id === pubId; }) || {};
       guard(
-        sb.from("stories").update(pubPatch).eq("id", pubId)
+        resolvePhoto(pubForm, pubStory.slug, pubStory.image_url).then(function (photo) {
+          return sb.from("stories").update({
+            headline: pfd.get("headline").trim(),
+            summary: pfd.get("summary").trim(),
+            body: textToBody(pfd.get("body")),
+            category: pfd.get("category"),
+            tags: pfd.get("tags").split(",").map(function (t) { return t.trim(); }).filter(Boolean),
+            image_url: photo.image_url,
+            image_caption: photo.image_caption,
+            updated_at: new Date().toISOString()
+          }).eq("id", pubId);
+        })
           .then(function (res) {
             if (res.error) throw new Error("save failed: " + res.error.message);
           }).then(function () { editingPublishedId = null; }),
@@ -316,20 +392,23 @@
     e.preventDefault();
     var id = form.getAttribute("data-edit-form");
     var fd = new FormData(form);
-    var patch = {
-      headline: fd.get("headline").trim(),
-      summary: fd.get("summary").trim(),
-      body: textToBody(fd.get("body")),
-      category: fd.get("category"),
-      slug: fd.get("slug").trim(),
-      meta_title: fd.get("metaTitle").trim() || null,
-      meta_description: fd.get("metaDescription").trim() || null,
-      tags: fd.get("tags").split(",").map(function (t) { return t.trim(); }).filter(Boolean),
-      image_prompt: fd.get("imagePrompt").trim() || null,
-      updated_at: new Date().toISOString()
-    };
+    var draftRow = drafts.find(function (x) { return x.id === id; }) || {};
     guard(
-      sb.from("drafts").update(patch).eq("id", id)
+      resolvePhoto(form, fd.get("slug").trim(), draftRow.image_url).then(function (photo) {
+        return sb.from("drafts").update({
+          headline: fd.get("headline").trim(),
+          summary: fd.get("summary").trim(),
+          body: textToBody(fd.get("body")),
+          category: fd.get("category"),
+          slug: fd.get("slug").trim(),
+          meta_title: fd.get("metaTitle").trim() || null,
+          meta_description: fd.get("metaDescription").trim() || null,
+          tags: fd.get("tags").split(",").map(function (t) { return t.trim(); }).filter(Boolean),
+          image_url: photo.image_url,
+          image_caption: photo.image_caption,
+          updated_at: new Date().toISOString()
+        }).eq("id", id);
+      })
         .then(function (res) {
           if (res.error) throw new Error("save failed: " + res.error.message);
           return recordApproval(id, "edited");

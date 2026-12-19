@@ -80,13 +80,24 @@
       return text ? "<p>" + esc(text) + "</p>" : "";
     }).join("");
 
+    var photoUrl = TR.dbPhoto ? TR.dbPhoto(story) : "";
+    var hero = photoUrl
+      ? '<figure class="article-photo"><img src="' + esc(photoUrl) + '" alt="' +
+        esc(story.imageCaption || story.headline) + '">' +
+        (story.imageCaption ? "<figcaption>" + esc(story.imageCaption) + "</figcaption>" : "") +
+        "</figure>"
+      : "";
+    if (photoUrl) {
+      setMeta('meta[property="og:image"]', photoUrl);
+      ld.image = photoUrl;
+    }
     document.getElementById("article-root").innerHTML =
       '<p class="eyebrow">' + esc(story.category || "News") + "</p>" +
       "<h1>" + esc(story.headline) + "</h1>" +
       '<p class="standfirst">' + esc(story.summary || "") + "</p>" +
       '<div class="meta"><span>By <strong>' + esc(story.author || "The Reports Desk") + "</strong></span>" +
         "<span>Published: " + esc(fmt(publishedAt)) + "</span>" +
-        "<span>Updated: " + esc(fmt(updatedAt)) + "</span></div>" +
+        "<span>Updated: " + esc(fmt(updatedAt)) + "</span></div>" + hero +
       '<div class="body">' + body + "</div>" +
       '<div class="disclosure"><strong>How this story was produced:</strong> This report was drafted with AI assistance ' +
         "from attributed news sources, cross-checked where required, and reviewed and approved by the editor before " +
@@ -101,7 +112,10 @@
       return (s.slug || s.id) !== (story.slug || story.id);
     }).slice(0, 4);
     document.getElementById("related-cards").innerHTML = related.map(function (s) {
+      var relPhoto = TR.dbPhoto ? TR.dbPhoto(s) : "";
       return '<article class="card">' +
+        (relPhoto ? '<figure class="card-photo"><img src="' + esc(relPhoto) +
+          '" alt="' + esc(s.imageCaption || s.headline) + '" loading="lazy"></figure>' : "") +
         '<p class="eyebrow">' + esc(s.category) + "</p>" +
         '<h3><a href="article.html?id=' + encodeURIComponent(s.slug || s.id) + '">' + esc(s.headline) + "</a></h3>" +
         "<p>" + esc(s.summary || "") + "</p></article>";

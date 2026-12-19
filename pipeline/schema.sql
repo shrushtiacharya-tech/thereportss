@@ -52,7 +52,8 @@ create table if not exists public.drafts (
   meta_description  text,
   tags              text[] not null default '{}',
   image_prompt      text,
-  image_url         text,                  -- labelled AI illustration
+  image_url         text,                  -- licensed file photo or labelled AI illustration
+  image_caption     text,
   ai_assisted       boolean not null default true,
   created_at        timestamptz not null default now(),
   updated_at        timestamptz not null default now()

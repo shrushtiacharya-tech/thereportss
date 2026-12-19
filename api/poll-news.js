@@ -206,6 +206,50 @@ function supabaseRpc(env) {
   };
 }
 
+
+/* -------- representative photo: Wikimedia Commons (free licences) -------- */
+// Agency/paper news photos are copyrighted; we only attach Commons images
+// whose licence metadata is CC/public-domain, credited in the caption and
+// labelled a representative file photo. Fail-soft: any error -> null.
+export async function findCommonsImage(headline, tags = []) {
+  try {
+    const words = String(headline || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ")
+      .split(/\s+/).filter((w) => w.length > 3 && !STOPWORDS.has(w)).slice(0, 5);
+    const query = [...words, ...(tags || []).slice(0, 2)].join(" ").trim();
+    if (!query) return null;
+    const base = "https://commons.wikimedia.org/w/api.php";
+    const headers = { "User-Agent": "TheReportsBot/1.0 (thereports.co.in)" };
+    const search = await fetchJson(
+      `${base}?action=query&format=json&list=search&srnamespace=6&srlimit=8&srsearch=${encodeURIComponent(query)}`,
+      { headers }, 8000);
+    const titles = (search?.query?.search || []).map((x) => x.title).filter(Boolean);
+    if (!titles.length) return null;
+    const info = await fetchJson(
+      `${base}?action=query&format=json&prop=imageinfo&iiprop=url|size|mime|extmetadata&iiurlwidth=1200&titles=${encodeURIComponent(titles.join("|"))}`,
+      { headers }, 8000);
+    const pages = Object.values(info?.query?.pages || {});
+    for (const title of titles) {
+      const page = pages.find((pg) => pg.title === title);
+      const ii = page?.imageinfo?.[0];
+      if (!ii || !["image/jpeg", "image/png"].includes(ii.mime)) continue;
+      if ((ii.width || 0) < 640 || (ii.height || 0) < 360) continue;
+      const em = ii.extmetadata || {};
+      const val = (k) => String(em[k]?.value || "").replace(/<[^>]+>/g, "").trim();
+      const licence = val("LicenseShortName");
+      if (!/^(CC|Public domain|CC0|GODL)/i.test(licence)) continue;
+      const artist = val("Artist").slice(0, 80) || "Wikimedia Commons contributor";
+      const desc = title.replace(/^File:/, "").replace(/\.[a-z]+$/i, "").replace(/_/g, " ");
+      return {
+        image_url: ii.thumburl || ii.url,
+        image_caption: `File photo: ${desc}. Representative image, not from the event reported. Credit: ${artist} / Wikimedia Commons (${licence}). Source: ${ii.descriptionurl}`,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 /* ---------------- Gemini drafting ---------------- */
 
 const DRAFT_PROMPT = `You are a newsroom drafting assistant for The Reports, an Indian digital news portal.
@@ -415,6 +459,7 @@ export async function runPoll({ env = process.env, dryRun = false } = {}) {
     // Draft first: if Gemini fails we skip without marking the story seen,
     // so a later run can retry and the queue stays clean.
     const draft = await generateDraft(env, cluster, modelState);
+    const photo = await findCommonsImage(draft.headline, draft.tags);
     // Reserve the slug synchronously (no await between check and add) so
     // parallel drafts cannot claim the same slug.
     let slug = draft.slug;
@@ -447,7 +492,8 @@ export async function runPoll({ env = process.env, dryRun = false } = {}) {
         meta_description: draft.meta_description,
         tags: draft.tags,
         image_prompt: draft.image_prompt,
-        image_url: null,
+        image_url: photo?.image_url || null,
+        image_caption: photo?.image_caption || null,
         ai_assisted: true,
       },
     );

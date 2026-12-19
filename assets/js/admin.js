@@ -173,7 +173,7 @@
         meta_title: d.meta_title || null,
         meta_description: d.meta_description || null,
         image_url: d.image_url || null,
-        image_caption: "AI-generated illustration. Not a photograph of a real event.",
+        image_caption: d.image_url ? (d.image_caption || "File photo. Representative image.") : "AI-generated illustration. Not a photograph of a real event.",
         ai_assisted: d.ai_assisted !== false,
         published_at: now,
         updated_at: now

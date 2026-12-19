@@ -5,10 +5,10 @@ portal (layout inspired by classic Indian newspaper homepages — masthead,
 section nav, lead story, most-read rail; no third-party logo or trade dress)
 with an AI newsroom pipeline behind an **editor approval gate**.
 
-> **Status:** ready to deploy, not yet deployed. The live domain currently
-> shows a placeholder site; deployment needs Rashi's registrar/hosting access
-> (see "What Rashi must provide"). All stories in this build are clearly
-> marked **DEMO** placeholders — there is no fake news in here.
+> **Status:** live at thereports.co.in (Vercel, production branch `main`).
+> Stories are real, source-credited reports. The approval queue is backed by
+> Supabase (`drafts`/`stories`/`approvals`) behind editor magic-link login;
+> the static stories in `assets/js/data.js` are the fallback front page.
 
 ## How it works
 
@@ -24,7 +24,7 @@ pipeline/draft-generator.mjs
         │  AI draft: original headline/summary/body, SEO fields,
         │  labelled-illustration image prompt, source attribution
         ▼
-Approval queue  (admin.html now; Supabase `drafts` table in production)
+Approval queue  (admin.html + Supabase `drafts` table, editor login)
         │  editor: Approve / Edit / Reject   ← nothing publishes without this
         ▼
 Published story → homepage + article page + sitemap.xml + news-sitemap.xml
@@ -48,15 +48,16 @@ Editorial rules baked in:
 |---|---|
 | `index.html` | Homepage: masthead, date line, section nav, latest ticker, lead + secondary grid, most-read, section blocks |
 | `article.html` | Article template: byline, times, source credit, AI disclosure, labelled illustration caption, tags, related stories, NewsArticle JSON-LD, OG/Twitter meta |
-| `admin.html` | Editorial approval queue: pending drafts with sources + SEO fields + image prompt; Approve / Reject / Edit; approved stories appear on the homepage (localStorage in this MVP) |
+| `admin.html` | Editorial approval queue (editor magic-link login): pending drafts with sources + SEO fields + image prompt; Approve / Reject / Edit / Unpublish against Supabase |
 | `about.html`, `privacy.html`, `contact.html`, `corrections.html` | Trust pages (publisher details to fill in before launch) |
 | `robots.txt`, `sitemap.xml`, `news-sitemap.xml` | SEO; news sitemap is the last-48-hours Google News format, regenerated on publish in production |
 | `manifest.webmanifest`, `logo.svg`, `favicon.svg` | PWA manifest + brand marks |
-| `assets/css/styles.css`, `assets/js/{data,site,article,admin}.js` | Vanilla CSS/JS, no build step |
+| `assets/css/styles.css`, `assets/js/{config,data,site,article,admin}.js` | Vanilla CSS/JS, no build step; `config.js` holds the public Supabase publishable key |
 | `pipeline/poll-news.mjs` | Poller: fetch → dedupe → cluster → score → draft JSON files |
 | `pipeline/draft-generator.mjs` | AI draft module (OpenAI-compatible endpoint via env vars; template stub without a key) |
 | `pipeline/lib.mjs` | Hashing, category guessing, scoring, response normalising |
-| `pipeline/schema.sql` | Supabase schema: `sources`, `candidates`, `drafts`, `stories`, `approvals` + RLS |
+| `pipeline/schema.sql` | Supabase schema: `sources`, `candidates`, `drafts`, `stories`, `approvals` + editor-only RLS |
+| `pipeline/seed.sql` | One-time seed: the 11 published stories + 3 pending drafts (idempotent) |
 | `pipeline/.env.example` | Every env var, no real keys anywhere |
 
 ## Preview locally
@@ -68,8 +69,9 @@ python3 -m http.server 8000
 # open http://localhost:8000/admin.html (approval queue — try Approve/Edit/Reject)
 ```
 
-Approving a demo draft in the queue publishes it to the homepage feed in the
-same browser (localStorage). Use "Reset demo data" in the queue to start over.
+The queue requires the editor magic-link login (redirects to the live
+admin page), so locally you will see the login form. Homepage/article pages
+merge published Supabase stories over the static fallback stories.
 
 Pipeline offline test (no keys needed):
 

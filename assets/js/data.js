@@ -361,6 +361,33 @@
 
   /* Published stories from the database, newest first.
      Resolves to [] on any failure so callers fall back to static stories. */
+
+  /* Licensed file-photo fallback: DB rows that predate photos (or fresh
+     approved stories with no image) borrow the representative photo of a
+     static story in the same section, captioned honestly as a file photo. */
+  function withPhotoFallback(story) {
+    if (!story || story.imageUrl) return story;
+    var donor = null;
+    for (var i = 0; i < stories.length; i++) {
+      if (stories[i].imageUrl && stories[i].category === story.category) { donor = stories[i]; break; }
+    }
+    if (!donor) {
+      for (var j = 0; j < stories.length; j++) {
+        if (stories[j].imageUrl) { donor = stories[j]; break; }
+      }
+    }
+    if (!donor) return story;
+    var sameSlug = donor.slug === story.slug;
+    return Object.assign({}, story, {
+      imageUrl: donor.imageUrl,
+      imageCaption: sameSlug ? donor.imageCaption :
+        "File photo: representative image for the " + (story.category || "news") +
+        " section, not from the event reported. Credit: " + (donor.imageCredit || "Wikimedia Commons"),
+      imageCredit: donor.imageCredit,
+      imageSourceUrl: donor.imageSourceUrl
+    });
+  }
+
   function fetchDbStories() {
     var sb = supabase();
     if (!sb) return Promise.resolve([]);
@@ -379,7 +406,7 @@
     return sb.from("stories").select("*").eq("slug", slug).maybeSingle()
       .then(function (res) {
         if (res.error || !res.data) return null;
-        return rowToStory(res.data);
+        return withPhotoFallback(rowToStory(res.data));
       })
       .catch(function () { return null; });
   }
@@ -393,7 +420,7 @@
     (dbStories || []).forEach(function (s) { bySlug[s.slug] = s; });
     var staticSlugs = {};
     stories.forEach(function (s) { staticSlugs[s.slug] = true; });
-    var fresh = (dbStories || []).filter(function (s) { return !staticSlugs[s.slug]; });
+    var fresh = (dbStories || []).filter(function (s) { return !staticSlugs[s.slug]; }).map(withPhotoFallback);
     var merged = stories.map(function (s) {
       var db = bySlug[s.slug];
       if (!db) return s;
@@ -401,7 +428,7 @@
         db = Object.assign({}, db, { imageUrl: s.imageUrl, imageCaption: s.imageCaption,
           imageCredit: s.imageCredit, imageSourceUrl: s.imageSourceUrl });
       }
-      return db;
+      return withPhotoFallback(db);
     });
     return { all: fresh.concat(merged), fresh: fresh };
   }
@@ -420,6 +447,7 @@
     fetchDbStory: fetchDbStory,
     mergeStories: mergeStories,
     findStaticStory: findStaticStory,
+    withPhotoFallback: withPhotoFallback,
     esc: esc
   };
 })();

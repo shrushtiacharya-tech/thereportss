@@ -649,6 +649,78 @@
     return null;
   }
 
+
+  var SECTIONS = ["India", "World", "Business", "Technology", "Sports", "Entertainment", "Opinion"];
+
+  function bodyText(story) {
+    return normalizeBody(story && story.body).map(function (item) {
+      return item.h != null ? item.h : (item.p || "");
+    }).join(" ");
+  }
+
+  /* Client-side search over headline/summary/tags/body. Every query term
+     must match somewhere; headline and tag hits rank highest, then
+     summary, then body; ties break newest first. */
+  function searchStories(list, query) {
+    var terms = String(query || "").toLowerCase().split(/[^a-z0-9]+/)
+      .filter(function (t) { return t.length >= 2; });
+    if (!terms.length) return [];
+    var scored = [];
+    (list || []).forEach(function (story) {
+      var headline = String(story.headline || "").toLowerCase();
+      var summary = String(story.summary || "").toLowerCase();
+      var tags = (story.tags || []).join(" ").toLowerCase();
+      var category = String(story.category || "").toLowerCase();
+      var body = bodyText(story).toLowerCase();
+      var score = 0;
+      for (var i = 0; i < terms.length; i++) {
+        var t = terms[i], hit = 0;
+        if (headline.indexOf(t) !== -1) hit += 8;
+        if (tags.indexOf(t) !== -1) hit += 5;
+        if (category.indexOf(t) !== -1) hit += 3;
+        if (summary.indexOf(t) !== -1) hit += 3;
+        if (body.indexOf(t) !== -1) hit += 1;
+        if (!hit) return;
+        score += hit;
+      }
+      scored.push({ story: story, score: score });
+    });
+    scored.sort(function (a, b) {
+      if (b.score !== a.score) return b.score - a.score;
+      return (Date.parse(b.story.publishedAt || "") || 0) -
+             (Date.parse(a.story.publishedAt || "") || 0);
+    });
+    return scored.map(function (x) { return x.story; });
+  }
+
+  function sectionStories(list, section) {
+    var wanted = String(section || "").toLowerCase();
+    return dedupeStories(list || [])
+      .filter(function (s) { return String(s.category || "").toLowerCase() === wanted; })
+      .sort(function (a, b) {
+        return (Date.parse(b.publishedAt || "") || 0) -
+               (Date.parse(a.publishedAt || "") || 0);
+      });
+  }
+
+  function canonicalUrl(story) {
+    return "https://www.thereports.co.in/article.html?id=" +
+      encodeURIComponent(story.slug || story.id);
+  }
+
+  function shareUrls(story) {
+    var url = canonicalUrl(story);
+    var title = String(story.headline || "The Reports");
+    return {
+      url: url,
+      title: title,
+      whatsapp: "https://wa.me/?text=" + encodeURIComponent(title + " " + url),
+      x: "https://twitter.com/intent/tweet?text=" + encodeURIComponent(title) +
+         "&url=" + encodeURIComponent(url),
+      facebook: "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(url)
+    };
+  }
+
   window.TheReports = {
     stories: stories,
     supabase: supabase,
@@ -661,6 +733,11 @@
     dbPhoto: dbPhoto,
     normalizeBody: normalizeBody,
     normalizeSources: normalizeSources,
+    sections: SECTIONS,
+    searchStories: searchStories,
+    sectionStories: sectionStories,
+    canonicalUrl: canonicalUrl,
+    shareUrls: shareUrls,
     esc: esc
   };
 })();

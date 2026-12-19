@@ -1,5 +1,5 @@
 /* The Reports — editorial approval queue (Supabase-backed).
-   Editor login is by emailed magic link; Row Level Security restricts
+   Editor login is by email+password or emailed magic link; Row Level Security restricts
    drafts/approvals/story writes to the editor account, so this page is
    safe to link publicly. Nothing publishes without editor approval:
    Approve copies the draft into `stories`, marks the draft published,
@@ -307,7 +307,7 @@
           " (Only the invited editor account can sign in.)";
       } else {
         status.textContent = "Email sent to " + email +
-          ". Open the magic link, or enter the 6-digit code from the email below.";
+          ". Open the magic link in this browser. If the email also contains a 6-digit code, you can enter it below instead.";
       }
     }).catch(function (err) {
       btn.disabled = false;
@@ -350,6 +350,81 @@
         .catch(function (err) {
           btn.disabled = false;
           status.textContent = "That code did not work: " + err.message;
+        });
+    });
+  }
+
+  // Email + password sign-in (password set from inside the queue after a
+  // first magic-link login).
+  var passwordForm = document.getElementById("password-form");
+  if (passwordForm) {
+    passwordForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var email = (loginForm.elements.email.value || "").trim() || cfg.EDITOR_EMAIL || "";
+      var password = passwordForm.elements.password.value || "";
+      var status = document.getElementById("password-status");
+      var btn = document.getElementById("password-btn");
+      if (!sb) {
+        status.textContent = "The newsroom backend could not be reached. Reload and try again.";
+        return;
+      }
+      if (!password) {
+        status.textContent = "Enter your password.";
+        return;
+      }
+      btn.disabled = true;
+      status.textContent = "Signing in…";
+      sb.auth.signInWithPassword({ email: email, password: password })
+        .then(function (res) {
+          btn.disabled = false;
+          if (res.error) {
+            status.textContent = "Sign-in failed: " + res.error.message +
+              " If you have not set a password yet, use the magic link above first, then set one inside the queue.";
+          } else {
+            status.textContent = "Signed in. Opening the approval queue…";
+            passwordForm.elements.password.value = "";
+            if (res.data && res.data.session) applySession(res.data.session);
+          }
+        })
+        .catch(function (err) {
+          btn.disabled = false;
+          status.textContent = "Sign-in failed: " + err.message;
+        });
+    });
+  }
+
+  // Set/change password while signed in (e.g. right after a magic-link login).
+  var setPasswordForm = document.getElementById("set-password-form");
+  if (setPasswordForm) {
+    setPasswordForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var password = setPasswordForm.elements.newPassword.value || "";
+      var status = document.getElementById("set-password-status");
+      var btn = document.getElementById("set-password-btn");
+      if (!sb) {
+        status.textContent = "The newsroom backend could not be reached. Reload and try again.";
+        return;
+      }
+      if (password.length < 8) {
+        status.textContent = "Use a password of at least 8 characters.";
+        return;
+      }
+      btn.disabled = true;
+      status.textContent = "Saving password…";
+      sb.auth.updateUser({ password: password })
+        .then(function (res) {
+          btn.disabled = false;
+          if (res.error) {
+            status.textContent = "Could not set the password: " + res.error.message;
+          } else {
+            setPasswordForm.elements.newPassword.value = "";
+            status.textContent = "Password set. Next time you can sign in with your email and this password.";
+            toast("Editor password set.");
+          }
+        })
+        .catch(function (err) {
+          btn.disabled = false;
+          status.textContent = "Could not set the password: " + err.message;
         });
     });
   }

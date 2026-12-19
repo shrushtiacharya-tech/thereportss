@@ -1,34 +1,139 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>The Reports | Global Editorial Dispatch</title>
-    <meta name="description" content="The Reports is a professional, text-first news outlet providing analytical dispatches on global politics, business, and technology. Authorized journalism for the modern terminal." />
-    <meta name="keywords" content="news, business, technology, politics, editorial, reports, thereports.co.in, global news, analytical journalism" />
-    <link rel="canonical" href="https://thereports.co.in" />
-    
-    <!-- Open Graph / Facebook -->
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://thereports.co.in/" />
-    <meta property="og:title" content="The Reports | Global Editorial Dispatch" />
-    <meta property="og:description" content="Professional, text-first news outlet providing analytical dispatches on global politics, business, and technology." />
-    <meta property="og:image" content="/og-image.png" />
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Reports — India and World News, Business, Technology, Sports</title>
+<meta name="description" content="The Reports is an independent digital news portal covering India, world, business, technology, sports and entertainment, with editor-approved, source-credited reporting.">
+<link rel="canonical" href="https://www.thereports.co.in/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="The Reports">
+<meta property="og:title" content="The Reports — India and World News">
+<meta property="og:description" content="Independent digital journalism: India, world, business, technology, sports and entertainment.">
+<meta property="og:url" content="https://www.thereports.co.in/">
+<meta property="og:image" content="https://www.thereports.co.in/logo.svg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="The Reports — India and World News">
+<meta name="twitter:description" content="Independent digital journalism: India, world, business, technology, sports and entertainment.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="assets/css/styles.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "NewsMediaOrganization",
+  "name": "The Reports",
+  "url": "https://www.thereports.co.in/",
+  "logo": "https://www.thereports.co.in/logo.svg",
+  "sameAs": []
+}
+</script>
+</head>
+<body>
+<header>
+  <div class="topbar"><div class="wrap">
+    <span id="today-line">New Delhi</span>
+    <span>Independent digital journalism · AI-assisted, editor-approved</span>
+  </div></div>
+  <div class="masthead">
+    <p class="kicker">Independent Digital Journalism</p>
+    <h1><a href="index.html">The Reports</a></h1>
+    <p class="tagline">Accuracy is our foundation. Verification is our process.</p>
+  </div>
+  <nav class="mainnav" aria-label="Sections"><div class="wrap">
+    <a href="#section-india-block">India</a>
+    <a href="#section-world-block">World</a>
+    <a href="#section-business-block">Business</a>
+    <a href="#section-technology-block">Technology</a>
+    <a href="#section-sports-block">Sports</a>
+    <a href="#section-entertainment-block">Entertainment</a>
+    <a href="#section-opinion-block">Opinion</a>
+    <a class="admin-link" href="admin.html">Editor Login</a>
+  </div></nav>
+  <div class="ticker" aria-label="Latest headlines">
+    <span class="label">Latest</span>
+    <div class="items" id="ticker-items"></div>
+  </div>
+</header>
 
-    <!-- Twitter -->
-    <meta property="twitter:card" content="summary_large_image" />
-    <meta property="twitter:url" content="https://thereports.co.in/" />
-    <meta property="twitter:title" content="The Reports | Global Editorial Dispatch" />
-    <meta property="twitter:description" content="Professional, text-first news outlet providing analytical dispatches on global politics, business, and technology." />
-    <meta property="twitter:image" content="/og-image.png" />
+<main class="wrap">
+  <section class="section-block" id="published-section" hidden>
+    <div class="section-head"><h2>Just Published</h2><a href="admin.html">Approval queue</a></div>
+    <div class="cards" id="published-cards"></div>
+  </section>
 
-    <!-- Favicons -->
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="apple-touch-icon" href="/favicon.svg" />
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+  <div class="front">
+    <div class="col lead" id="lead-story"></div>
+    <div class="col" id="secondary-stories"></div>
+    <aside class="col" aria-label="Most read">
+      <p class="eyebrow">Most Read</p>
+      <ol class="most-read" id="most-read"></ol>
+    </aside>
+  </div>
+
+  <section class="section-block" id="section-india-block">
+    <div class="section-head"><h2>India</h2></div>
+    <div class="cards" id="section-india"></div>
+  </section>
+  <section class="section-block" id="section-world-block">
+    <div class="section-head"><h2>World</h2></div>
+    <div class="cards" id="section-world"></div>
+  </section>
+  <section class="section-block" id="section-business-block">
+    <div class="section-head"><h2>Business</h2></div>
+    <div class="cards" id="section-business"></div>
+  </section>
+  <section class="section-block" id="section-technology-block">
+    <div class="section-head"><h2>Technology</h2></div>
+    <div class="cards" id="section-technology"></div>
+  </section>
+  <section class="section-block" id="section-sports-block">
+    <div class="section-head"><h2>Sports</h2></div>
+    <div class="cards" id="section-sports"></div>
+  </section>
+  <section class="section-block" id="section-entertainment-block">
+    <div class="section-head"><h2>Entertainment</h2></div>
+    <div class="cards" id="section-entertainment"></div>
+  </section>
+  <section class="section-block" id="section-opinion-block">
+    <div class="section-head"><h2>Opinion</h2></div>
+    <div class="cards" id="section-opinion"></div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <p class="brand">The Reports</p>
+      <p>Independent digital journalism from India. Every story is source-credited,
+      editor-approved before publication, and corrected openly when we get it wrong.</p>
+    </div>
+    <div><h4>Sections</h4><ul>
+      <li><a href="#section-india-block">India</a></li>
+      <li><a href="#section-world-block">World</a></li>
+      <li><a href="#section-business-block">Business</a></li>
+      <li><a href="#section-technology-block">Technology</a></li>
+      <li><a href="#section-sports-block">Sports</a></li>
+    </ul></div>
+    <div><h4>About</h4><ul>
+      <li><a href="about.html">About Us</a></li>
+      <li><a href="contact.html">Contact</a></li>
+      <li><a href="corrections.html">Corrections Policy</a></li>
+      <li><a href="privacy.html">Privacy Policy</a></li>
+    </ul></div>
+    <div><h4>Editorial</h4><ul>
+      <li><a href="admin.html">Editor Login</a></li>
+      <li><a href="about.html#ai-policy">AI Use Policy</a></li>
+      <li><a href="sitemap.xml">Sitemap</a></li>
+    </ul></div>
+  </div>
+  <div class="copyright"><div class="wrap">
+    <span>© <span id="year"></span> The Reports. All rights reserved.</span>
+    <span>thereports.co.in</span>
+  </div></div>
+</footer>
+<script>document.getElementById("year").textContent = new Date().getFullYear();</script>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/site.js"></script>
+</body>
 </html>
-

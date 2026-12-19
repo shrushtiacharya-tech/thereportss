@@ -1,0 +1,14 @@
+{
+  "name": "thereports-pipeline",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The Reports AI newsroom pipeline: poll licensed news APIs, dedupe, score, draft for editor approval. No external dependencies; Node 18+ (built-in fetch).",
+  "scripts": {
+    "poll": "node poll-news.mjs",
+    "poll:watch": "node poll-news.mjs --watch",
+    "poll:demo": "node poll-news.mjs --demo",
+    "draft": "node draft-generator.mjs"
+  },
+  "engines": { "node": ">=18" }
+}

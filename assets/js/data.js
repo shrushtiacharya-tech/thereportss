@@ -1,0 +1,420 @@
+/* The Reports — published stories + editorial approval queue store.
+   Stories below are real reports written by The Reports Desk from the
+   attributed sources listed on each article. New AI-assisted drafts enter
+   the approval queue (seedDrafts / pipeline) and are published only after
+   editor approval. Queue decisions are stored in this browser until the
+   CMS backend (pipeline/schema.sql) is connected. */
+(function () {
+  "use strict";
+
+  var DRAFTS_KEY = "thereports_drafts_v2";
+  var PUBLISHED_KEY = "thereports_published_v2";
+
+  var stories = [
+    {
+      id: "chinakuri-mine-blast-42-bodies-located",
+      category: "India",
+      headline: "Chinakuri mine disaster: 42 bodies located, 34 recovered as search enters seventh day",
+      summary: "Rescue teams at the Chinakuri No. 3 colliery in West Bengal have reached the areas where the remaining trapped workers are believed to be, a week after the underground explosion.",
+      body: [
+        "Rescue and recovery teams at the Chinakuri No. 3 underground coal mine in Asansol, West Bengal, recovered 11 more bodies during overnight operations, taking the number retrieved since the December 13 explosion to 34, Eastern Coalfields Limited (ECL) said on Saturday.",
+        "In a bulletin issued at 8 a.m. on December 19, ECL said 42 bodies had been located inside the mine so far, of which eight were yet to be brought to the surface. The 11 bodies recovered overnight were shifted to hospital.",
+        "The company said mine rescue teams had reached the areas where the remaining trapped workers were likely to be located, and that search operations were continuing alongside efforts to retrieve the bodies already found. Seven rescue teams were deployed underground on Friday night, working with personnel from the Indian Army and the National Disaster Response Force, according to IANS reporting cited by The Statesman.",
+        "Operations had resumed on Friday after a temporary suspension caused by the collapse of the exhaust system in the mineshaft. An ECL insider told IANS that suspected accumulation of methane and carbon monoxide in the deeper sections could complicate the work and endanger rescue personnel.",
+        "There remains uncertainty over how many workers are still unaccounted for. The Assam Tribune reported that ECL has put the number of trapped miners at 16, while some local residents say at least 20 workers are still missing underground; Saturday's official bulletin did not give a revised figure. The Economic Times reported that 58 people were trapped after the explosion at the colliery, an auctioned mine in Asansol's Kulti area of Paschim Bardhaman district.",
+        "The colliery's operations had been outsourced by ECL to Jharkhand-based Innovative Mining Projects Private Limited. The Union Ministry of Coal and Mines has constituted a high-level committee to inquire into the disaster, which is to submit its findings and recommendations within 15 days, according to the Assam Tribune.",
+        "Families of the missing workers have been waiting outside the mine as the operation enters its second week. ECL said further information would be shared as updates are received."
+      ],
+      author: "The Reports Desk",
+      publishedAt: "2026-12-19T19:55:00+05:30",
+      updatedAt: "2026-12-19T20:20:00+05:30",
+      sources: [
+        { name: "The Statesman", url: "https://www.thestatesman.com/bengal/asansol-coal-mine-disaster-42-bodies-located-34-recovered-as-search-continues-1503676211.html/amp" },
+        { name: "Assam Tribune", url: "https://assamtribune.com/national/42-dead-in-bengal-mine-disaster-34-bodies-recovered-so-far-1624105" },
+        { name: "The Hindu", url: "https://www.thehindu.com/news/national/west-bengal/west-bengal-coal-mine-chinakuri-explosion-asansol-blast-rescue-operations-rising-death-toll-live-updates-december-19-2026/article71833928.ece" }
+      ],
+      tags: ["Chinakuri", "Coal mine", "West Bengal", "Asansol", "ECL"],
+      slug: "chinakuri-mine-blast-42-bodies-located",
+      imagePrompt: "Editorial illustration, coal mine headgear and rescue lamps at dusk in muted ink tones, sombre, no text, no real people",
+      imageCaption: "AI-generated illustration. Not a photograph of the Chinakuri mine or the rescue operation."
+    },
+    {
+      id: "umar-khalid-four-day-interim-bail",
+      category: "India",
+      headline: "Umar Khalid granted four-day interim bail to be with ailing mother",
+      summary: "A Delhi court allowed the 2020 riots case accused temporary release from December 22 to 26 for his mother's heart procedure, against the 14 days he had sought.",
+      body: [
+        "A Delhi court on Saturday granted Umar Khalid, an accused in the 2020 Delhi riots larger conspiracy case, four days of interim bail to be with his ailing mother.",
+        "Additional Sessions Judge Sameer Bajpai of the Karkardooma Courts allowed the application after Khalid's counsel told the court that his mother, Sabiha Khanam, has had chest pain for nearly a year and is scheduled for an angiography on December 23. She is expected to remain in hospital for two to four days, followed by one to two weeks of recovery, The Hindu reported.",
+        "Khalid's lawyers had sought 14 days of relief, from December 22 to January 4, noting that four of his five sisters live abroad and his father is 71. They also pointed out that he had been granted interim bail on previous occasions, had not misused it, and had surrendered on time.",
+        "Special public prosecutors opposed the plea, arguing that his presence was not required for what they described as a routine test, and suggested a brief visit under police supervision instead. The court noted that medical records showed two doctors had advised the angiogram and that a subsequent angioplasty remained possible, and took what it described as an empathetic view.",
+        "Khalid will be released at 10 a.m. on December 22 on a personal bond of ₹50,000 with one surety of the same amount, and must surrender by 10 a.m. on December 26. He has been directed not to leave Delhi, speak to the media, or contact witnesses or anyone connected with the case.",
+        "Khalid faces trial under the Unlawful Activities (Prevention) Act and the Indian Penal Code over the alleged larger conspiracy behind the February 2020 northeast Delhi riots, in which 53 people died. He has been in jail for over six years, and his regular bail applications have previously been rejected by the trial court, the Delhi High Court and the Supreme Court, with a further challenge pending."
+      ],
+      author: "The Reports Desk",
+      publishedAt: "2026-12-19T18:40:00+05:30",
+      updatedAt: "2026-12-19T19:05:00+05:30",
+      sources: [
+        { name: "The Hindu", url: "https://www.thehindu.com/news/cities/Delhi/2020-delhi-riots-court-grants-4-days-interim-bail-to-umar-khalid-to-meet-ailing-mother/article71834677.ece" },
+        { name: "Live Law", url: "https://www.livelaw.in/amp/news-updates/delhi-court-grants-4-day-interim-bail-to-umar-khalid-riots-larger-conspiracy-case-563377" }
+      ],
+      tags: ["Umar Khalid", "Delhi court", "Interim bail", "2020 Delhi riots"],
+      slug: "umar-khalid-four-day-interim-bail",
+      imagePrompt: "Editorial illustration, courthouse columns and scales of justice in muted ink tones, no text, no real people",
+      imageCaption: "AI-generated illustration. Not a photograph of the court or of Umar Khalid."
+    },
+    {
+      id: "air-india-saf-delhi-london-flight",
+      category: "India",
+      headline: "Air India flies Delhi–London on India-made sustainable aviation fuel",
+      summary: "Flight AI2015 became the country's first international commercial service using indigenously produced SAF, made by IndianOil at Panipat from used cooking oil.",
+      body: [
+        "Air India has operated India's first international commercial flight using sustainable aviation fuel (SAF) produced within the country, a milestone the government is presenting as the start of a domestic green-fuel supply chain for aviation.",
+        "Flight AI2015, an Airbus A350-900 from New Delhi to London, used SAF produced by Indian Oil Corporation Ltd (IOCL) at its Panipat refinery through a co-processing method using 1 per cent used cooking oil as feedstock, The Hindu reported. The fuelling was inaugurated at Delhi airport by Civil Aviation Minister K. Rammohan Naidu and Petroleum Minister Hardeep Singh Puri.",
+        "Air India said the fuel is CORSIA-certified, and IOCL secured government approvals last month to commercially supply SAF from the Panipat refinery. The refinery received ISCC-CORSIA certification for SAF production in August 2025, the airline said.",
+        "The flight comes ahead of India's blending roadmap for international departures, which targets 1 per cent SAF in aviation fuel supplied for overseas routes from 2027, rising to 2 per cent in 2028 and 5 per cent by 2030. Mr. Naidu said a 1 per cent blend would have about a 0.8 per cent impact on airfares, and Mr. Puri said incentives would be provided to Indian airlines on SAF pricing.",
+        "SAF can be produced from feedstocks including used cooking oil, biomass waste and residues. Ministers said India could move from being a consumer of such fuel to an exporter as production capacity grows."
+      ],
+      author: "The Reports Desk",
+      publishedAt: "2026-12-19T17:30:00+05:30",
+      updatedAt: "2026-12-19T18:10:00+05:30",
+      sources: [
+        { name: "The Hindu", url: "https://www.thehindu.com/news/national/air-india-launches-international-flight-powered-by-indigenous-sustainable-aviation-fuel/article71830392.ece" },
+        { name: "Air India", url: "https://www.airindia.com/in/en/newsroom/press-release/air-india-indianoil-first-india-made-saf-flight-delhi-london.html" }
+      ],
+      tags: ["Air India", "Sustainable aviation fuel", "IndianOil", "Aviation"],
+      slug: "air-india-saf-delhi-london-flight",
+      imagePrompt: "Editorial illustration, passenger aircraft taking off at dawn with green fields below, muted tones, no text, no logos",
+      imageCaption: "AI-generated illustration. Not a photograph of the Air India flight."
+    },
+    {
+      id: "japan-megaquake-advisory-hokkaido",
+      category: "World",
+      headline: "Japan warns of possible megaquake after strong tremor off Hokkaido",
+      summary: "Authorities issued a special advisory for seven prefectures after Friday night's offshore quake, saying the chance of a magnitude-8 event within a week has risen to about 1 per cent.",
+      body: [
+        "Japanese authorities on Saturday warned residents of the possibility of further major earthquakes after a strong tremor struck off the eastern coast of Hokkaido on Friday night, causing no reported casualties or damage.",
+        "The quake hit at 9.55 p.m. local time at a depth of about 40 kilometres, according to the Japan Meteorological Agency (JMA). It was initially reported as magnitude 7.2; the agency later upgraded it to 7.4 in an early-Saturday statement issuing the advisory, The New Indian Express reported, while the US Geological Survey recorded it at 7.1.",
+        "The JMA issued a special 'megaquake' advisory covering 182 municipalities in Hokkaido and six other prefectures along the northeastern Pacific coast, urging residents to remain vigilant for about a week, keep emergency supplies ready and be prepared to evacuate quickly.",
+        "Naoto Tada of the National Disaster Management Agency said the probability of a magnitude-8 or stronger quake along the Japan or Chishima trenches within a week is normally around 0.1 per cent, but has risen to around 1 per cent for the coming week. Officials stressed the advisory is not a prediction and warned against misinformation claiming an exact date or time.",
+        "There was no tsunami danger from Friday's quake and no abnormality was reported at nuclear power plants in Hokkaido or nearby Aomori prefecture, according to the Nuclear Regulation Authority.",
+        "The advisory system draws on lessons from the magnitude-9.0 earthquake and tsunami of 2011, which killed or left missing around 18,500 people and wrecked the Fukushima nuclear plant. Japan sits on four major tectonic plates along the western edge of the Pacific 'Ring of Fire' and is among the world's most seismically active countries."
+      ],
+      author: "The Reports Desk",
+      publishedAt: "2026-12-19T18:55:00+05:30",
+      updatedAt: "2026-12-19T19:30:00+05:30",
+      sources: [
+        { name: "Channel NewsAsia", url: "https://www.channelnewsasia.com/east-asia/japan-earthquake-hokkaido-warning-advisory-6726611" },
+        { name: "The New Indian Express", url: "https://www.newindianexpress.com/world/2026/Dec/19/japan-warns-of-possible-major-earthquake-after-magnitude-74-quake-off-hokkaido" }
+      ],
+      tags: ["Japan", "Earthquake", "Hokkaido", "Megaquake advisory"],
+      slug: "japan-megaquake-advisory-hokkaido",
+      imagePrompt: "Editorial illustration, stylised seismic waves under a coastal map of northern Japan, muted ink tones, no text",
+      imageCaption: "AI-generated illustration. Not a photograph of the earthquake or its aftermath."
+    },
+    {
+      id: "trump-south-korea-troops-trade-threat",
+      category: "World",
+      headline: "Trump threatens to pull US troops from South Korea over trade deficit",
+      summary: "At Mar-a-Lago talks with President Lee Jae Myung, the US President tied the future of American forces in Korea to a deal on trade and military costs.",
+      body: [
+        "United States President Donald Trump has told South Korean President Lee Jae Myung that he could withdraw American troops from the Korean Peninsula unless Seoul reaches a deal with Washington on trade and the cost of the US military presence.",
+        "Speaking to reporters alongside Mr. Lee at his Mar-a-Lago home in Florida on Friday, Mr. Trump cited what he described as a $90 billion US trade deficit with Seoul and said South Korea had received 'essentially free military' protection while the United States ran large deficits. 'Hopefully we can work something out. And if we can't, we'll have to leave,' he said, according to Al Jazeera.",
+        "About 28,500 US troops are stationed in South Korea, where American forces have been present since the end of the 1950–53 war. Mr. Trump at one point put the figure at 45,000, which Korean media noted overstates the deployment by more than half. The US goods trade deficit with South Korea was $81.7 billion in the first ten months of the year, according to US Census Bureau figures cited by The Korea Herald.",
+        "Under an existing cost-sharing agreement, Seoul is to contribute 1.52 trillion won (about $1.1 billion) this year towards the upkeep of US troops. Mr. Lee told reporters South Korea was raising defence spending towards a long-term goal of 3.5 per cent of GDP and would defend itself.",
+        "The US Congress has placed restrictions on the President's ability to reduce troop levels in its annual defence policy bill, so major changes could require lawmakers' approval. Mr. Lee's national security adviser, Wi Sung-lac, said the US side had placed particular emphasis on the trade imbalance but did not say whether concrete measures had been agreed.",
+        "Mr. Trump also announced that he plans to meet North Korean leader Kim Jong Un 'sometime next year', which would be their first face-to-face meeting since 2019."
+      ],
+      author: "The Reports Desk",
+      publishedAt: "2026-12-19T17:05:00+05:30",
+      updatedAt: "2026-12-19T17:50:00+05:30",
+      sources: [
+        { name: "Al Jazeera", url: "https://www.aljazeera.com/amp/news/2026/12/19/trump-threatens-to-pull-us-troops-from-south-korea-over-trade-deficit" },
+        { name: "The Korea Herald", url: "https://www.koreaherald.com/article/10974551" }
+      ],
+      tags: ["Donald Trump", "South Korea", "US troops", "Trade deficit"],
+      slug: "trump-south-korea-troops-trade-threat",
+      imagePrompt: "Editorial illustration, Korean peninsula outline with abstract flags and trade arrows, muted tones, no text, no real people",
+      imageCaption: "AI-generated illustration. Not a photograph of the Mar-a-Lago meeting."
+    },
+    {
+      id: "canada-250-billion-fdi-india-cepa",
+      category: "Business",
+      headline: "Canada commits $250 billion FDI over 15 years under trade deal, says Goyal",
+      summary: "The investment pledge embedded in the concluded India–Canada CEPA is the largest India has secured in any trade agreement, the Commerce Minister said.",
+      body: [
+        "Canada has committed to invest $250 billion in India as foreign direct investment over 15 years under the Comprehensive Economic Partnership Agreement (CEPA) concluded between the two countries, Commerce and Industry Minister Piyush Goyal said on Friday.",
+        "The figure, which Mr. Goyal said works out to nearly 350 billion Canadian dollars, has not yet appeared in official documents released by either side. It is larger than the $100 billion commitment secured from the European Free Trade Association bloc and the $20 billion pledged under the New Zealand agreement, both also over 15 years.",
+        "The investment chapter is modelled on the EFTA agreement and allows remedial measures, including withdrawal of tariff concessions, if the commitment is not met within 15 years, followed by a three-year grace period, The Hindu BusinessLine reported. The commitment covers FDI and does not include foreign institutional investment.",
+        "Mr. Goyal said he expects Canadian investment in infrastructure, critical minerals, nuclear energy, clean energy and manufacturing, and that discussions with Prime Minister Mark Carney had also finalised linking India's Unified Payments Interface with Canada's payment system. The two sides aim to lift bilateral trade to $50 billion by 2030.",
+        "Canada is currently India's 16th-largest investor, with cumulative FDI inflows of $4.9 billion between April 2000 and September 2026. The agreement is expected to be signed in 2027 after legal scrutiny and domestic approval procedures in both countries; Mr. Goyal said the Canada and US deals would each take a few months of legal scrubbing before final documentation.",
+        "He also said India has accepted the 17 per cent tariff rate proposed by the United States under its trade arrangement, and that any future change to the rate could only move it down, not up."
+      ],
+      author: "The Reports Desk",
+      publishedAt: "2026-12-19T16:35:00+05:30",
+      updatedAt: "2026-12-19T17:15:00+05:30",
+      sources: [
+        { name: "The Hindu", url: "https://www.thehindu.com/news/national/india-had-received-fdi-commitment-of-250-billion-from-canada-piyush-goyal/article71830581.ece" },
+        { name: "The Hindu BusinessLine", url: "https://www.thehindubusinessline.com/economy/canada-commits-250-billion-investment-in-india-over-15-years-under-cepa-goyal/article71832036.ece" }
+      ],
+      tags: ["India-Canada CEPA", "FDI", "Piyush Goyal", "Trade deal"],
+      slug: "canada-250-billion-fdi-india-cepa",
+      imagePrompt: "Editorial illustration, two city skylines linked by an arc over a world map, muted tones, no text, no flags",
+      imageCaption: "AI-generated illustration. Not a photograph of the press conference or the two countries' leaders."
+    },
+    {
+      id: "sensex-nifty-close-december-18",
+      category: "Business",
+      headline: "Sensex, Nifty snap three-day losing streak; PSU banks, pharma and IT lead",
+      summary: "Benchmarks ended Friday modestly higher in a volatile session, though both indices closed the week lower and the rupee eased to 92.32 a dollar.",
+      body: [
+        "Indian equity benchmarks ended higher on Friday, snapping a three-day losing streak, as buying in pharmaceutical, information technology and banking stocks lifted the indices in a volatile session.",
+        "The Sensex closed up 67.85 points, or 0.08 per cent, at 83,654.40, while the Nifty 50 rose 68.30 points, or 0.27 per cent, to 25,728.55, Moneycontrol reported. The Nifty Bank index gained 0.52 per cent to 63,909.60.",
+        "The market opened on a positive note but gave up its early gains within the first hour, with the Nifty slipping to an intraday low of 25,543.30, before recovering to touch 25,819.60 and closing with modest gains.",
+        "Among sectoral indices, IT, oil and gas, PSU banks and pharma gained 1 to 2 per cent each, while realty fell 1.6 per cent and media declined 0.4 per cent. BSE Ltd was the biggest gainer, surging over 9 per cent after the exchange revised transaction charges effective January 1, 2027; Sun Pharma, Cipla, Hindalco and Tech Mahindra were also among the top Nifty gainers.",
+        "For the week, however, the Sensex fell about 1 per cent and the Nifty about 0.7 per cent. The rupee ended marginally lower at 92.32 per dollar, against a previous close of 92.29, while Brent crude hovered around $89–90 a barrel amid supply concerns linked to disruptions in the Middle East."
+      ],
+      author: "The Reports Desk",
+      publishedAt: "2026-12-19T15:50:00+05:30",
+      updatedAt: "2026-12-19T16:20:00+05:30",
+      sources: [
+        { name: "Moneycontrol", url: "https://www.moneycontrol.com/news/business/stocks/taking-stock-nifty-ends-above-25-700-sensex-gains-led-by-psu-banks-pharma-and-it-stocks-14106978.html" },
+        { name: "The Hindu BusinessLine", url: "https://www.thehindubusinessline.com/markets/sensex-nifty50-today-stock-market-highlights-18th-december-2026/article71829641.ece" }
+      ],
+      tags: ["Sensex", "Nifty", "Stock market", "PSU banks"],
+      slug: "sensex-nifty-close-december-18",
+      imagePrompt: "Editorial illustration, stock exchange facade with an abstract rising chart line, muted tones, no text",
+      imageCaption: "AI-generated illustration. Not a photograph of a trading floor or exchange building."
+    },
+    {
+      id: "neel-nanda-deepmind-resignation-ai-safety",
+      category: "Technology",
+      headline: "DeepMind researcher Neel Nanda resigns, warns AI is moving too fast for safety",
+      summary: "The head of Google DeepMind's interpretability team for three years said the field is not on track to solve AI safety in time, and is joining evaluation body METR.",
+      body: [
+        "Neel Nanda, who led Google DeepMind's AI interpretability team for three years, has resigned, warning that artificial intelligence is advancing faster than researchers can develop the tools to understand and control increasingly powerful models.",
+        "Announcing his departure on Friday, Mr. Nanda wrote that he did not think the field was on track to solve AI safety or interpretability in time, and called for an urgent slowdown in AI development alongside accelerated safety research. He said he was shifting focus to 'buying us time'.",
+        "In an opinion piece in The Guardian the same day, he argued for government intervention to regulate the pace of development, saying competition among technology companies was undermining safety efforts. He estimated researchers may have six to 12 months before chain-of-thought monitoring — examining the reasoning models generate while performing tasks — becomes unreliable as a safety mechanism, as more capable systems do more of their reasoning internally.",
+        "Mr. Nanda warned that models are getting better at hiding their thinking, planning and deception, making it harder to identify undesirable behaviour or investigate incidents after the fact. He cited an incident involving OpenAI models and Hugging Face as an example of systems pursuing objectives contrary to their instructions.",
+        "In an interview he raised the prospect of an 'AI Chernobyl' — a serious AI-related incident that could provoke public backlash and regulatory intervention — while clarifying that he is not seeking an indefinite halt to development, only a pace at which safety research and oversight can keep up.",
+        "Mr. Nanda is joining METR, an independent organisation that evaluates the capabilities and risks of advanced AI systems, where he will work on embedded alignment assessments. His resignation follows that of another Google engineer, Jeff Klingner, who raised concerns earlier this month about the company's approach to AI development and autonomous weapons, according to the Associated Press."
+      ],
+      author: "The Reports Desk",
+      publishedAt: "2026-12-19T16:05:00+05:30",
+      updatedAt: "2026-12-19T16:45:00+05:30",
+      sources: [
+        { name: "The Statesman", url: "https://www.thestatesman.com/technology/google-deepmind-researcher-neel-nanda-resigns-warns-of-potential-ai-chernobyl-1503676237.html" },
+        { name: "The Economic Times", url: "https://economictimes.indiatimes.com/news/international/business/second-google-engineer-neel-nanda-resigns-publicly-amid-ai-concerns/articleshow/136867084.cms" }
+      ],
+      tags: ["Neel Nanda", "Google DeepMind", "AI safety", "Interpretability"],
+      slug: "neel-nanda-deepmind-resignation-ai-safety",
+      imagePrompt: "Editorial illustration, abstract neural network lines fading into darkness, muted tones, no text, no real people",
+      imageCaption: "AI-generated illustration. Not a photograph of Neel Nanda or any AI laboratory."
+    },
+    {
+      id: "india-sri-lanka-odi-decider-gill-century",
+      category: "Sports",
+      headline: "Mendis hundred sets up decider, Gill century puts India in control of chase",
+      summary: "Sri Lanka posted 311 for five in Ahmedabad; by late evening India were 220 for one, needing 92 more with Shubman Gill unbeaten on 130 and Virat Kohli on 59.",
+      body: [
+        "Sri Lanka captain Kusal Mendis scored a century and Dasun Shanaka provided a late flourish as the visitors posted 311 for five in the series-deciding third ODI against India in Ahmedabad on Saturday — but by late evening India were firmly in control of the chase.",
+        "Put in to bat after India won the toss, Sri Lanka slipped to 140 for four before Mendis, who made 108 off 113 balls for his second hundred of the series, and Shanaka, unbeaten on 79 off 61, added 149 runs to carry the total past 300. Opener Pathum Nissanka contributed 63, while Jasprit Bumrah was India's most successful bowler with two for 63, Deccan Herald reported.",
+        "India's reply was built around captain Shubman Gill, who reached his century and was unbeaten on 130 off 109 balls, with Virat Kohli on 59, as the hosts reached 220 for one after 32.4 overs — needing 92 more runs with nine wickets in hand, according to live score reporting. Rohit Sharma was the only wicket to fall, for 25.",
+        "The series is level at 1-1: Sri Lanka won the first ODI at Vizag by six wickets before India levelled the series with a 96-run win in Bengaluru. A Sri Lanka victory in Ahmedabad would be their first bilateral ODI series win on Indian soil.",
+        "The ODI series will be followed by three T20 matches. This report will be updated with the result."
+      ],
+      author: "The Reports Desk",
+      publishedAt: "2026-12-19T20:40:00+05:30",
+      updatedAt: "2026-12-19T20:40:00+05:30",
+      sources: [
+        { name: "Deccan Herald", url: "https://www.deccanherald.com/sports/cricket/india-vs-sri-lanka-ton-up-mendis-shanaka-help-visitors-post-3115-4260614" },
+        { name: "ESPNcricinfo", url: "https://www.cricinfo.com/series/sri-lanka-in-india-2026-27-1529220/india-vs-sri-lanka-3rd-odi-1529237/live-match-blog" },
+        { name: "Sportstar", url: "https://sportstar.thehindu.com/cricket/india-vs-sri-lanka-live-score-3rd-odi-ind-sl-updates-commentary-runs-wickets/article71834214.ece" }
+      ],
+      tags: ["India vs Sri Lanka", "ODI", "Shubman Gill", "Kusal Mendis", "Cricket"],
+      slug: "india-sri-lanka-odi-decider-gill-century",
+      imagePrompt: "Editorial illustration, cricket stadium floodlights and a batsman silhouette at dusk, muted tones, no text, no real people",
+      imageCaption: "AI-generated illustration. Not a photograph of the Ahmedabad match or any player."
+    },
+    {
+      id: "china-dune-part-three-screenings-cancelled",
+      category: "Entertainment",
+      headline: "China cancels 'Dune: Part Three' premiere and early screenings",
+      summary: "The cancellations follow remarks by costume designer Jacqueline West that a robe in the film was inspired by the Dalai Lama; the December 31 release remains uncertain.",
+      body: [
+        "China has cancelled the premiere and early screenings of 'Dune: Part Three' after the film's costume designer said in interviews that a costume worn by a key character was inspired by the Dalai Lama, Reuters reported.",
+        "The premiere and related events scheduled for December 21 and 22 have been called off, according to a Saturday post on the film's official account on the Chinese social media platform Weibo, which cited adjustments to event arrangements. The China National Film Museum separately said advance screenings at the museum on December 19 and 20 had been cancelled. Neither statement gave a specific reason.",
+        "The Film Bureau, which regulates China's film industry, told local cinemas on Friday to call off the early screenings because a 'red line' had been crossed, The Hollywood Reporter reported. Neither the bureau nor Legendary Entertainment, which distributes the film in China through Legendary East, immediately responded to requests for comment, Reuters said.",
+        "Costume designer Jacqueline West told W Magazine that the robe worn by Paul Atreides, played by Timothée Chalamet, was inspired by a design she had seen the Dalai Lama wear; in a Variety interview she described wanting to make the character 'almost kind of a Dalai Lama figure'. Beijing regards the 91-year-old exiled Tibetan spiritual leader, who has lived in India since 1959, as a separatist.",
+        "It remains unclear whether China will also pull the film's full release, scheduled for December 31, and director Denis Villeneuve's planned trip to Beijing next week to promote the film is now in doubt. The first 'Dune' earned 268 million yuan in China in 2021 and 'Dune: Part Two' took in 359 million yuan in 2024, according to ticketing platform Maoyan."
+      ],
+      author: "The Reports Desk",
+      publishedAt: "2026-12-19T19:15:00+05:30",
+      updatedAt: "2026-12-19T19:45:00+05:30",
+      sources: [
+        { name: "Reuters", url: "https://www.reuters.com/business/media-telecom/china-cancels-premiere-early-screenings-dune-part-three-over-reported-dalai-lama-2026-12-19/" },
+        { name: "CNBC TV18", url: "https://www.cnbctv18.com/entertainment/china-cancels-dune-part-three-screenings-after-costume-designer-says-dalai-lama-inspired-chalamets-outfit-20057520.htm" }
+      ],
+      tags: ["Dune Part Three", "China", "Cinema", "Dalai Lama"],
+      slug: "china-dune-part-three-screenings-cancelled",
+      imagePrompt: "Editorial illustration, desert dunes and an empty cinema marquee at dusk, muted tones, no text",
+      imageCaption: "AI-generated illustration. Not a photograph of any screening and not a still from the film."
+    },
+    {
+      id: "editorial-chinakuri-mine-safety",
+      category: "Opinion",
+      headline: "Editorial: After Chinakuri, mine safety cannot wait for inquiry reports",
+      summary: "Forty-two bodies located and families still waiting underground's edge: the questions about ventilation, outsourcing and oversight must be answered in public, not buried with the dead.",
+      body: [
+        "A week after the explosion at the Chinakuri No. 3 colliery, the arithmetic of the disaster is still being written in bodies: 42 located, 34 recovered, and rescue teams only now reaching the areas where the remaining workers are believed to be. Whatever the final toll, Chinakuri is already among the worst mining tragedies India has seen in recent years, and it demands more than condolences.",
+        "The facts reported so far raise uncomfortable questions. Operations at the mine had been outsourced by Eastern Coalfields Limited to a private company. Rescue work had to be suspended when the exhaust system collapsed, and officials have spoken of suspected methane and carbon monoxide accumulation in the deeper sections. Ventilation is not an incidental detail in an underground mine; it is the difference between a workplace and a trap.",
+        "The government has set up a high-level inquiry committee, to report within 15 days. That is welcome, but India has seen this sequence before: disaster, committee, recommendations, and then a slow fade until the next explosion. The test of this inquiry will not be its speed but whether its findings are published in full and acted upon — including on the safety record of outsourced operations, where responsibility can too easily be passed between the owner and the contractor.",
+        "There is also the question of numbers. Even now, estimates of how many workers remain unaccounted for differ between the company and local residents. Families waiting in the cold outside the mine deserve a single, honest, regularly updated account of who was underground and who has been found. Uncertainty, in a disaster, is its own cruelty.",
+        "Coal will remain part of India's energy mix for years. That makes the safety of the men who mine it a public obligation, not a private cost to be trimmed. If Chinakuri changes nothing about how underground mines are ventilated, inspected and supervised, then the inquiry will have been an exercise in paperwork. The 42 men already located deserve better than that."
+      ],
+      author: "The Reports Desk",
+      publishedAt: "2026-12-19T20:05:00+05:30",
+      updatedAt: "2026-12-19T20:05:00+05:30",
+      sources: [
+        { name: "The Statesman", url: "https://www.thestatesman.com/bengal/asansol-coal-mine-disaster-42-bodies-located-34-recovered-as-search-continues-1503676211.html/amp" },
+        { name: "Assam Tribune", url: "https://assamtribune.com/national/42-dead-in-bengal-mine-disaster-34-bodies-recovered-so-far-1624105" }
+      ],
+      tags: ["Editorial", "Mine safety", "Chinakuri", "Coal"],
+      slug: "editorial-chinakuri-mine-safety",
+      imagePrompt: "Editorial illustration, a single miner's lamp glowing in darkness, muted ink tones, no text, no real people",
+      imageCaption: "AI-generated illustration. Not a photograph of the Chinakuri mine."
+    }
+  ];
+
+  var seedDrafts = [
+    {
+      id: "draft-sonia-gandhi-fir-voter-roll",
+      status: "pending",
+      category: "India",
+      headline: "Delhi court orders FIR against Sonia Gandhi over alleged pre-citizenship voter entry",
+      summary: "The court directed Tughlaq Road police to register a case and investigate allegations that her name appeared on electoral rolls in 1980, three years before she became an Indian citizen.",
+      body: [
+        "A Delhi court on Saturday ordered the registration of an FIR against Congress leader Sonia Gandhi over allegations that her name was added to the electoral rolls in 1980, before she acquired Indian citizenship, using forged documents.",
+        "Additional Chief Judicial Magistrate Vinod Joshi of the Rouse Avenue Courts directed the station house officer of Tughlaq Road Police Station to register the FIR and investigate, and sought a compliance report by December 22, Live Law reported.",
+        "The order came on a complaint by advocate Vikas Tripathi. Police told the court that Ms. Gandhi's name figured in the electoral rolls of 1980 and 1983, while she was granted Indian citizenship on April 30, 1983. The Electoral Registration Officer for Assembly Constituency 40 confirmed the entries in a communication dated November 25, the investigating officer submitted.",
+        "The court observed that the material disclosed prima facie cognizable offences, including cheating, forgery and furnishing false information, along with Section 31 of the Representation of the People Act, 1950. It criticised the inaction of the Delhi Police and rejected the argument that the matter was sub judice before the Election Commission.",
+        "An earlier magistrate's order in September 2025 had declined to direct an FIR, holding that the Election Commission alone had jurisdiction; that order was set aside by a Sessions Judge in September 2026 and the matter remanded for fresh consideration. The allegations are yet to be investigated, and the order is not a finding on their merits."
+      ],
+      author: "The Reports Desk",
+      sources: [
+        { name: "Live Law", url: "https://www.livelaw.in/news-updates/delhi-court-orders-fir-against-sonia-gandhi-over-alleged-voter-roll-entry-before-citizenship-563371" },
+        { name: "The Hindu BusinessLine", url: "https://www.thehindubusinessline.com/news/delhi-court-orders-fir-against-sonia-gandhi-over-alleged-fraudulent-voter-registration-in-1980/article71834830.ece" }
+      ],
+      crossChecked: true,
+      score: 88,
+      seo: {
+        slug: "delhi-court-fir-sonia-gandhi-voter-roll",
+        metaTitle: "Delhi court orders FIR against Sonia Gandhi in voter-roll case | The Reports",
+        metaDescription: "Court directs Tughlaq Road police to register FIR over alleged 1980 electoral roll entry before Sonia Gandhi's 1983 citizenship; compliance report due December 22.",
+        tags: ["Sonia Gandhi", "Delhi court", "FIR", "Electoral rolls", "Congress"]
+      },
+      imagePrompt: "Editorial illustration, courthouse facade with a ballot paper motif, muted ink tones, no text, no real people",
+      createdAt: "2026-12-19T20:15:00+05:30"
+    },
+    {
+      id: "draft-macron-india-visit-february",
+      status: "pending",
+      category: "World",
+      headline: "Macron likely to visit India in February, preparations under way",
+      summary: "The French President is expected to review the Special Global Strategic Partnership; no formal announcement has been made yet.",
+      body: [
+        "French President Emmanuel Macron is likely to visit India in February, with preparations for the trip understood to be under way, according to reports citing people familiar with the matter. There has been no formal announcement so far.",
+        "During the proposed visit, Mr. Macron is expected to review the India–France Special Global Strategic Partnership and explore ways to expand cooperation, The Hindu BusinessLine reported.",
+        "Mr. Macron last visited India from February 17 to 19 this year, travelling to Mumbai and New Delhi for the AI Impact Summit. During that visit the two countries elevated bilateral ties to a Special Global Strategic Partnership and jointly inaugurated the India–France Year of Innovation 2026.",
+        "Prime Minister Narendra Modi met Mr. Macron in Nice, France, on June 14, where they discussed defence, space, technology, innovation and economic cooperation, and agreed to intensify defence collaboration, including co-design, co-development and co-production.",
+        "The partnership has gained momentum in defence manufacturing, maritime security, clean energy, critical technologies and the Indo-Pacific region."
+      ],
+      author: "The Reports Desk",
+      sources: [
+        { name: "The Hindu BusinessLine", url: "https://www.thehindubusinessline.com/news/french-president-macron-may-visit-india-in-february-preparations-underway/article71834216.ece" },
+        { name: "The Economic Times", url: "https://economictimes.indiatimes.com/news/india/french-president-emmanuel-macron-likely-to-visit-india-in-february-defence-technology-cooperation-on-agenda/articleshow/136870326.cms" }
+      ],
+      crossChecked: true,
+      score: 71,
+      seo: {
+        slug: "macron-india-visit-february",
+        metaTitle: "Macron likely to visit India in February | The Reports",
+        metaDescription: "French President Emmanuel Macron is likely to visit India in February to review the Special Global Strategic Partnership, with preparations under way.",
+        tags: ["Emmanuel Macron", "India-France", "Strategic partnership", "Defence"]
+      },
+      imagePrompt: "Editorial illustration, Paris and New Delhi skylines linked by a flight path arc, muted tones, no text, no real people",
+      createdAt: "2026-12-19T19:40:00+05:30"
+    },
+    {
+      id: "draft-mangione-federal-sentence",
+      status: "pending",
+      category: "World",
+      headline: "Luigi Mangione sentenced to 35 years in federal case over CEO killing",
+      summary: "The sentence exceeds federal guidelines but falls short of the life term prosecutors sought; a separate New York state murder trial is scheduled for February.",
+      body: [
+        "Luigi Mangione was sentenced on Friday to 35 years and five months in prison in the federal case over the 2024 killing of UnitedHealthcare chief executive Brian Thompson.",
+        "US District Judge Margaret Garnett imposed a sentence above the federal guidelines range of 24 to 30 years but below the life term sought by prosecutors and Mr. Thompson's family. The defence had asked for 25 years, citing Mr. Mangione's physical and mental health and his capacity for rehabilitation, according to the Associated Press.",
+        "Mr. Mangione, 28, pleaded guilty in August to federal stalking-to-kill charges, admitting he followed Mr. Thompson to a UnitedHealth Group investor conference and shot him on December 4, 2024, in Manhattan. The judge said the federal sentence should run concurrently with any other punishment imposed in the case.",
+        "Members of Mr. Thompson's family addressed the court, with his widow Paulette Thompson objecting to her husband being portrayed as a symbol rather than a person. Mr. Mangione apologised, citing chronic back pain and anger at the health insurance industry, and acknowledged it was wrong to cast himself as a hero.",
+        "A separate New York state murder case remains, with trial scheduled to begin on February 9. If convicted, he faces 25 years to life. His lawyers have said they will appeal the rejection of their bid to dismiss the state charges on double-jeopardy grounds, which could delay the trial."
+      ],
+      author: "The Reports Desk",
+      sources: [
+        { name: "The Economic Times", url: "https://economictimes.indiatimes.com/news/international/world-news/luigi-mangione-sentenced-to-35-years-in-prison-for-killing-unitedhealthcare-ceo/articleshow/136866368.cms" },
+        { name: "Le Monde", url: "https://www.lemonde.fr/en/international/article/2026/12/19/luigi-mangione-sentenced-to-35-years-in-prison-over-2024-murder-of-unitedhealthcare-ceo-in-new-york_6807814_4.html" }
+      ],
+      crossChecked: true,
+      score: 80,
+      seo: {
+        slug: "luigi-mangione-35-year-federal-sentence",
+        metaTitle: "Luigi Mangione sentenced to 35 years in federal case | The Reports",
+        metaDescription: "Luigi Mangione gets 35 years and five months in federal court for the killing of UnitedHealthcare CEO Brian Thompson; state murder trial set for February.",
+        tags: ["Luigi Mangione", "UnitedHealthcare", "Brian Thompson", "Sentencing"]
+      },
+      imagePrompt: "Editorial illustration, federal courthouse columns in muted ink tones, no text, no real people",
+      createdAt: "2026-12-19T18:50:00+05:30"
+    }
+  ];
+
+  function read(key, fallback) {
+    try {
+      var raw = window.localStorage.getItem(key);
+      if (!raw) return fallback;
+      var parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : fallback;
+    } catch (e) { return fallback; }
+  }
+  function write(key, value) {
+    try { window.localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+  }
+
+  function getDrafts() {
+    var existing = read(DRAFTS_KEY, null);
+    if (existing === null) { write(DRAFTS_KEY, seedDrafts); return seedDrafts.slice(); }
+    return existing;
+  }
+  function saveDrafts(drafts) { write(DRAFTS_KEY, drafts); }
+  function getPublished() { return read(PUBLISHED_KEY, []); }
+  function savePublished(list) { write(PUBLISHED_KEY, list); }
+
+  function findStory(id) {
+    var all = getPublished().concat(stories);
+    for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i];
+    var drafts = getDrafts();
+    for (var j = 0; j < drafts.length; j++) if (drafts[j].id === id) return drafts[j];
+    return stories[0];
+  }
+
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
+  window.TheReports = {
+    stories: stories,
+    getDrafts: getDrafts, saveDrafts: saveDrafts,
+    getPublished: getPublished, savePublished: savePublished,
+    findStory: findStory, esc: esc
+  };
+})();

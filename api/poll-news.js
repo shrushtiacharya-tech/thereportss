@@ -244,20 +244,23 @@ export function validateDraft(raw, cluster) {
 }
 
 // Model availability varies by API key/project (newer keys can 404 on a
-// model name that works elsewhere), so on 404 only, walk this fallback list.
-const GEMINI_FALLBACK_MODELS = ["gemini-2.0-flash", "gemini-1.5-flash", "gemini-flash-latest"];
+// model name that works elsewhere) and the working model can return 503
+// UNAVAILABLE under high demand or simply time out, so on 404/503/timeout
+// walk this fallback list. Other errors (auth, quota, bad request) would
+// fail identically on every model, so they surface immediately.
+const GEMINI_FALLBACK_MODELS = ["gemini-2.0-flash", "gemini-flash-latest", "gemini-1.5-flash"];
 
 export function geminiModels(env) {
   const primary = (env.GEMINI_MODEL || "").trim() || "gemini-2.5-flash";
   return [...new Set([primary, ...GEMINI_FALLBACK_MODELS])];
 }
 
-// Per-call Gemini timeouts: ~15s for the first model tried, shorter for
-// 404 fallbacks, so a run stays well inside the 60s function limit even
-// when several drafts are generated in parallel. Env overrides exist for
-// tests/tuning only.
-const GEMINI_TIMEOUT_MS = 15000;
-const GEMINI_FALLBACK_TIMEOUT_MS = 10000;
+// Per-call Gemini timeouts: 20s for the first model tried, 12s for each
+// fallback, so a run stays inside the 60s function limit even when several
+// drafts are generated in parallel and models are overloaded. Env overrides
+// exist for tests/tuning only.
+const GEMINI_TIMEOUT_MS = 20000;
+const GEMINI_FALLBACK_TIMEOUT_MS = 12000;
 
 function timeoutFromEnv(env, name, fallback) {
   const n = Number.parseInt(env[name] || "", 10);
@@ -265,9 +268,15 @@ function timeoutFromEnv(env, name, fallback) {
 }
 
 // Shared across one run's parallel drafts: once a model succeeds it is
-// reused for the remaining drafts, and models that 404 are not retried.
+// reused for the remaining drafts, and models that 404/503/time out in
+// this run are not re-probed (a fresh run starts with a clean state).
 export function createModelState() {
   return { workingModel: null, deadModels: new Set() };
+}
+
+function isModelFallbackError(err) {
+  return err?.status === 404 || err?.status === 503 ||
+    err?.code === "ETIMEDOUT" || err?.name === "AbortError";
 }
 
 export async function generateDraft(env, cluster, modelState = createModelState()) {
@@ -316,8 +325,9 @@ export async function generateDraft(env, cluster, modelState = createModelState(
         body,
       }, timeoutMs);
     } catch (err) {
-      if (err.status !== 404) throw err; // auth/quota/timeout: fallback won't help
+      if (!isModelFallbackError(err)) throw err; // auth/quota/bad request: fallback won't help
       modelState.deadModels.add(model);
+      if (modelState.workingModel === model) modelState.workingModel = null;
       lastErr = err;
       continue;
     }
@@ -326,7 +336,7 @@ export async function generateDraft(env, cluster, modelState = createModelState(
     modelState.workingModel = model; // cache for the rest of this run
     return validateDraft(JSON.parse(text), cluster);
   }
-  throw new Error(`Gemini model not found (tried ${models.join(", ")}): ${lastErr?.message || "HTTP 404"}`);
+  throw new Error(`Gemini unavailable on all models (tried ${models.join(", ")}): ${lastErr?.message || "no model responded"}`);
 }
 
 /* ---------------- handler ---------------- */
@@ -397,7 +407,7 @@ export async function runPoll({ env = process.env, dryRun = false } = {}) {
   }
 
   // Drafts are generated in parallel: sequentially, 3 drafts x Gemini
-  // latency (plus any 404 model fallbacks) blew the function time limit
+  // latency (plus any model fallbacks) blew the function time limit
   // (504 FUNCTION_INVOCATION_TIMEOUT). One shared modelState means the
   // first model that works is reused and 404 models are not re-probed.
   const modelState = createModelState();

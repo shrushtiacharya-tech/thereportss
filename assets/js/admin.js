@@ -306,14 +306,53 @@
         status.textContent = "Could not send the link: " + res.error.message +
           " (Only the invited editor account can sign in.)";
       } else {
-        status.textContent = "Magic link sent to " + email +
-          ". Open it on this device to enter the newsroom.";
+        status.textContent = "Email sent to " + email +
+          ". Open the magic link, or enter the 6-digit code from the email below.";
       }
     }).catch(function (err) {
       btn.disabled = false;
       status.textContent = "Could not send the link: " + err.message;
     });
   });
+
+  // OTP code entry: works even when the magic link opens in a different
+  // in-app browser than this page (common on phones).
+  var otpForm = document.getElementById("otp-form");
+  if (otpForm) {
+    otpForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var email = (loginForm.elements.email.value || "").trim() || cfg.EDITOR_EMAIL || "";
+      var code = (otpForm.elements.code.value || "").replace(/\D/g, "");
+      var status = document.getElementById("otp-status");
+      var btn = document.getElementById("otp-btn");
+      if (!sb) {
+        status.textContent = "The newsroom backend could not be reached. Reload and try again.";
+        return;
+      }
+      if (code.length !== 6) {
+        status.textContent = "Enter the 6-digit code from the email.";
+        return;
+      }
+      btn.disabled = true;
+      status.textContent = "Verifying code…";
+      sb.auth.verifyOtp({ email: email, token: code, type: "email" })
+        .then(function (res) {
+          btn.disabled = false;
+          if (res.error) {
+            status.textContent = "That code did not work: " + res.error.message +
+              " Codes expire quickly — request a fresh email above and use the newest code.";
+          } else {
+            status.textContent = "Code accepted. Opening the approval queue…";
+            // onAuthStateChange also fires; apply directly for immediacy.
+            if (res.data && res.data.session) applySession(res.data.session);
+          }
+        })
+        .catch(function (err) {
+          btn.disabled = false;
+          status.textContent = "That code did not work: " + err.message;
+        });
+    });
+  }
 
   function applySession(session) {
     var email = session && session.user ? session.user.email : null;

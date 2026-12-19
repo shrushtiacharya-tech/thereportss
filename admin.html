@@ -33,8 +33,8 @@
   <section id="auth-view" hidden>
     <div class="admin-note">
       This is the editor-only newsroom. Sign in with the editor email to review
-      drafts — we will email you a one-time magic link, no password needed.
-      Only the editor account can open the approval queue.
+      drafts — we will email you a one-time magic link and a 6-digit code,
+      no password needed. Only the editor account can open the approval queue.
     </div>
     <form id="login-form" class="edit-form" style="max-width:480px">
       <label>Editor email
@@ -44,6 +44,18 @@
         <button type="submit" class="btn-approve" id="login-btn">Email me a magic link</button>
       </div>
       <p id="login-status" role="status" aria-live="polite"></p>
+    </form>
+    <form id="otp-form" class="edit-form" style="max-width:480px">
+      <p style="margin:0">Link not opening in this browser? Enter the
+      6-digit code from the same email instead:</p>
+      <label>6-digit code
+        <input name="code" type="text" inputmode="numeric" autocomplete="one-time-code"
+               pattern="[0-9]*" maxlength="6" placeholder="123456" required>
+      </label>
+      <div class="actions">
+        <button type="submit" class="btn-approve" id="otp-btn">Verify code &amp; sign in</button>
+      </div>
+      <p id="otp-status" role="status" aria-live="polite"></p>
     </form>
   </section>
 
@@ -87,9 +99,9 @@
 </footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="assets/js/config.js"></script>
+<script src="assets/js/config.js?v=2"></script>
 <script src="assets/js/data.js"></script>
-<script src="assets/js/admin.js"></script>
+<script src="assets/js/admin.js?v=2"></script>
 <script>
   // Last-resort fallback: if the session check never settles (CDN or
   // network hiccup), show the login form instead of hanging forever.

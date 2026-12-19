@@ -38,6 +38,23 @@
     document.getElementById("sign-out").hidden = viewId === "auth-view";
   }
 
+  /* Body may be strings, {p}/{h} objects, or one long string (older
+     seed/approved drafts). Normalise via data.js; headings round-trip
+     through the edit textarea as "## Heading" lines. */
+  function bodyToText(body) {
+    var items = TR.normalizeBody ? TR.normalizeBody(body) : (body || []);
+    return items.map(function (item) {
+      return item && item.h != null ? "## " + item.h : (item && item.p != null ? item.p : String(item || ""));
+    }).join("\n\n");
+  }
+  function textToBody(text) {
+    return String(text || "").split(/\n\s*\n/).map(function (chunk) {
+      chunk = chunk.trim();
+      if (!chunk) return null;
+      return chunk.indexOf("## ") === 0 ? { h: chunk.slice(3).trim() } : { p: chunk };
+    }).filter(Boolean);
+  }
+
   /* ---------- rendering ---------- */
 
   function draftCard(d) {
@@ -54,8 +71,8 @@
         '<form class="edit-form" data-edit-form="' + esc(d.id) + '">' +
         '<label>Headline<input name="headline" value="' + esc(d.headline) + '" required></label>' +
         '<label>Summary<textarea name="summary" rows="3" required>' + esc(d.summary) + "</textarea></label>" +
-        '<label>Body (one paragraph per blank line)<textarea name="body" rows="12" required>' +
-          esc((d.body || []).join("\n\n")) + "</textarea></label>" +
+        '<label>Body (one paragraph per blank line; ## for a heading)<textarea name="body" rows="12" required>' +
+          esc(bodyToText(d.body)) + "</textarea></label>" +
         '<label>Category<select name="category">' +
           ["India", "World", "Business", "Technology", "Sports", "Entertainment", "Opinion"].map(function (c) {
             return '<option' + (c === d.category ? " selected" : "") + ">" + c + "</option>";
@@ -165,7 +182,7 @@
         slug: d.slug,
         headline: d.headline,
         summary: d.summary,
-        body: d.body || [],
+        body: TR.normalizeBody ? TR.normalizeBody(d.body) : (d.body || []),
         category: d.category,
         author: d.author || "The Reports Desk",
         sources: d.sources || [],
@@ -251,7 +268,7 @@
     var patch = {
       headline: fd.get("headline").trim(),
       summary: fd.get("summary").trim(),
-      body: fd.get("body").split(/\n\s*\n/).map(function (p) { return p.trim(); }).filter(Boolean),
+      body: textToBody(fd.get("body")),
       category: fd.get("category"),
       slug: fd.get("slug").trim(),
       meta_title: fd.get("metaTitle").trim() || null,

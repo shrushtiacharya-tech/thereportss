@@ -334,6 +334,43 @@
     return client;
   }
 
+  /* Normalise an article body to [{p:"..."} | {h:"..."}].
+     DB rows from the older seed / approved drafts store body as an array
+     of objects; static stories and newer drafts use plain strings; some
+     rows may hold one long string. Rendering any of those raw produced
+     "[object Object]" on article pages, so every path goes through here. */
+  function normalizeBody(body) {
+    var items = [];
+    if (typeof body === "string") items = body.split(/\n\s*\n/);
+    else if (Array.isArray(body)) items = body;
+    else if (body && typeof body === "object") items = [body];
+    var out = [];
+    items.forEach(function (item) {
+      if (item == null) return;
+      if (typeof item === "string") {
+        item.split(/\n\s*\n/).forEach(function (para) {
+          para = para.trim();
+          if (para) out.push({ p: para });
+        });
+        return;
+      }
+      if (typeof item === "object") {
+        var heading = item.h != null ? item.h : item.heading;
+        var para = item.p != null ? item.p :
+          (item.paragraph != null ? item.paragraph : item.text);
+        if (heading != null && String(heading).trim()) {
+          out.push({ h: String(heading).trim() });
+        } else if (para != null && String(para).trim()) {
+          String(para).split(/\n\s*\n/).forEach(function (chunk) {
+            chunk = chunk.trim();
+            if (chunk) out.push({ p: chunk });
+          });
+        }
+      }
+    });
+    return out;
+  }
+
   /* Map a `stories` table row to the front-end story shape. */
   function rowToStory(r) {
     return {
@@ -342,7 +379,7 @@
       category: r.category,
       headline: r.headline,
       summary: r.summary,
-      body: Array.isArray(r.body) ? r.body : [],
+      body: normalizeBody(r.body),
       author: r.author || "The Reports Desk",
       publishedAt: r.published_at,
       updatedAt: r.updated_at || r.published_at,
@@ -420,22 +457,25 @@
     (dbStories || []).forEach(function (s) { bySlug[s.slug] = s; });
     var staticSlugs = {};
     stories.forEach(function (s) { staticSlugs[s.slug] = true; });
-    var fresh = (dbStories || []).filter(function (s) { return !staticSlugs[s.slug]; }).map(withPhotoFallback);
+    var fresh = (dbStories || []).filter(function (s) { return !staticSlugs[s.slug]; })
+      .map(function (s) { return withPhotoFallback(Object.assign({}, s, { body: normalizeBody(s.body) })); });
     var merged = stories.map(function (s) {
       var db = bySlug[s.slug];
-      if (!db) return s;
+      if (!db) return Object.assign({}, s, { body: normalizeBody(s.body) });
       if (!db.imageUrl && s.imageUrl) { // DB row predates photos: keep licensed file photo
         db = Object.assign({}, db, { imageUrl: s.imageUrl, imageCaption: s.imageCaption,
           imageCredit: s.imageCredit, imageSourceUrl: s.imageSourceUrl });
       }
-      return withPhotoFallback(db);
+      return withPhotoFallback(Object.assign({}, db, { body: normalizeBody(db.body) }));
     });
     return { all: fresh.concat(merged), fresh: fresh };
   }
 
   function findStaticStory(id) {
     for (var i = 0; i < stories.length; i++) {
-      if (stories[i].id === id || stories[i].slug === id) return stories[i];
+      if (stories[i].id === id || stories[i].slug === id) {
+        return Object.assign({}, stories[i], { body: normalizeBody(stories[i].body) });
+      }
     }
     return null;
   }
@@ -448,6 +488,7 @@
     mergeStories: mergeStories,
     findStaticStory: findStaticStory,
     withPhotoFallback: withPhotoFallback,
+    normalizeBody: normalizeBody,
     esc: esc
   };
 })();

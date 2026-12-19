@@ -271,11 +271,17 @@ export async function runPoll({ env = process.env, dryRun = false } = {}) {
   // At a 30-minute schedule that is ~96 requests/day, inside the 250/day
   // free quota. One feed failing does not sink the run.
   const feeds = [
-    `https://api.currentsapi.services/v1/latest-news?language=en&apiKey=${encodeURIComponent(newsKey)}`,
-    `https://api.currentsapi.services/v1/search?keywords=${encodeURIComponent("India")}&language=en&apiKey=${encodeURIComponent(newsKey)}`,
+    "https://api.currentsapi.services/v1/latest-news?language=en",
+    `https://api.currentsapi.services/v1/search?keywords=${encodeURIComponent("India")}&language=en`,
   ];
   const feedErrors = [];
-  const settled = await Promise.allSettled(feeds.map((u) => fetchJson(u, { headers: { Accept: "application/json" } }, 12000)));
+  const settled = await Promise.allSettled(feeds.map((u) => fetchJson(u, {
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${newsKey.trim()}`,
+      "User-Agent": "thereports-newsroom/1.0",
+    },
+  }, 12000)));
   const items = [];
   settled.forEach((r, i) => {
     if (r.status === "fulfilled") items.push(...normaliseCurrents(r.value));

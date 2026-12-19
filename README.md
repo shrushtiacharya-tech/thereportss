@@ -83,9 +83,15 @@ Editorial rules baked in:
    `drafts` row with `status='pending'`, `ai_assisted=true` and source
    links. **Drafts always need editor approval — nothing auto-publishes.**
 
+Database access uses Supabase RPC functions (`pipeline/poll-rpc.sql`, run
+once in the SQL editor) called with the publishable key; the cron secret is
+verified inside the functions against its stored sha256 hash, so **no
+Supabase secret/service-role key is needed in Vercel**.
+
 Env vars (set in Vercel, never in code): `NEWS_API_KEY`, `GEMINI_API_KEY`,
-`GEMINI_MODEL` (optional), `SUPABASE_URL`, `SUPABASE_SECRET_KEY`,
-`CRON_SECRET`. See `pipeline/.env.example`.
+`GEMINI_MODEL` (optional), `SUPABASE_URL` (optional, defaults to the
+project URL), `SUPABASE_PUBLISHABLE_KEY` (optional, defaults to the public
+key in `assets/js/config.js`), `CRON_SECRET`. See `pipeline/.env.example`.
 
 Trigger manually / from cron:
 

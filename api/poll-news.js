@@ -151,46 +151,44 @@ export function clusterItems(items) {
   }).sort((a, b) => b.score - a.score);
 }
 
-/* ---------------- Supabase REST ---------------- */
+/* ---------------- Supabase RPC ----------------
+   DB access goes through SECURITY DEFINER functions (pipeline/poll-rpc.sql)
+   called with the publishable key — public by design, same key as
+   assets/js/config.js. The cron secret is verified inside the functions
+   against its stored sha256 hash, so no service-role/secret key is needed
+   in Vercel. */
 
-function supabase(env) {
-  const url = (env.SUPABASE_URL || "").replace(/\/$/, "");
-  const key = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || "";
-  const headers = {
-    apikey: key.trim(),
-    "Content-Type": "application/json",
-  };
-  // Legacy service-role JWTs go in Authorization; new sb_secret_ keys
-  // are apikey-only and are rejected as Bearer tokens.
-  if (key.trim().startsWith("eyJ")) headers.Authorization = `Bearer ${key.trim()}`;
-  return {
-    configured: Boolean(url && key),
-    async select(table, query) {
-      return fetchJson(`${url}/rest/v1/${table}?${query}`, { headers }, 10000);
-    },
-    async insert(table, row, { onConflict = "", ignoreDuplicates = false } = {}) {
-      const prefer = ignoreDuplicates
-        ? "resolution=ignore-duplicates,return=representation"
-        : "return=representation";
-      const qs = onConflict ? `?on_conflict=${encodeURIComponent(onConflict)}` : "";
-      return fetchJson(`${url}/rest/v1/${table}${qs}`, {
-        method: "POST",
-        headers: { ...headers, Prefer: prefer },
-        body: JSON.stringify(row),
-      }, 10000);
-    },
-  };
-}
+const DEFAULT_SUPABASE_URL = "https://avmyhdzoemnpnmrrtfov.supabase.co";
+const DEFAULT_PUBLISHABLE_KEY = "sb_publishable_0TCyluwNGkS0eiI5ChWIQA_xMZSaV2S";
 
-async function loadSeen(db) {
-  const [candidates, drafts, stories] = await Promise.all([
-    db.select("candidates", "select=hash&order=seen_at.desc&limit=1000"),
-    db.select("drafts", "select=slug&order=created_at.desc&limit=1000"),
-    db.select("stories", "select=slug&order=published_at.desc&limit=1000"),
-  ]);
+function supabaseRpc(env) {
+  const url = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/$/, "");
+  const key = (env.SUPABASE_PUBLISHABLE_KEY || DEFAULT_PUBLISHABLE_KEY).trim();
+  const secret = env.CRON_SECRET || "";
+  const headers = { apikey: key, "Content-Type": "application/json" };
+  async function rpc(fn, args) {
+    return fetchJson(`${url}/rest/v1/rpc/${fn}`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(args),
+    }, 10000);
+  }
   return {
-    hashes: new Set((candidates || []).map((r) => r.hash)),
-    slugs: new Set([...(drafts || []), ...(stories || [])].map((r) => r.slug)),
+    configured: Boolean(url && key && secret),
+    async loadSeen() {
+      const data = await rpc("poll_seen", { p_secret: secret });
+      return {
+        hashes: new Set(data?.hashes || []),
+        slugs: new Set(data?.slugs || []),
+      };
+    },
+    async insertCandidateDraft(candidate, draft) {
+      return rpc("poll_insert", {
+        p_secret: secret,
+        p_candidate: candidate,
+        p_draft: draft,
+      });
+    },
   };
 }
 
@@ -267,8 +265,8 @@ function send(res, status, body) {
 export async function runPoll({ env = process.env, dryRun = false } = {}) {
   const newsKey = env.NEWS_API_KEY || env.CURRENTS_API_KEY || "";
   if (!newsKey) throw Object.assign(new Error("NEWS_API_KEY is not configured"), { status: 500 });
-  const db = supabase(env);
-  if (!dryRun && !db.configured) throw Object.assign(new Error("Supabase env vars are not configured"), { status: 500 });
+  const db = supabaseRpc(env);
+  if (!db.configured) throw Object.assign(new Error("CRON_SECRET is not configured"), { status: 500 });
   if (!dryRun && !env.GEMINI_API_KEY) throw Object.assign(new Error("GEMINI_API_KEY is not configured"), { status: 500 });
 
   // Two Currents calls per run: general latest + India-focused search.
@@ -295,8 +293,7 @@ export async function runPoll({ env = process.env, dryRun = false } = {}) {
     throw Object.assign(new Error("Currents returned no usable items"), { status: 502, feedErrors });
   }
 
-  let seen = { hashes: new Set(), slugs: new Set() };
-  if (db.configured) seen = await loadSeen(db);
+  const seen = await db.loadSeen();
 
   const fresh = dedupeItems(items, seen.hashes);
   const clusters = clusterItems(fresh)
@@ -334,44 +331,43 @@ export async function runPoll({ env = process.env, dryRun = false } = {}) {
       let slug = draft.slug;
       if (seen.slugs.has(slug)) slug = `${slug}-${cluster.lead.hash.slice(0, 6)}`;
 
-      const candidateRows = await db.insert("candidates", {
-        hash: cluster.lead.hash,
-        title: cluster.lead.title,
-        summary: null, // metadata only; Currents text is not stored
-        url: cluster.lead.url,
-        category: cluster.category,
-        score: cluster.score,
-        source_count: cluster.sourceCount,
-        published_at: cluster.lead.publishedAt || null,
-      }, { onConflict: "hash", ignoreDuplicates: true });
-      const candidateId = Array.isArray(candidateRows) && candidateRows[0] ? candidateRows[0].id : null;
-      if (!candidateId) {
+      const inserted = await db.insertCandidateDraft(
+        {
+          hash: cluster.lead.hash,
+          title: cluster.lead.title,
+          summary: null, // metadata only; Currents text is not stored
+          url: cluster.lead.url,
+          category: cluster.category,
+          score: cluster.score,
+          source_count: cluster.sourceCount,
+          published_at: cluster.lead.publishedAt || null,
+        },
+        {
+          status: "pending",
+          headline: draft.headline,
+          summary: draft.summary,
+          body: draft.body,
+          category: draft.category,
+          author: "The Reports Desk",
+          sources: cluster.sources,
+          cross_checked: cluster.crossChecked,
+          score: cluster.score,
+          slug,
+          meta_title: draft.meta_title,
+          meta_description: draft.meta_description,
+          tags: draft.tags,
+          image_prompt: draft.image_prompt,
+          image_url: null,
+          ai_assisted: true,
+        },
+      );
+      if (!inserted?.inserted) {
         summary.errors.push({ headline: cluster.lead.title, error: "candidate already seen; skipped" });
         continue;
       }
-
-      const draftRows = await db.insert("drafts", {
-        candidate_id: candidateId,
-        status: "pending",
-        headline: draft.headline,
-        summary: draft.summary,
-        body: draft.body,
-        category: draft.category,
-        author: "The Reports Desk",
-        sources: cluster.sources,
-        cross_checked: cluster.crossChecked,
-        score: cluster.score,
-        slug,
-        meta_title: draft.meta_title,
-        meta_description: draft.meta_description,
-        tags: draft.tags,
-        image_prompt: draft.image_prompt,
-        image_url: null,
-        ai_assisted: true,
-      });
       seen.slugs.add(slug);
       summary.drafts.push({
-        id: Array.isArray(draftRows) && draftRows[0] ? draftRows[0].id : null,
+        id: inserted.draft_id || null,
         headline: draft.headline,
         slug,
         category: draft.category,

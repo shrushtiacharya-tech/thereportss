@@ -69,17 +69,26 @@ test("validateDraft enforces shape and category whitelist", () => {
 test("dry run with stubbed fetch returns candidates and writes nothing", async () => {
   const originalFetch = globalThis.fetch;
   const calls = [];
-  globalThis.fetch = async (url) => {
-    calls.push(String(url));
-    return { ok: true, status: 200, text: async () => JSON.stringify(sample) };
+  globalThis.fetch = async (url, options = {}) => {
+    calls.push({ url: String(url), body: options.body ? JSON.parse(options.body) : null });
+    const payload = String(url).includes("/rpc/poll_seen")
+      ? { hashes: [], slugs: [] }
+      : sample;
+    return { ok: true, status: 200, text: async () => JSON.stringify(payload) };
   };
   try {
-    const result = await runPoll({ env: { NEWS_API_KEY: "test-key" }, dryRun: true });
+    const result = await runPoll({
+      env: { NEWS_API_KEY: "test-key", CRON_SECRET: "cron-test" },
+      dryRun: true,
+    });
     assert.equal(result.ok, true);
     assert.equal(result.dryRun, true);
     assert.ok(result.candidates.length >= 1);
-    assert.ok(calls.every((u) => u.includes("currentsapi.services")));
+    assert.ok(calls.some((c) => c.url.includes("/rpc/poll_seen")));
+    assert.ok(calls.every((c) => c.url.includes("currentsapi.services") || c.url.includes("/rpc/poll_seen")));
+    assert.ok(!calls.some((c) => c.url.includes("poll_insert"))); // dry run writes nothing
     assert.ok(!JSON.stringify(result).includes("test-key"));
+    assert.ok(!JSON.stringify(result).includes("cron-test"));
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -103,33 +112,33 @@ test("full run inserts candidate + pending draft via stubbed Supabase/Gemini", a
         tags: ["ISRO", "India"], image_prompt: "Editorial illustration of a rocket launch, no text, no real people",
       }) }] } }] });
     }
-    if (u.includes("/rest/v1/")) {
-      if ((options.method || "GET") === "POST") {
-        posts.push({ url: u, body: JSON.parse(options.body) });
-        return reply([{ id: "row-id" }]);
-      }
-      return reply([]);
+    if (u.includes("/rpc/poll_seen")) return reply({ hashes: [], slugs: [] });
+    if (u.includes("/rpc/poll_insert")) {
+      posts.push({ url: u, body: JSON.parse(options.body), headers: options.headers });
+      return reply({ inserted: true, candidate_id: "cand-id", draft_id: "draft-id" });
     }
     throw new Error("unexpected fetch " + u);
   };
   try {
     const result = await runPoll({
       env: {
-        NEWS_API_KEY: "k", GEMINI_API_KEY: "g",
-        SUPABASE_URL: "https://example.supabase.co", SUPABASE_SECRET_KEY: "sb_secret_test",
+        NEWS_API_KEY: "k", GEMINI_API_KEY: "g", CRON_SECRET: "cron-test",
+        SUPABASE_URL: "https://example.supabase.co",
       },
       dryRun: false,
     });
     assert.equal(result.ok, true);
     assert.ok(result.inserted >= 1);
-    const candidate = posts.find((p) => p.url.includes("/candidates"));
-    const draft = posts.find((p) => p.url.includes("/drafts"));
-    assert.ok(candidate && draft);
-    assert.equal(candidate.body.summary, null); // Currents text never stored
-    assert.equal(draft.body.status, "pending");
-    assert.equal(draft.body.ai_assisted, true);
-    assert.ok(Array.isArray(draft.body.sources) && draft.body.sources.length >= 1);
-    assert.ok(!JSON.stringify(result).includes("sb_secret_test"));
+    assert.ok(posts.length >= 1);
+    const insert = posts[0];
+    assert.equal(insert.body.p_secret, "cron-test"); // gate is the cron secret
+    assert.ok(insert.headers.apikey.startsWith("sb_publishable_")); // publishable key only
+    assert.equal(insert.body.p_candidate.summary, null); // Currents text never stored
+    assert.equal(insert.body.p_draft.status, "pending");
+    assert.equal(insert.body.p_draft.ai_assisted, true);
+    assert.ok(Array.isArray(insert.body.p_draft.sources) && insert.body.p_draft.sources.length >= 1);
+    assert.equal(result.drafts[0].id, "draft-id");
+    assert.ok(!JSON.stringify(result).includes("cron-test"));
   } finally {
     globalThis.fetch = originalFetch;
   }

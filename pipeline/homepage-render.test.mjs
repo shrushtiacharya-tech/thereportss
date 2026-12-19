@@ -108,11 +108,70 @@ test("sources normalise from strings and variant objects", () => {
   );
 });
 
-test("all pages cache-bust local assets at v8", () => {
+test("all pages cache-bust local assets at v9", () => {
   for (const page of ["index.html", "article.html", "admin.html", "about.html",
                       "contact.html", "corrections.html", "privacy.html"]) {
     const refs = read(page).match(/assets\/(?:css|js)\/[A-Za-z0-9_.-]+\.(?:css|js)(?:\?v=\d+)?/g) || [];
     assert.ok(refs.length, page + " has local assets");
-    for (const ref of refs) assert.ok(ref.endsWith("?v=8"), page + ": " + ref);
+    for (const ref of refs) assert.ok(ref.endsWith("?v=9"), page + ": " + ref);
   }
+});
+
+test("same-event duplicates collapse, preferring DB/newer", () => {
+  const { sandbox } = loadPortal([]);
+  const TR = sandbox.window.TheReports;
+  const db = (slug, headline, category, published_at, tags=[]) => ({
+    slug, id: slug, headline, category, summary: "", body: [{p:"x"}],
+    author: "The Reports Desk", publishedAt: published_at, tags, fromDb: true,
+  });
+  const rows = [
+    db("chinakuri-mine-disaster", "Chinakuri mine disaster: death toll rises to 50", "India", "2026-12-19T22:00:00+05:30", ["Chinakuri","coal mine"]),
+    db("japan-megaquake-warning", "Japan megaquake warning after Hokkaido earthquake", "World", "2026-12-19T21:00:00+05:30", ["Japan","Hokkaido","earthquake"]),
+    db("neel-nanda-resigns-deepmind", "Neel Nanda resigns from DeepMind over AI safety", "Technology", "2026-12-19T21:00:00+05:30", ["Neel Nanda","DeepMind"]),
+    db("gill-kohli-india-odi-series-win", "Gill, Kohli tons seal India ODI series win over Sri Lanka", "Sports", "2026-12-19T23:00:00+05:30", ["India vs Sri Lanka","ODI","Shubman Gill"]),
+    db("dune-part-three-china-ban", "China cancels Dune Part Three screenings", "Entertainment", "2026-12-19T21:00:00+05:30", ["Dune Part Three","China","cinema"]),
+  ];
+  // mergeStories receives rowToStory-shaped stories (as fetchDbStories returns)
+  const merged = TR.mergeStories(rows);
+  const slugs = merged.all.map(s => s.slug);
+  for (const gone of ["chinakuri-mine-blast-42-bodies-located","japan-megaquake-advisory-hokkaido",
+                      "neel-nanda-deepmind-resignation-ai-safety","india-sri-lanka-odi-decider-gill-century",
+                      "china-dune-part-three-screenings-cancelled"]) {
+    assert.ok(!slugs.includes(gone), gone + " deduped away");
+  }
+  for (const kept of rows.map(r => r.slug)) assert.ok(slugs.includes(kept), kept + " kept (DB preferred)");
+  assert.ok(slugs.includes("editorial-chinakuri-mine-safety"), "editorial is a different piece, kept");
+  assert.equal(new Set(slugs).size, slugs.length, "no duplicate slugs");
+});
+
+test("cards and ticker carry IST timestamps; Top Stories label", async () => {
+  const { elements } = loadPortal([vantaraRow]);
+  await new Promise((r) => setTimeout(r, 20));
+  const html = Object.values(elements).map((e) => e.innerHTML).join("");
+  assert.ok(html.includes('class="timestamp"'), "card timestamp");
+  assert.ok(html.includes("IST"), "IST shown");
+  assert.ok(elements["ticker-items"].innerHTML.includes("ticker-time"), "ticker timestamp");
+  const index = read("index.html");
+  assert.ok(index.includes("Top Stories") && !index.includes("Most Read"));
+  assert.ok(!index.includes("Approval queue"), "no approval queue link on homepage");
+});
+
+test("no editor login in top nav; consistent footer; no placeholder copy", () => {
+  for (const page of ["index.html","article.html","about.html","contact.html","corrections.html","privacy.html"]) {
+    const html = read(page);
+    assert.ok(!html.includes("admin-link"), page + ": no nav editor login");
+    for (const sec of ["India","World","Business","Technology","Sports","Entertainment","Opinion"]) {
+      assert.ok(html.includes(">" + sec + "</a>"), page + " footer/nav " + sec);
+    }
+    assert.ok(html.includes("© 2026 The Reports"), page + " copyright");
+    assert.ok(html.includes('class="editor-login" href="admin.html"'), page + " footer editor login");
+    assert.ok(!html.includes("will be published here shortly"), page);
+    assert.ok(!html.includes("being set up"), page);
+  }
+  assert.ok(read("contact.html").includes('href="mailto:tips@thereports.co.in"'));
+  const admin = read("admin.html"), adminJs = read("assets/js/admin.js");
+  assert.ok(!adminJs.includes("loginForm.elements.email.value ="), "email not prefilled");
+  assert.ok(admin.indexOf('name="password"') < admin.indexOf("magic-btn"), "password primary");
+  assert.ok(read("assets/css/styles.css").includes("[hidden]{display:none!important}"), "sign out hidden when signed out");
+  assert.ok(!read("assets/css/styles.css").includes("first-letter"), "no drop cap");
 });

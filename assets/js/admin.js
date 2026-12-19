@@ -433,14 +433,59 @@
   /* ---------- auth ---------- */
 
   var loginForm = document.getElementById("login-form");
-  loginForm.elements.email.value = cfg.EDITOR_EMAIL || "";
+  var loginStatus = document.getElementById("login-status");
+
+  function loginEmail() {
+    return (loginForm.elements.email.value || "").trim();
+  }
+
+  // Password sign-in is the primary route.
   loginForm.addEventListener("submit", function (e) {
     e.preventDefault();
-    var email = loginForm.elements.email.value.trim();
-    var status = document.getElementById("login-status");
-    var btn = document.getElementById("login-btn");
+    var email = loginEmail();
+    var password = loginForm.elements.password.value || "";
+    var btn = document.getElementById("password-btn");
+    if (!email || !password) {
+      loginStatus.textContent = "Enter your email and password.";
+      return;
+    }
+    if (!sb) {
+      loginStatus.textContent = "The newsroom backend could not be reached. Reload and try again.";
+      return;
+    }
     btn.disabled = true;
-    status.textContent = "Sending magic link…";
+    loginStatus.textContent = "Signing in…";
+    sb.auth.signInWithPassword({ email: email, password: password })
+      .then(function (res) {
+        btn.disabled = false;
+        if (res.error) {
+          loginStatus.textContent = "Sign-in failed: " + res.error.message;
+        } else {
+          loginStatus.textContent = "Signed in. Opening the approval queue…";
+          loginForm.elements.password.value = "";
+          if (res.data && res.data.session) applySession(res.data.session);
+        }
+      })
+      .catch(function (err) {
+        btn.disabled = false;
+        loginStatus.textContent = "Sign-in failed: " + err.message;
+      });
+  });
+
+  // Emailed sign-in link, as a fallback.
+  document.getElementById("magic-btn").addEventListener("click", function () {
+    var email = loginEmail();
+    var btn = document.getElementById("magic-btn");
+    if (!email) {
+      loginStatus.textContent = "Enter your email first, then request a sign-in link.";
+      return;
+    }
+    if (!sb) {
+      loginStatus.textContent = "The newsroom backend could not be reached. Reload and try again.";
+      return;
+    }
+    btn.disabled = true;
+    loginStatus.textContent = "Sending sign-in link…";
     sb.auth.signInWithOtp({
       email: email,
       options: {
@@ -449,29 +494,29 @@
       }
     }).then(function (res) {
       btn.disabled = false;
-      if (res.error) {
-        status.textContent = "Could not send the link: " + res.error.message +
-          " (Only the invited editor account can sign in.)";
-      } else {
-        status.textContent = "Email sent to " + email +
-          ". Open the magic link in this browser. If the email also contains a 6-digit code, you can enter it below instead.";
-      }
+      loginStatus.textContent = res.error
+        ? "Could not send the link: " + res.error.message
+        : "Email sent to " + email + ". Open the link in this browser.";
     }).catch(function (err) {
       btn.disabled = false;
-      status.textContent = "Could not send the link: " + err.message;
+      loginStatus.textContent = "Could not send the link: " + err.message;
     });
   });
 
-  // OTP code entry: works even when the magic link opens in a different
-  // in-app browser than this page (common on phones).
+  // OTP code entry: works even when the emailed link opens in a
+  // different in-app browser than this page (common on phones).
   var otpForm = document.getElementById("otp-form");
   if (otpForm) {
     otpForm.addEventListener("submit", function (e) {
       e.preventDefault();
-      var email = (loginForm.elements.email.value || "").trim() || cfg.EDITOR_EMAIL || "";
+      var email = loginEmail();
       var code = (otpForm.elements.code.value || "").replace(/\D/g, "");
       var status = document.getElementById("otp-status");
       var btn = document.getElementById("otp-btn");
+      if (!email) {
+        status.textContent = "Enter your email above first.";
+        return;
+      }
       if (!sb) {
         status.textContent = "The newsroom backend could not be reached. Reload and try again.";
         return;
@@ -487,54 +532,15 @@
           btn.disabled = false;
           if (res.error) {
             status.textContent = "That code did not work: " + res.error.message +
-              " Codes expire quickly — request a fresh email above and use the newest code.";
+              " Codes expire quickly — request a fresh email and use the newest code.";
           } else {
             status.textContent = "Code accepted. Opening the approval queue…";
-            // onAuthStateChange also fires; apply directly for immediacy.
             if (res.data && res.data.session) applySession(res.data.session);
           }
         })
         .catch(function (err) {
           btn.disabled = false;
           status.textContent = "That code did not work: " + err.message;
-        });
-    });
-  }
-
-  // Email + password sign-in.
-  var passwordForm = document.getElementById("password-form");
-  if (passwordForm) {
-    passwordForm.addEventListener("submit", function (e) {
-      e.preventDefault();
-      var email = (loginForm.elements.email.value || "").trim() || cfg.EDITOR_EMAIL || "";
-      var password = passwordForm.elements.password.value || "";
-      var status = document.getElementById("password-status");
-      var btn = document.getElementById("password-btn");
-      if (!sb) {
-        status.textContent = "The newsroom backend could not be reached. Reload and try again.";
-        return;
-      }
-      if (!password) {
-        status.textContent = "Enter your password.";
-        return;
-      }
-      btn.disabled = true;
-      status.textContent = "Signing in…";
-      sb.auth.signInWithPassword({ email: email, password: password })
-        .then(function (res) {
-          btn.disabled = false;
-          if (res.error) {
-            status.textContent = "Sign-in failed: " + res.error.message +
-              " Check the password, or use the magic link above.";
-          } else {
-            status.textContent = "Signed in. Opening the approval queue…";
-            passwordForm.elements.password.value = "";
-            if (res.data && res.data.session) applySession(res.data.session);
-          }
-        })
-        .catch(function (err) {
-          btn.disabled = false;
-          status.textContent = "Sign-in failed: " + err.message;
         });
     });
   }

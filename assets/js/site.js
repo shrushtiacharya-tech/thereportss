@@ -1,8 +1,8 @@
 /* The Reports — homepage rendering.
    Renders the static front page immediately, then merges in published
-   stories from Supabase (database wins by slug; newly approved stories
-   appear first). If the database is unreachable or empty, the static
-   front page simply stays. */
+   stories from Supabase (database wins; same-event duplicates collapsed
+   in data.js). Each story appears once: Just Published, lead/secondary
+   and section blocks never repeat one another. */
 (function () {
   "use strict";
   var TR = window.TheReports;
@@ -15,6 +15,29 @@
   if (dateEl) dateEl.textContent = fmtDate(new Date()) + " | New Delhi";
 
   function articleUrl(story) { return "article.html?id=" + encodeURIComponent(story.slug || story.id); }
+
+  /* "19 Dec 2026, 8:40 pm IST" — always IST, wherever the reader is. */
+  function stamp(s) {
+    var iso = s.publishedAt || s.updatedAt || "";
+    var d = new Date(iso);
+    if (isNaN(d)) return "";
+    var text = d.toLocaleString("en-IN", {
+      day: "numeric", month: "short", year: "numeric",
+      hour: "numeric", minute: "2-digit", hour12: true,
+      timeZone: "Asia/Kolkata"
+    }) + " IST";
+    return '<p class="timestamp"><time datetime="' + esc(iso) + '">' + esc(text) + "</time></p>";
+  }
+  function stampInline(s) {
+    var iso = s.publishedAt || s.updatedAt || "";
+    var d = new Date(iso);
+    if (isNaN(d)) return "";
+    var text = d.toLocaleString("en-IN", {
+      hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata"
+    }) + " IST";
+    return ' <time class="ticker-time" datetime="' + esc(iso) + '">' + esc(text) + "</time>";
+  }
+
   function photo(s) {
     var url = TR.dbPhoto ? TR.dbPhoto(s) : "";
     if (!url) return "";
@@ -27,64 +50,80 @@
     return '<article class="card">' + photo(s) +
       '<p class="eyebrow">' + esc(s.category) + "</p>" +
       '<h3><a href="' + articleUrl(s) + '">' + esc(s.headline) + "</a></h3>" +
-      "<p>" + esc(s.summary) + "</p></article>";
+      "<p>" + esc(s.summary) + "</p>" + stamp(s) + "</article>";
   }
 
   function render(all, fresh) {
+    all = TR.dedupeStories ? TR.dedupeStories(all) : all;
+    var used = {};
+    function take(list) {
+      return list.filter(function (s) {
+        var key = s.slug || s.id;
+        if (used[key]) return false;
+        used[key] = true;
+        return true;
+      });
+    }
+
+    var freshCards = take((fresh || []).slice(0, 4));
     var pubSection = document.getElementById("published-section");
     if (pubSection) {
-      if (fresh.length) {
-        pubSection.hidden = false;
-        document.getElementById("published-cards").innerHTML = fresh.map(card).join("");
-      } else {
-        pubSection.hidden = true;
+      pubSection.hidden = !freshCards.length;
+      if (freshCards.length) {
+        document.getElementById("published-cards").innerHTML = freshCards.map(card).join("");
       }
     }
 
-    var lead = all[0];
     var ticker = document.getElementById("ticker-items");
     if (ticker) {
       ticker.innerHTML = all.slice(0, 6).map(function (s) {
-        return '<a href="' + articleUrl(s) + '">' + esc(s.headline) + "</a>";
+        return '<a href="' + articleUrl(s) + '">' + esc(s.headline) + stampInline(s) + "</a>";
       }).join("");
     }
 
+    var front = take(all).slice(0, 5);
+    var lead = front[0];
     var leadEl = document.getElementById("lead-story");
     if (leadEl && lead) {
       leadEl.innerHTML = photo(lead) +
         '<p class="eyebrow">' + esc(lead.category) + "</p>" +
         '<h2><a href="' + articleUrl(lead) + '">' + esc(lead.headline) + "</a></h2>" +
         '<p class="standfirst">' + esc(lead.summary) + "</p>" +
-        '<p class="byline">' + esc(lead.author) + "</p>";
+        '<p class="byline">' + esc(lead.author) + "</p>" + stamp(lead);
     }
 
     var secondary = document.getElementById("secondary-stories");
     if (secondary) {
-      secondary.innerHTML = all.slice(1, 5).map(function (s) {
+      secondary.innerHTML = front.slice(1, 5).map(function (s) {
         return '<article class="story">' + photo(s) +
           '<p class="eyebrow">' + esc(s.category) + "</p>" +
           '<h3><a href="' + articleUrl(s) + '">' + esc(s.headline) + "</a></h3>" +
           "<p>" + esc(s.summary) + "</p>" +
-          '<p class="byline">' + esc(s.author) + "</p></article>";
+          '<p class="byline">' + esc(s.author) + "</p>" + stamp(s) + "</article>";
       }).join("");
     }
 
-    var mostRead = document.getElementById("most-read");
-    if (mostRead) {
-      mostRead.innerHTML = all.slice(0, 5).map(function (s) {
-        return '<li><a href="' + articleUrl(s) + '">' + esc(s.headline) + "</a></li>";
+    var topStories = document.getElementById("most-read");
+    if (topStories) {
+      topStories.innerHTML = all.slice(0, 5).map(function (s) {
+        return '<li><div><a href="' + articleUrl(s) + '">' + esc(s.headline) + "</a>" +
+          stamp(s) + "</div></li>";
       }).join("");
     }
 
     ["India", "World", "Business", "Technology", "Sports", "Entertainment", "Opinion"].forEach(function (section) {
       var el = document.getElementById("section-" + section.toLowerCase());
       if (!el) return;
-      var inSection = all.filter(function (s) { return s.category === section; });
+      var inSection = take(all.filter(function (s) { return s.category === section; }))
+        .slice(0, 4);
+      var block = el.closest ? el.closest(".section-block") : null;
       if (!inSection.length) {
-        el.innerHTML = '<p class="empty">No stories in ' + esc(section) + " yet. Approved stories will appear here.</p>";
+        if (block) block.hidden = true;
+        el.innerHTML = "";
         return;
       }
-      el.innerHTML = inSection.slice(0, 4).map(card).join("");
+      if (block) block.hidden = false;
+      el.innerHTML = inSection.map(card).join("");
     });
   }
 

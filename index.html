@@ -17,7 +17,7 @@
 <meta name="twitter:description" content="Independent digital journalism: India, world, business, technology, sports and entertainment.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="assets/css/styles.css?v=8">
+<link rel="stylesheet" href="assets/css/styles.css?v=9">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -48,7 +48,6 @@
     <a href="#section-sports-block">Sports</a>
     <a href="#section-entertainment-block">Entertainment</a>
     <a href="#section-opinion-block">Opinion</a>
-    <a class="admin-link" href="admin.html">Editor Login</a>
   </div></nav>
   <div class="ticker" aria-label="Latest headlines">
     <span class="label">Latest</span>
@@ -58,15 +57,15 @@
 
 <main class="wrap">
   <section class="section-block" id="published-section" hidden>
-    <div class="section-head"><h2>Just Published</h2><a href="admin.html">Approval queue</a></div>
+    <div class="section-head"><h2>Just Published</h2></div>
     <div class="cards" id="published-cards"></div>
   </section>
 
   <div class="front">
     <div class="col lead" id="lead-story"></div>
     <div class="col" id="secondary-stories"></div>
-    <aside class="col" aria-label="Most read">
-      <p class="eyebrow">Most Read</p>
+    <aside class="col" aria-label="Top stories">
+      <p class="eyebrow">Top Stories</p>
       <ol class="most-read" id="most-read"></ol>
     </aside>
   </div>
@@ -109,32 +108,33 @@
       editor-approved before publication, and corrected openly when we get it wrong.</p>
     </div>
     <div><h4>Sections</h4><ul>
-      <li><a href="#section-india-block">India</a></li>
-      <li><a href="#section-world-block">World</a></li>
-      <li><a href="#section-business-block">Business</a></li>
-      <li><a href="#section-technology-block">Technology</a></li>
-      <li><a href="#section-sports-block">Sports</a></li>
+      <li><a href="index.html#section-india-block">India</a></li>
+      <li><a href="index.html#section-world-block">World</a></li>
+      <li><a href="index.html#section-business-block">Business</a></li>
+      <li><a href="index.html#section-technology-block">Technology</a></li>
+      <li><a href="index.html#section-sports-block">Sports</a></li>
+      <li><a href="index.html#section-entertainment-block">Entertainment</a></li>
+      <li><a href="index.html#section-opinion-block">Opinion</a></li>
     </ul></div>
     <div><h4>About</h4><ul>
       <li><a href="about.html">About Us</a></li>
       <li><a href="contact.html">Contact</a></li>
       <li><a href="corrections.html">Corrections Policy</a></li>
       <li><a href="privacy.html">Privacy Policy</a></li>
+      <li><a href="about.html#ai-policy">AI Use Policy</a></li>
     </ul></div>
     <div><h4>Editorial</h4><ul>
-      <li><a href="admin.html">Editor Login</a></li>
-      <li><a href="about.html#ai-policy">AI Use Policy</a></li>
+      <li><a class="editor-login" href="admin.html">Editor Login</a></li>
     </ul></div>
   </div>
   <div class="copyright"><div class="wrap">
-    <span>© <span id="year"></span> The Reports. All rights reserved.</span>
+    <span>© 2026 The Reports. All rights reserved.</span>
     <span>thereports.co.in</span>
   </div></div>
 </footer>
-<script>document.getElementById("year").textContent = new Date().getFullYear();</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="assets/js/config.js?v=8"></script>
-<script src="assets/js/data.js?v=8"></script>
-<script src="assets/js/site.js?v=8"></script>
+<script src="assets/js/config.js?v=9"></script>
+<script src="assets/js/data.js?v=9"></script>
+<script src="assets/js/site.js?v=9"></script>
 </body>
 </html>

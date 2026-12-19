@@ -551,10 +551,74 @@
       .catch(function () { return null; });
   }
 
+  /* ---- Same-event de-duplication ----
+     The same event can exist twice: a static story and a database row
+     under a variant slug (e.g. chinakuri-mine-blast-... vs
+     chinakuri-mine-disaster), or two approved drafts of one event.
+     Compare normalised headline/slug/tag tokens; near-identical token
+     sets are the same event and only one copy survives — the database
+     version first, then the newer one. */
+  var STOPWORDS = {};
+  ("the a an and or of to in on for with as at by from after over under " +
+   "is are was were be been it its this that will would says said say " +
+   "new latest live updates update report reports india indian").split(" ")
+    .forEach(function (w) { STOPWORDS[w] = true; });
+
+  function eventTokens(story) {
+    var text = [story.headline || "", story.slug || story.id || "",
+      (story.tags || []).join(" ")].join(" ").toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ");
+    var set = {};
+    text.split(" ").forEach(function (w) {
+      if (!w || STOPWORDS[w]) return;
+      if (w.length < 3 && !/^\d+$/.test(w)) return;
+      set[w] = true;
+    });
+    return set;
+  }
+
+  function sameEvent(a, b) {
+    if ((a.slug || a.id) === (b.slug || b.id)) return true;
+    var ta = eventTokens(a), tb = eventTokens(b);
+    var ka = Object.keys(ta), kb = Object.keys(tb);
+    if (!ka.length || !kb.length) return false;
+    var shared = ka.filter(function (w) { return tb[w]; });
+    var ratio = shared.length / Math.min(ka.length, kb.length);
+    // Distinctive shared tokens: long words or numbers (names, places).
+    var distinctive = shared.filter(function (w) {
+      return w.length >= 5 || /^\d+$/.test(w);
+    }).length;
+    return (shared.length >= 3 && ratio >= 0.38 && distinctive >= 2) ||
+           (shared.length >= 2 && ratio >= 0.6);
+  }
+
+  function preferred(candidate, kept) {
+    if (!!candidate.fromDb !== !!kept.fromDb) return !!candidate.fromDb;
+    var ct = Date.parse(candidate.publishedAt || "") || 0;
+    var kt = Date.parse(kept.publishedAt || "") || 0;
+    if (ct !== kt) return ct > kt;
+    return (candidate.body || []).length > (kept.body || []).length;
+  }
+
+  function dedupeStories(list) {
+    var kept = [];
+    (list || []).forEach(function (story) {
+      for (var i = 0; i < kept.length; i++) {
+        if (sameEvent(kept[i], story)) {
+          if (preferred(story, kept[i])) kept[i] = story;
+          return;
+        }
+      }
+      kept.push(story);
+    });
+    return kept;
+  }
+
   /* Merge database stories over the static front page: stories that only
      exist in the database (newly approved) come first, newest first;
      static stories keep their editorial order but take the database
-     version when the slug exists in both (database wins). */
+     version when the slug exists in both (database wins). Same-event
+     duplicates under variant slugs are collapsed to one copy. */
   function mergeStories(dbStories) {
     var bySlug = {};
     (dbStories || []).forEach(function (s) { bySlug[s.slug] = s; });
@@ -567,7 +631,13 @@
       if (!db) return Object.assign({}, s, { body: normalizeBody(s.body) });
       return Object.assign({}, db, { body: normalizeBody(db.body) });
     });
-    return { all: fresh.concat(merged), fresh: fresh };
+    var all = dedupeStories(fresh.concat(merged));
+    var freshSlugs = {};
+    fresh.forEach(function (s) { freshSlugs[s.slug] = true; });
+    return {
+      all: all,
+      fresh: all.filter(function (s) { return freshSlugs[s.slug]; })
+    };
   }
 
   function findStaticStory(id) {
@@ -585,6 +655,7 @@
     fetchDbStories: fetchDbStories,
     fetchDbStory: fetchDbStory,
     mergeStories: mergeStories,
+    dedupeStories: dedupeStories,
     findStaticStory: findStaticStory,
     withPhotoFallback: withPhotoFallback,
     dbPhoto: dbPhoto,

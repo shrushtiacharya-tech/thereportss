@@ -20,12 +20,6 @@
   }
 
   function render(story, pool) {
-    // DB stories must show a photo hero too: apply the licensed
-    // representative-photo fallback if the row has no image of its own.
-    if (TR.withPhotoFallback) story = TR.withPhotoFallback(story);
-    pool = (pool || []).map(function (s) {
-      return TR.withPhotoFallback ? TR.withPhotoFallback(s) : s;
-    });
     var canonical = "https://www.thereports.co.in/article.html?id=" +
       encodeURIComponent(story.slug || story.id);
     var description = story.metaDescription || story.summary || "";
@@ -39,7 +33,6 @@
     setMeta('meta[property="og:title"]', story.headline);
     setMeta('meta[property="og:description"]', description);
     setMeta('meta[property="og:url"]', canonical);
-    if (story.imageUrl) setMeta('meta[property="og:image"]', story.imageUrl);
     setMeta('meta[name="twitter:title"]', story.headline);
     setMeta('meta[name="twitter:description"]', description);
     var canonEl = document.querySelector('link[rel="canonical"]');
@@ -70,8 +63,12 @@
     var ldEl = document.getElementById("newsarticle-jsonld");
     if (ldEl) ldEl.textContent = JSON.stringify(ld, null, 2);
 
-    var sourceLinks = (story.sources || []).map(function (s) {
-      return '<a href="' + esc(s.url) + '" rel="noopener" target="_blank">' + esc(s.name) + "</a>";
+    var normSources = TR.normalizeSources ? TR.normalizeSources(story.sources)
+      : (story.sources || []);
+    var sourceLinks = normSources.map(function (s) {
+      return s.url
+        ? '<a href="' + esc(s.url) + '" rel="noopener" target="_blank">' + esc(s.name) + "</a>"
+        : esc(s.name);
     }).join(", ");
 
     var bodyItems = TR.normalizeBody ? TR.normalizeBody(story.body) : (story.body || []);
@@ -90,17 +87,10 @@
       '<div class="meta"><span>By <strong>' + esc(story.author || "The Reports Desk") + "</strong></span>" +
         "<span>Published: " + esc(fmt(publishedAt)) + "</span>" +
         "<span>Updated: " + esc(fmt(updatedAt)) + "</span></div>" +
-      "<figure>" + (story.imageUrl
-        ? '<img class="story-img" src="' + esc(story.imageUrl) + '" alt="' + esc(story.imageCaption || story.headline) + '">'
-        : '<div class="ph" role="img" aria-label="' + esc(story.imageCaption || "AI illustration") + '">Labelled AI illustration will appear here</div>') +
-        "<figcaption>" + esc(story.imageCaption || "AI-generated illustration. Not a photograph of a real event.") +
-        (story.imageSourceUrl ? ' <a href="' + esc(story.imageSourceUrl) + '" rel="noopener" target="_blank">Source</a>' : "") +
-        "</figcaption></figure>" +
       '<div class="body">' + body + "</div>" +
       '<div class="disclosure"><strong>How this story was produced:</strong> This report was drafted with AI assistance ' +
         "from attributed news sources, cross-checked where required, and reviewed and approved by the editor before " +
-        "publication. Photographs are licensed file or representative images credited in the caption; " +
-        "any AI-generated illustration is labelled as such and is not a photograph. " +
+        "publication. " +
         'Errors can be reported via our <a href="corrections.html">Corrections</a> page.</div>' +
       '<p class="source-credit"><strong>Sources:</strong> ' + (sourceLinks || "The Reports Desk") + "</p>" +
       '<nav class="tags" aria-label="Tags">' + tags.map(function (t) {
@@ -111,9 +101,7 @@
       return (s.slug || s.id) !== (story.slug || story.id);
     }).slice(0, 4);
     document.getElementById("related-cards").innerHTML = related.map(function (s) {
-      return '<article class="card">' + (s.imageUrl
-        ? '<img class="story-img" src="' + esc(s.imageUrl) + '" alt="' + esc(s.imageCaption || s.headline) + '" loading="lazy">'
-        : '<div class="ph">AI-generated illustration</div>') +
+      return '<article class="card">' +
         '<p class="eyebrow">' + esc(s.category) + "</p>" +
         '<h3><a href="article.html?id=' + encodeURIComponent(s.slug || s.id) + '">' + esc(s.headline) + "</a></h3>" +
         "<p>" + esc(s.summary || "") + "</p></article>";

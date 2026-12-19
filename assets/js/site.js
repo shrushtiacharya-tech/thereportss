@@ -15,22 +15,8 @@
   if (dateEl) dateEl.textContent = fmtDate(new Date()) + " | New Delhi";
 
   function articleUrl(story) { return "article.html?id=" + encodeURIComponent(story.slug || story.id); }
-  function imgPh(story, label) {
-    if (story.imageUrl) {
-      return '<img class="story-img" src="' + esc(story.imageUrl) + '" alt="' +
-        esc(story.imageCaption || story.headline || "News photograph") + '" loading="lazy">';
-    }
-    return '<div class="ph" role="img" aria-label="' + esc(story.imageCaption || "AI-generated illustration") + '">' +
-      esc(label || "AI-generated illustration") + "</div>";
-  }
-  function captionHtml(story) {
-    var cap = esc(story.imageCaption || "");
-    if (story.imageSourceUrl) cap += ' <a href="' + esc(story.imageSourceUrl) + '" rel="noopener" target="_blank">Source</a>';
-    return cap;
-  }
   function card(s) {
-    return '<article class="card">' + imgPh(s) +
-      (s.imageUrl && s.imageCaption ? '<p class="img-credit">' + captionHtml(s) + "</p>" : "") +
+    return '<article class="card">' +
       '<p class="eyebrow">' + esc(s.category) + "</p>" +
       '<h3><a href="' + articleUrl(s) + '">' + esc(s.headline) + "</a></h3>" +
       "<p>" + esc(s.summary) + "</p></article>";
@@ -61,15 +47,13 @@
         '<p class="eyebrow">' + esc(lead.category) + "</p>" +
         '<h2><a href="' + articleUrl(lead) + '">' + esc(lead.headline) + "</a></h2>" +
         '<p class="standfirst">' + esc(lead.summary) + "</p>" +
-        '<p class="byline">' + esc(lead.author) + "</p>" +
-        "<figure>" + imgPh(lead, "Lead image — labelled AI-generated illustration") +
-        "<figcaption>" + captionHtml(lead) + "</figcaption></figure>";
+        '<p class="byline">' + esc(lead.author) + "</p>";
     }
 
     var secondary = document.getElementById("secondary-stories");
     if (secondary) {
       secondary.innerHTML = all.slice(1, 5).map(function (s) {
-        return '<article class="story">' + imgPh(s) +
+        return '<article class="story">' +
           '<p class="eyebrow">' + esc(s.category) + "</p>" +
           '<h3><a href="' + articleUrl(s) + '">' + esc(s.headline) + "</a></h3>" +
           "<p>" + esc(s.summary) + "</p>" +

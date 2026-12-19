@@ -371,6 +371,37 @@
     return out;
   }
 
+  /* Normalise a sources list to [{name, url}]. DB rows have stored
+     sources as plain strings, {name,url}, {title,link}, {source,href}
+     and empties; rendering those raw produced "Sources: , ,". */
+  function normalizeSources(sources) {
+    var items = sources;
+    if (typeof items === "string") {
+      try { items = JSON.parse(items); } catch (e) { items = items.split(","); }
+    }
+    if (!Array.isArray(items)) return [];
+    var out = [];
+    items.forEach(function (item) {
+      if (item == null) return;
+      if (typeof item === "string") {
+        var name = item.trim();
+        if (name) out.push({ name: name, url: "" });
+        return;
+      }
+      if (typeof item === "object") {
+        var url = String(item.url || item.link || item.href || "").trim();
+        var label = String(item.name || item.title || item.source ||
+          item.publisher || item.label || "").trim();
+        if (!label && url) {
+          try { label = new URL(url).hostname.replace(/^www\./, ""); }
+          catch (e) { label = ""; }
+        }
+        if (label) out.push({ name: label, url: url });
+      }
+    });
+    return out;
+  }
+
   /* Map a `stories` table row to the front-end story shape. */
   function rowToStory(r) {
     return {
@@ -383,7 +414,7 @@
       author: r.author || "The Reports Desk",
       publishedAt: r.published_at,
       updatedAt: r.updated_at || r.published_at,
-      sources: Array.isArray(r.sources) ? r.sources : [],
+      sources: normalizeSources(r.sources),
       tags: Array.isArray(r.tags) ? r.tags : [],
       metaTitle: r.meta_title || "",
       metaDescription: r.meta_description || "",
@@ -399,29 +430,93 @@
   /* Published stories from the database, newest first.
      Resolves to [] on any failure so callers fall back to static stories. */
 
-  /* Licensed file-photo fallback: DB rows that predate photos (or fresh
-     approved stories with no image) borrow the representative photo of a
-     static story in the same section, captioned honestly as a file photo. */
+  /* Licensed file-photo fallback for DB stories with no image.
+     Donor choice is keyword-scored against the story headline/summary/
+     tags so a story never gets a wrong-subject photo (e.g. a coal mine
+     illustrating an animal-centre story). With no keyword match, a
+     neutral section photo is used where one exists; otherwise the
+     story keeps the honest placeholder. */
+  var DONOR_KEYWORDS = {
+    "chinakuri-mine-blast-42-bodies-located": ["mine", "mining", "coal", "colliery", "chinakuri", "asansol"],
+    "umar-khalid-four-day-interim-bail": ["court", "bail", "khalid", "judge", "trial", "supreme"],
+    "air-india-saf-delhi-london-flight": ["air india", "aircraft", "flight", "aviation", "airport", "airline", "fuel"],
+    "japan-megaquake-advisory-hokkaido": ["japan", "earthquake", "quake", "hokkaido", "tremor", "tsunami"],
+    "trump-south-korea-troops-trade-threat": ["trump", "korea", "troops", "washington"],
+    "canada-250-billion-fdi-india-cepa": ["canada", "canadian", "ottawa", "cepa"],
+    "sensex-nifty-close-december-18": ["sensex", "nifty", "stock", "shares", "market", "bse", "rupee", "investors"],
+    "neel-nanda-deepmind-resignation-ai-safety": ["deepmind", "google", "ai safety", "artificial intelligence", "nanda"],
+    "india-sri-lanka-odi-decider-gill-century": ["cricket", "odi", "wicket", "century", "gill", "kohli", "sri lanka"],
+    "china-dune-part-three-screenings-cancelled": ["film", "cinema", "movie", "dune", "screening", "premiere"],
+    "editorial-chinakuri-mine-safety": ["mine", "mining", "coal", "editorial"]
+  };
+  var NEUTRAL_DONORS = {
+    India: {
+      imageUrl: "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/India_Gate_in_New_Delhi_03-2016.jpg/1280px-India_Gate_in_New_Delhi_03-2016.jpg",
+      imageCredit: "A.Savin / Wikimedia Commons (FAL)",
+      imageSourceUrl: "https://commons.wikimedia.org/wiki/File:India_Gate_in_New_Delhi_03-2016.jpg",
+      subject: "India Gate, New Delhi"
+    },
+    Business: { slug: "sensex-nifty-close-december-18", subject: "The Bombay Stock Exchange building in Mumbai" },
+    Technology: { slug: "neel-nanda-deepmind-resignation-ai-safety", subject: "Google DeepMind headquarters in London" },
+    Sports: { slug: "india-sri-lanka-odi-decider-gill-century", subject: "A cricket stadium" },
+    Entertainment: { slug: "china-dune-part-three-screenings-cancelled", subject: "A cinema auditorium" }
+  };
+
+  function storyTokens(story) {
+    var text = [story.headline, story.summary, story.slug,
+      (story.tags || []).join(" ")].join(" ").toLowerCase();
+    return " " + text.replace(/[^a-z0-9]+/g, " ") + " ";
+  }
+
   function withPhotoFallback(story) {
     if (!story || story.imageUrl) return story;
-    var donor = null;
-    for (var i = 0; i < stories.length; i++) {
-      if (stories[i].imageUrl && stories[i].category === story.category) { donor = stories[i]; break; }
+    var own = stories.filter(function (x) { return x.slug === story.slug; })[0];
+    if (own && own.imageUrl) {
+      return Object.assign({}, story, { imageUrl: own.imageUrl,
+        imageCaption: own.imageCaption, imageCredit: own.imageCredit,
+        imageSourceUrl: own.imageSourceUrl });
     }
-    if (!donor) {
-      for (var j = 0; j < stories.length; j++) {
-        if (stories[j].imageUrl) { donor = stories[j]; break; }
+    var haystack = storyTokens(story);
+    var best = null, bestScore = 0;
+    stories.forEach(function (donor) {
+      if (!donor.imageUrl || donor.slug === story.slug) return;
+      var score = 0;
+      (DONOR_KEYWORDS[donor.slug] || []).forEach(function (kw) {
+        if (haystack.indexOf(" " + kw + " ") !== -1 ||
+            haystack.indexOf(" " + kw + "s ") !== -1) score++;
+      });
+      if (donor.category === story.category) score += 0.5;
+      if (score > bestScore) { bestScore = score; best = donor; }
+    });
+    if (best && bestScore >= 1.5) {
+      return Object.assign({}, story, {
+        imageUrl: best.imageUrl,
+        imageCaption: "File photo: representative image, not from the event reported. Credit: " +
+          (best.imageCredit || "Wikimedia Commons"),
+        imageCredit: best.imageCredit,
+        imageSourceUrl: best.imageSourceUrl
+      });
+    }
+    var neutral = NEUTRAL_DONORS[story.category];
+    if (neutral) {
+      var donorStory = neutral.slug ? stories.filter(function (x) {
+        return x.slug === neutral.slug;
+      })[0] : null;
+      var img = neutral.imageUrl || (donorStory && donorStory.imageUrl);
+      if (img) {
+        var credit = neutral.imageCredit || (donorStory && donorStory.imageCredit) || "Wikimedia Commons";
+        return Object.assign({}, story, {
+          imageUrl: img,
+          imageCaption: "File photo: " + neutral.subject +
+            ". Representative image, not from the event reported. Credit: " + credit,
+          imageCredit: credit,
+          imageSourceUrl: neutral.imageSourceUrl ||
+            (donorStory && donorStory.imageSourceUrl) || ""
+        });
       }
     }
-    if (!donor) return story;
-    var sameSlug = donor.slug === story.slug;
     return Object.assign({}, story, {
-      imageUrl: donor.imageUrl,
-      imageCaption: sameSlug ? donor.imageCaption :
-        "File photo: representative image for the " + (story.category || "news") +
-        " section, not from the event reported. Credit: " + (donor.imageCredit || "Wikimedia Commons"),
-      imageCredit: donor.imageCredit,
-      imageSourceUrl: donor.imageSourceUrl
+      imageCaption: "No licensed photograph available for this story yet."
     });
   }
 
@@ -489,6 +584,7 @@
     findStaticStory: findStaticStory,
     withPhotoFallback: withPhotoFallback,
     normalizeBody: normalizeBody,
+    normalizeSources: normalizeSources,
     esc: esc
   };
 })();

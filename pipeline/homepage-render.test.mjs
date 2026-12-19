@@ -108,12 +108,27 @@ test("sources normalise from strings and variant objects", () => {
   );
 });
 
-test("all pages cache-bust local assets at v11", () => {
+test("all pages cache-bust local assets at v12", () => {
   for (const page of ["index.html", "article.html", "admin.html", "about.html",
                       "contact.html", "corrections.html", "privacy.html", "search.html", "section.html"]) {
     const refs = read(page).match(/assets\/(?:css|js)\/[A-Za-z0-9_.-]+\.(?:css|js)(?:\?v=\d+)?/g) || [];
     assert.ok(refs.length, page + " has local assets");
-    for (const ref of refs) assert.ok(ref.endsWith("?v=11"), page + ": " + ref);
+    for (const ref of refs) assert.ok(ref.endsWith("?v=12"), page + ": " + ref);
+  }
+});
+
+test("GA4 on public pages only; privacy discloses analytics and ads", () => {
+  for (const page of ["index.html", "article.html", "about.html", "contact.html",
+                      "corrections.html", "privacy.html", "search.html", "section.html"]) {
+    const html = read(page);
+    assert.ok(html.includes("googletagmanager.com/gtag/js?id=G-7TCV58FF3W"), page + " gtag loader");
+    assert.ok(html.includes("gtag('config', 'G-7TCV58FF3W')"), page + " gtag config");
+  }
+  assert.ok(!read("admin.html").includes("G-7TCV58FF3W"), "admin excluded from analytics");
+  const privacy = read("privacy.html");
+  for (const phrase of ["Google Analytics", "Google AdSense", "third-party cookies",
+                        "adssettings.google.com", "tools.google.com/dlpage/gaoptout"]) {
+    assert.ok(privacy.includes(phrase), "privacy mentions " + phrase);
   }
 });
 

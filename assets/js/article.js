@@ -111,7 +111,7 @@
         "<span>Updated: " + esc(fmt(updatedAt)) + "</span></div>" + hero +
       '<div class="body">' + body + "</div>" +
       '<div class="disclosure"><strong>How this story was produced:</strong> This report was drafted with AI assistance ' +
-        "from attributed news sources, cross-checked where required, and reviewed and approved by the editor before " +
+        "from attributed news sources, cross-checked where required, and reviewed and approved by the editor, Shrushti Acharya, before " +
         "publication. " +
         'Errors can be reported via our <a href="corrections.html">Corrections</a> page.</div>' +
       '<p class="source-credit"><strong>Sources:</strong> ' + (sourceLinks || "The Reports Desk") + "</p>" +

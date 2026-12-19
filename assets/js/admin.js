@@ -1,17 +1,26 @@
-/* The Reports — editorial approval queue. Decisions are stored in this
-   browser until the CMS backend (pipeline/schema.sql) is connected behind
-   authenticated editor access. Nothing publishes without approval. */
+/* The Reports — editorial approval queue (Supabase-backed).
+   Editor login is by emailed magic link; Row Level Security restricts
+   drafts/approvals/story writes to the editor account, so this page is
+   safe to link publicly. Nothing publishes without editor approval:
+   Approve copies the draft into `stories`, marks the draft published,
+   and records the decision in `approvals`. */
 (function () {
   "use strict";
   var TR = window.TheReports;
+  var cfg = window.TheReportsConfig || {};
   var esc = TR.esc;
+  var sb = TR.supabase();
   var editingId = null;
+  var busy = false;
+  var drafts = [];       // all drafts, newest first
+  var published = [];    // stories rows, newest first
+  var editorEmail = null;
 
   function toast(msg) {
     var el = document.getElementById("toast");
     el.textContent = msg;
     el.classList.add("show");
-    window.setTimeout(function () { el.classList.remove("show"); }, 3200);
+    window.setTimeout(function () { el.classList.remove("show"); }, 4200);
   }
 
   function fmt(iso) {
@@ -21,12 +30,21 @@
     }) + " IST";
   }
 
+  function show(viewId) {
+    ["auth-view", "denied-view", "queue-view"].forEach(function (id) {
+      document.getElementById(id).hidden = id !== viewId;
+    });
+    document.getElementById("admin-loading").hidden = true;
+    document.getElementById("sign-out").hidden = viewId === "auth-view";
+  }
+
+  /* ---------- rendering ---------- */
+
   function draftCard(d) {
-    var seo = d.seo || {};
     var sources = (d.sources || []).map(function (s) {
       return '<li><a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.name) + "</a></li>";
     }).join("");
-    var cross = d.crossChecked
+    var cross = d.cross_checked
       ? '<span class="badge ok">Cross-checked · ' + (d.sources || []).length + " sources</span>"
       : '<span class="badge warn">Needs cross-check · single source</span>';
 
@@ -36,15 +54,17 @@
         '<form class="edit-form" data-edit-form="' + esc(d.id) + '">' +
         '<label>Headline<input name="headline" value="' + esc(d.headline) + '" required></label>' +
         '<label>Summary<textarea name="summary" rows="3" required>' + esc(d.summary) + "</textarea></label>" +
+        '<label>Body (one paragraph per blank line)<textarea name="body" rows="12" required>' +
+          esc((d.body || []).join("\n\n")) + "</textarea></label>" +
         '<label>Category<select name="category">' +
           ["India", "World", "Business", "Technology", "Sports", "Entertainment", "Opinion"].map(function (c) {
             return '<option' + (c === d.category ? " selected" : "") + ">" + c + "</option>";
           }).join("") + "</select></label>" +
-        '<label>Slug<input name="slug" value="' + esc(seo.slug || "") + '"></label>' +
-        '<label>Meta title<input name="metaTitle" value="' + esc(seo.metaTitle || "") + '"></label>' +
-        '<label>Meta description<textarea name="metaDescription" rows="2">' + esc(seo.metaDescription || "") + "</textarea></label>" +
-        '<label>Tags (comma separated)<input name="tags" value="' + esc((seo.tags || []).join(", ")) + '"></label>' +
-        '<label>Image prompt<textarea name="imagePrompt" rows="2">' + esc(d.imagePrompt || "") + "</textarea></label>" +
+        '<label>Slug<input name="slug" value="' + esc(d.slug || "") + '" required></label>' +
+        '<label>Meta title<input name="metaTitle" value="' + esc(d.meta_title || "") + '"></label>' +
+        '<label>Meta description<textarea name="metaDescription" rows="2">' + esc(d.meta_description || "") + "</textarea></label>" +
+        '<label>Tags (comma separated)<input name="tags" value="' + esc((d.tags || []).join(", ")) + '"></label>' +
+        '<label>Image prompt<textarea name="imagePrompt" rows="2">' + esc(d.image_prompt || "") + "</textarea></label>" +
         '<div class="actions"><button type="submit" class="btn-approve">Save edits</button>' +
         '<button type="button" class="btn-ghost" data-action="cancel-edit" data-id="' + esc(d.id) + '">Cancel</button></div>' +
         "</form>";
@@ -55,13 +75,13 @@
       "<h3>" + esc(d.headline) + "</h3>" +
       '<p class="summary">' + esc(d.summary) + "</p>" +
       "<p>" + cross + ' <span class="badge">Score ' + esc(d.score != null ? d.score : "—") + "</span>" +
-      ' <span class="badge">Drafted ' + esc(fmt(d.createdAt)) + "</span></p>" +
+      ' <span class="badge">Drafted ' + esc(fmt(d.created_at)) + "</span></p>" +
       "<dl>" +
-        "<dt>Slug</dt><dd>/" + esc(seo.slug || "") + "</dd>" +
-        "<dt>Meta title</dt><dd>" + esc(seo.metaTitle || "") + "</dd>" +
-        "<dt>Meta description</dt><dd>" + esc(seo.metaDescription || "") + "</dd>" +
-        "<dt>Tags</dt><dd>" + esc((seo.tags || []).join(", ")) + "</dd>" +
-        "<dt>Image prompt</dt><dd>" + esc(d.imagePrompt || "") + "</dd>" +
+        "<dt>Slug</dt><dd>/" + esc(d.slug || "") + "</dd>" +
+        "<dt>Meta title</dt><dd>" + esc(d.meta_title || "") + "</dd>" +
+        "<dt>Meta description</dt><dd>" + esc(d.meta_description || "") + "</dd>" +
+        "<dt>Tags</dt><dd>" + esc((d.tags || []).join(", ")) + "</dd>" +
+        "<dt>Image prompt</dt><dd>" + esc(d.image_prompt || "") + "</dd>" +
       "</dl>" +
       '<p><strong>Sources</strong></p><ul class="sources">' + sources + "</ul>" +
       '<div class="actions">' +
@@ -72,68 +92,143 @@
   }
 
   function render() {
-    var drafts = TR.getDrafts();
-    var published = TR.getPublished();
-    document.getElementById("stat-pending").textContent = drafts.length;
+    var pending = drafts.filter(function (d) { return d.status === "pending"; });
+    document.getElementById("stat-pending").textContent = pending.length;
     document.getElementById("stat-published").textContent = published.length;
     document.getElementById("stat-flagged").textContent =
-      drafts.filter(function (d) { return !d.crossChecked; }).length;
+      pending.filter(function (d) { return !d.cross_checked; }).length;
 
     var queue = document.getElementById("queue");
-    queue.innerHTML = drafts.length
-      ? drafts.map(draftCard).join("")
+    queue.innerHTML = pending.length
+      ? pending.map(draftCard).join("")
       : '<p class="empty">Approval queue is empty. New AI drafts will appear here for review.</p>';
 
     var pub = document.getElementById("published-list");
     pub.innerHTML = published.length
       ? published.map(function (s) {
           return '<article class="draft"><p class="eyebrow">' + esc(s.category) + "</p>" +
-            '<h3><a href="article.html?id=' + encodeURIComponent(s.id) + '">' + esc(s.headline) + "</a></h3>" +
+            '<h3><a href="article.html?id=' + encodeURIComponent(s.slug) + '">' + esc(s.headline) + "</a></h3>" +
             '<p class="summary">' + esc(s.summary) + "</p>" +
-            '<p><span class="badge ok">Published ' + esc(fmt(s.publishedAt)) + "</span></p>" +
+            '<p><span class="badge ok">Published ' + esc(fmt(s.published_at)) + "</span></p>" +
             '<div class="actions"><button class="btn-reject" data-action="unpublish" data-id="' + esc(s.id) +
             '">Unpublish</button></div></article>';
         }).join("")
-      : '<p class="empty">Nothing approved yet in this browser. Approved stories will be listed here and on the homepage.</p>';
+      : '<p class="empty">No stories in the database yet. Approved stories will be listed here and on the homepage.</p>';
+  }
+
+  /* ---------- data ---------- */
+
+  function loadAll() {
+    return Promise.all([
+      sb.from("drafts").select("*").order("created_at", { ascending: false }),
+      sb.from("stories").select("*").order("published_at", { ascending: false })
+    ]).then(function (results) {
+      var dRes = results[0], sRes = results[1];
+      if (dRes.error) throw new Error("Could not load drafts: " + dRes.error.message);
+      if (sRes.error) throw new Error("Could not load published stories: " + sRes.error.message);
+      drafts = dRes.data || [];
+      published = sRes.data || [];
+      render();
+    });
+  }
+
+  function recordApproval(draftId, action, note) {
+    return sb.from("approvals").insert({
+      draft_id: draftId, editor: editorEmail, action: action, note: note || null
+    }).then(function (res) {
+      if (res.error) throw new Error("decision log failed: " + res.error.message);
+    });
+  }
+
+  function guard(promise, successMsg) {
+    if (busy) return;
+    busy = true;
+    promise.then(function () {
+      return loadAll();
+    }).then(function () {
+      toast(successMsg);
+    }).catch(function (err) {
+      toast("Something went wrong — " + err.message);
+      loadAll().catch(function () {});
+    }).then(function () { busy = false; });
   }
 
   function approve(id) {
-    var drafts = TR.getDrafts();
-    var idx = drafts.findIndex(function (d) { return d.id === id; });
-    if (idx < 0) return;
-    var d = drafts[idx];
-    if (!d.crossChecked && !window.confirm(
+    var d = drafts.find(function (x) { return x.id === id; });
+    if (!d || busy) return;
+    if (!d.cross_checked && !window.confirm(
       "This draft has a single source and is flagged for cross-check. Publish anyway?")) return;
     var now = new Date().toISOString();
-    var story = Object.assign({}, d, {
-      status: "published", publishedAt: now, updatedAt: now,
-      tags: (d.seo && d.seo.tags) || [],
-      slug: (d.seo && d.seo.slug) || d.id,
-      imageCaption: "AI-generated illustration. Not a photograph of a real event."
-    });
-    drafts.splice(idx, 1);
-    TR.saveDrafts(drafts);
-    var published = TR.getPublished();
-    published.unshift(story);
-    TR.savePublished(published);
-    editingId = null;
-    render();
-    toast("Approved and published to the homepage feed.");
+    guard(
+      sb.from("stories").insert({
+        draft_id: d.id,
+        slug: d.slug,
+        headline: d.headline,
+        summary: d.summary,
+        body: d.body || [],
+        category: d.category,
+        author: d.author || "The Reports Desk",
+        sources: d.sources || [],
+        tags: d.tags || [],
+        meta_title: d.meta_title || null,
+        meta_description: d.meta_description || null,
+        image_url: d.image_url || null,
+        image_caption: "AI-generated illustration. Not a photograph of a real event.",
+        ai_assisted: d.ai_assisted !== false,
+        published_at: now,
+        updated_at: now
+      }).then(function (res) {
+        if (res.error) throw new Error("publish failed: " + res.error.message);
+        return sb.from("drafts")
+          .update({ status: "published", updated_at: now }).eq("id", d.id);
+      }).then(function (res) {
+        if (res.error) throw new Error("story published, but draft status update failed: " + res.error.message);
+        return recordApproval(d.id, "approved");
+      }).then(function () { editingId = null; }),
+      "Approved and published to the homepage."
+    );
   }
 
   function reject(id) {
-    if (!window.confirm("Reject this draft? It will be removed from the queue.")) return;
-    TR.saveDrafts(TR.getDrafts().filter(function (d) { return d.id !== id; }));
-    if (editingId === id) editingId = null;
-    render();
-    toast("Draft rejected and removed.");
+    var d = drafts.find(function (x) { return x.id === id; });
+    if (!d || busy) return;
+    if (!window.confirm("Reject this draft? It will leave the pending queue.")) return;
+    guard(
+      sb.from("drafts")
+        .update({ status: "rejected", updated_at: new Date().toISOString() }).eq("id", id)
+        .then(function (res) {
+          if (res.error) throw new Error("reject failed: " + res.error.message);
+          return recordApproval(id, "rejected");
+        }).then(function () { if (editingId === id) editingId = null; }),
+      "Draft rejected."
+    );
   }
 
-  function unpublish(id) {
-    TR.savePublished(TR.getPublished().filter(function (s) { return s.id !== id; }));
-    render();
-    toast("Story unpublished.");
+  function unpublish(storyId) {
+    var s = published.find(function (x) { return x.id === storyId; });
+    if (!s || busy) return;
+    if (!window.confirm("Unpublish this story? It will be removed from the site and its draft returned to the queue.")) return;
+    var draft = drafts.find(function (d) {
+      return d.id === s.draft_id || d.slug === s.slug;
+    });
+    guard(
+      sb.from("stories").delete().eq("id", storyId)
+        .then(function (res) {
+          if (res.error) throw new Error("unpublish failed: " + res.error.message);
+          if (!draft) return null;
+          return sb.from("drafts")
+            .update({ status: "pending", updated_at: new Date().toISOString() })
+            .eq("id", draft.id);
+        }).then(function (res) {
+          if (res && res.error) throw new Error("story removed, but draft restore failed: " + res.error.message);
+          if (draft) return recordApproval(draft.id, "unpublished");
+          return null;
+        }),
+      "Story unpublished and draft returned to the queue."
+    );
   }
+
+  /* ---------- events ---------- */
 
   document.addEventListener("click", function (e) {
     var btn = e.target.closest("[data-action]");
@@ -153,34 +248,107 @@
     e.preventDefault();
     var id = form.getAttribute("data-edit-form");
     var fd = new FormData(form);
-    var drafts = TR.getDrafts().map(function (d) {
-      if (d.id !== id) return d;
-      d.headline = fd.get("headline").trim();
-      d.summary = fd.get("summary").trim();
-      d.category = fd.get("category");
-      d.imagePrompt = fd.get("imagePrompt").trim();
-      d.seo = {
-        slug: fd.get("slug").trim(),
-        metaTitle: fd.get("metaTitle").trim(),
-        metaDescription: fd.get("metaDescription").trim(),
-        tags: fd.get("tags").split(",").map(function (t) { return t.trim(); }).filter(Boolean)
-      };
-      return d;
+    var patch = {
+      headline: fd.get("headline").trim(),
+      summary: fd.get("summary").trim(),
+      body: fd.get("body").split(/\n\s*\n/).map(function (p) { return p.trim(); }).filter(Boolean),
+      category: fd.get("category"),
+      slug: fd.get("slug").trim(),
+      meta_title: fd.get("metaTitle").trim() || null,
+      meta_description: fd.get("metaDescription").trim() || null,
+      tags: fd.get("tags").split(",").map(function (t) { return t.trim(); }).filter(Boolean),
+      image_prompt: fd.get("imagePrompt").trim() || null,
+      updated_at: new Date().toISOString()
+    };
+    guard(
+      sb.from("drafts").update(patch).eq("id", id)
+        .then(function (res) {
+          if (res.error) throw new Error("save failed: " + res.error.message);
+          return recordApproval(id, "edited");
+        }).then(function () { editingId = null; }),
+      "Edits saved. Draft is still pending approval."
+    );
+  });
+
+  document.getElementById("refresh-queue").addEventListener("click", function () {
+    loadAll().then(function () { toast("Queue refreshed."); })
+      .catch(function (err) { toast("Refresh failed — " + err.message); });
+  });
+
+  function signOut() {
+    sb.auth.signOut().then(function () { applySession(null); });
+  }
+  document.getElementById("sign-out").addEventListener("click", function (e) {
+    e.preventDefault(); signOut();
+  });
+  document.getElementById("denied-sign-out").addEventListener("click", signOut);
+
+  /* ---------- auth ---------- */
+
+  var loginForm = document.getElementById("login-form");
+  loginForm.elements.email.value = cfg.EDITOR_EMAIL || "";
+  loginForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var email = loginForm.elements.email.value.trim();
+    var status = document.getElementById("login-status");
+    var btn = document.getElementById("login-btn");
+    btn.disabled = true;
+    status.textContent = "Sending magic link…";
+    sb.auth.signInWithOtp({
+      email: email,
+      options: {
+        emailRedirectTo: "https://thereports.co.in/admin.html",
+        shouldCreateUser: false
+      }
+    }).then(function (res) {
+      btn.disabled = false;
+      if (res.error) {
+        status.textContent = "Could not send the link: " + res.error.message +
+          " (Only the invited editor account can sign in.)";
+      } else {
+        status.textContent = "Magic link sent to " + email +
+          ". Open it on this device to enter the newsroom.";
+      }
+    }).catch(function (err) {
+      btn.disabled = false;
+      status.textContent = "Could not send the link: " + err.message;
     });
-    TR.saveDrafts(drafts);
-    editingId = null;
-    render();
-    toast("Edits saved. Draft is still pending approval.");
   });
 
-  var reset = document.getElementById("reset-queue");
-  if (reset) reset.addEventListener("click", function () {
-    window.localStorage.removeItem("thereports_drafts_v2");
-    window.localStorage.removeItem("thereports_published_v2");
-    editingId = null;
-    render();
-    toast("Queue data reset to the latest drafts.");
-  });
+  function applySession(session) {
+    var email = session && session.user ? session.user.email : null;
+    if (!email) {
+      editorEmail = null;
+      show("auth-view");
+      return;
+    }
+    if (email.toLowerCase() !== String(cfg.EDITOR_EMAIL || "").toLowerCase()) {
+      editorEmail = null;
+      document.getElementById("denied-email").textContent = email;
+      show("denied-view");
+      return;
+    }
+    editorEmail = email;
+    document.getElementById("editor-line").textContent =
+      "Signed in as editor (" + email + "). Decisions are saved to the database and logged.";
+    show("queue-view");
+    loadAll().catch(function (err) {
+      document.getElementById("queue").innerHTML =
+        '<p class="empty">Could not load the queue: ' + esc(err.message) + "</p>";
+    });
+  }
 
-  render();
+  if (!sb) {
+    document.getElementById("admin-loading").textContent =
+      "The newsroom backend could not be reached (Supabase client failed to load). Check your connection and reload.";
+    return;
+  }
+
+  sb.auth.getSession().then(function (res) {
+    applySession(res.data ? res.data.session : null);
+  }).catch(function () { applySession(null); });
+
+  sb.auth.onAuthStateChange(function (_event, session) {
+    applySession(session);
+  });
 })();

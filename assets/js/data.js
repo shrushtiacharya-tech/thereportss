@@ -1,14 +1,13 @@
-/* The Reports — published stories + editorial approval queue store.
+/* The Reports — static published stories + Supabase data layer.
    Stories below are real reports written by The Reports Desk from the
-   attributed sources listed on each article. New AI-assisted drafts enter
-   the approval queue (seedDrafts / pipeline) and are published only after
-   editor approval. Queue decisions are stored in this browser until the
-   CMS backend (pipeline/schema.sql) is connected. */
+   attributed sources listed on each article; they are the always-available
+   fallback front page. The live backend is Supabase (see config.js):
+   published stories are fetched from the `stories` table and merged over
+   these by slug (database wins), and the approval queue lives in the
+   `drafts` table behind editor login. If the fetch fails or the table is
+   empty, the site renders these static stories unchanged. */
 (function () {
   "use strict";
-
-  var DRAFTS_KEY = "thereports_drafts_v2";
-  var PUBLISHED_KEY = "thereports_published_v2";
 
   var stories = [
     {
@@ -286,135 +285,97 @@
     }
   ];
 
-  var seedDrafts = [
-    {
-      id: "draft-sonia-gandhi-fir-voter-roll",
-      status: "pending",
-      category: "India",
-      headline: "Delhi court orders FIR against Sonia Gandhi over alleged pre-citizenship voter entry",
-      summary: "The court directed Tughlaq Road police to register a case and investigate allegations that her name appeared on electoral rolls in 1980, three years before she became an Indian citizen.",
-      body: [
-        "A Delhi court on Saturday ordered the registration of an FIR against Congress leader Sonia Gandhi over allegations that her name was added to the electoral rolls in 1980, before she acquired Indian citizenship, using forged documents.",
-        "Additional Chief Judicial Magistrate Vinod Joshi of the Rouse Avenue Courts directed the station house officer of Tughlaq Road Police Station to register the FIR and investigate, and sought a compliance report by December 22, Live Law reported.",
-        "The order came on a complaint by advocate Vikas Tripathi. Police told the court that Ms. Gandhi's name figured in the electoral rolls of 1980 and 1983, while she was granted Indian citizenship on April 30, 1983. The Electoral Registration Officer for Assembly Constituency 40 confirmed the entries in a communication dated November 25, the investigating officer submitted.",
-        "The court observed that the material disclosed prima facie cognizable offences, including cheating, forgery and furnishing false information, along with Section 31 of the Representation of the People Act, 1950. It criticised the inaction of the Delhi Police and rejected the argument that the matter was sub judice before the Election Commission.",
-        "An earlier magistrate's order in September 2025 had declined to direct an FIR, holding that the Election Commission alone had jurisdiction; that order was set aside by a Sessions Judge in September 2026 and the matter remanded for fresh consideration. The allegations are yet to be investigated, and the order is not a finding on their merits."
-      ],
-      author: "The Reports Desk",
-      sources: [
-        { name: "Live Law", url: "https://www.livelaw.in/news-updates/delhi-court-orders-fir-against-sonia-gandhi-over-alleged-voter-roll-entry-before-citizenship-563371" },
-        { name: "The Hindu BusinessLine", url: "https://www.thehindubusinessline.com/news/delhi-court-orders-fir-against-sonia-gandhi-over-alleged-fraudulent-voter-registration-in-1980/article71834830.ece" }
-      ],
-      crossChecked: true,
-      score: 88,
-      seo: {
-        slug: "delhi-court-fir-sonia-gandhi-voter-roll",
-        metaTitle: "Delhi court orders FIR against Sonia Gandhi in voter-roll case | The Reports",
-        metaDescription: "Court directs Tughlaq Road police to register FIR over alleged 1980 electoral roll entry before Sonia Gandhi's 1983 citizenship; compliance report due December 22.",
-        tags: ["Sonia Gandhi", "Delhi court", "FIR", "Electoral rolls", "Congress"]
-      },
-      imagePrompt: "Editorial illustration, courthouse facade with a ballot paper motif, muted ink tones, no text, no real people",
-      createdAt: "2026-12-19T20:15:00+05:30"
-    },
-    {
-      id: "draft-macron-india-visit-february",
-      status: "pending",
-      category: "World",
-      headline: "Macron likely to visit India in February, preparations under way",
-      summary: "The French President is expected to review the Special Global Strategic Partnership; no formal announcement has been made yet.",
-      body: [
-        "French President Emmanuel Macron is likely to visit India in February, with preparations for the trip understood to be under way, according to reports citing people familiar with the matter. There has been no formal announcement so far.",
-        "During the proposed visit, Mr. Macron is expected to review the India–France Special Global Strategic Partnership and explore ways to expand cooperation, The Hindu BusinessLine reported.",
-        "Mr. Macron last visited India from February 17 to 19 this year, travelling to Mumbai and New Delhi for the AI Impact Summit. During that visit the two countries elevated bilateral ties to a Special Global Strategic Partnership and jointly inaugurated the India–France Year of Innovation 2026.",
-        "Prime Minister Narendra Modi met Mr. Macron in Nice, France, on June 14, where they discussed defence, space, technology, innovation and economic cooperation, and agreed to intensify defence collaboration, including co-design, co-development and co-production.",
-        "The partnership has gained momentum in defence manufacturing, maritime security, clean energy, critical technologies and the Indo-Pacific region."
-      ],
-      author: "The Reports Desk",
-      sources: [
-        { name: "The Hindu BusinessLine", url: "https://www.thehindubusinessline.com/news/french-president-macron-may-visit-india-in-february-preparations-underway/article71834216.ece" },
-        { name: "The Economic Times", url: "https://economictimes.indiatimes.com/news/india/french-president-emmanuel-macron-likely-to-visit-india-in-february-defence-technology-cooperation-on-agenda/articleshow/136870326.cms" }
-      ],
-      crossChecked: true,
-      score: 71,
-      seo: {
-        slug: "macron-india-visit-february",
-        metaTitle: "Macron likely to visit India in February | The Reports",
-        metaDescription: "French President Emmanuel Macron is likely to visit India in February to review the Special Global Strategic Partnership, with preparations under way.",
-        tags: ["Emmanuel Macron", "India-France", "Strategic partnership", "Defence"]
-      },
-      imagePrompt: "Editorial illustration, Paris and New Delhi skylines linked by a flight path arc, muted tones, no text, no real people",
-      createdAt: "2026-12-19T19:40:00+05:30"
-    },
-    {
-      id: "draft-mangione-federal-sentence",
-      status: "pending",
-      category: "World",
-      headline: "Luigi Mangione sentenced to 35 years in federal case over CEO killing",
-      summary: "The sentence exceeds federal guidelines but falls short of the life term prosecutors sought; a separate New York state murder trial is scheduled for February.",
-      body: [
-        "Luigi Mangione was sentenced on Friday to 35 years and five months in prison in the federal case over the 2024 killing of UnitedHealthcare chief executive Brian Thompson.",
-        "US District Judge Margaret Garnett imposed a sentence above the federal guidelines range of 24 to 30 years but below the life term sought by prosecutors and Mr. Thompson's family. The defence had asked for 25 years, citing Mr. Mangione's physical and mental health and his capacity for rehabilitation, according to the Associated Press.",
-        "Mr. Mangione, 28, pleaded guilty in August to federal stalking-to-kill charges, admitting he followed Mr. Thompson to a UnitedHealth Group investor conference and shot him on December 4, 2024, in Manhattan. The judge said the federal sentence should run concurrently with any other punishment imposed in the case.",
-        "Members of Mr. Thompson's family addressed the court, with his widow Paulette Thompson objecting to her husband being portrayed as a symbol rather than a person. Mr. Mangione apologised, citing chronic back pain and anger at the health insurance industry, and acknowledged it was wrong to cast himself as a hero.",
-        "A separate New York state murder case remains, with trial scheduled to begin on February 9. If convicted, he faces 25 years to life. His lawyers have said they will appeal the rejection of their bid to dismiss the state charges on double-jeopardy grounds, which could delay the trial."
-      ],
-      author: "The Reports Desk",
-      sources: [
-        { name: "The Economic Times", url: "https://economictimes.indiatimes.com/news/international/world-news/luigi-mangione-sentenced-to-35-years-in-prison-for-killing-unitedhealthcare-ceo/articleshow/136866368.cms" },
-        { name: "Le Monde", url: "https://www.lemonde.fr/en/international/article/2026/12/19/luigi-mangione-sentenced-to-35-years-in-prison-over-2024-murder-of-unitedhealthcare-ceo-in-new-york_6807814_4.html" }
-      ],
-      crossChecked: true,
-      score: 80,
-      seo: {
-        slug: "luigi-mangione-35-year-federal-sentence",
-        metaTitle: "Luigi Mangione sentenced to 35 years in federal case | The Reports",
-        metaDescription: "Luigi Mangione gets 35 years and five months in federal court for the killing of UnitedHealthcare CEO Brian Thompson; state murder trial set for February.",
-        tags: ["Luigi Mangione", "UnitedHealthcare", "Brian Thompson", "Sentencing"]
-      },
-      imagePrompt: "Editorial illustration, federal courthouse columns in muted ink tones, no text, no real people",
-      createdAt: "2026-12-19T18:50:00+05:30"
-    }
-  ];
-
-  function read(key, fallback) {
-    try {
-      var raw = window.localStorage.getItem(key);
-      if (!raw) return fallback;
-      var parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : fallback;
-    } catch (e) { return fallback; }
-  }
-  function write(key, value) {
-    try { window.localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
-  }
-
-  function getDrafts() {
-    var existing = read(DRAFTS_KEY, null);
-    if (existing === null) { write(DRAFTS_KEY, seedDrafts); return seedDrafts.slice(); }
-    return existing;
-  }
-  function saveDrafts(drafts) { write(DRAFTS_KEY, drafts); }
-  function getPublished() { return read(PUBLISHED_KEY, []); }
-  function savePublished(list) { write(PUBLISHED_KEY, list); }
-
-  function findStory(id) {
-    var all = getPublished().concat(stories);
-    for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i];
-    var drafts = getDrafts();
-    for (var j = 0; j < drafts.length; j++) if (drafts[j].id === id) return drafts[j];
-    return stories[0];
-  }
-
   function esc(s) {
     return String(s == null ? "" : s)
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
+  /* ---- Supabase client (publishable key; RLS protects the data) ---- */
+  var client = null;
+  function supabase() {
+    if (client) return client;
+    var cfg = window.TheReportsConfig;
+    if (!cfg || !window.supabase || !window.supabase.createClient) return null;
+    client = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_PUBLISHABLE_KEY);
+    return client;
+  }
+
+  /* Map a `stories` table row to the front-end story shape. */
+  function rowToStory(r) {
+    return {
+      id: r.slug,
+      slug: r.slug,
+      category: r.category,
+      headline: r.headline,
+      summary: r.summary,
+      body: Array.isArray(r.body) ? r.body : [],
+      author: r.author || "The Reports Desk",
+      publishedAt: r.published_at,
+      updatedAt: r.updated_at || r.published_at,
+      sources: Array.isArray(r.sources) ? r.sources : [],
+      tags: Array.isArray(r.tags) ? r.tags : [],
+      metaTitle: r.meta_title || "",
+      metaDescription: r.meta_description || "",
+      imageCaption: r.image_caption ||
+        "AI-generated illustration. Not a photograph of a real event.",
+      fromDb: true
+    };
+  }
+
+  /* Published stories from the database, newest first.
+     Resolves to [] on any failure so callers fall back to static stories. */
+  function fetchDbStories() {
+    var sb = supabase();
+    if (!sb) return Promise.resolve([]);
+    return sb.from("stories").select("*")
+      .order("published_at", { ascending: false })
+      .then(function (res) {
+        if (res.error || !Array.isArray(res.data)) return [];
+        return res.data.map(rowToStory);
+      })
+      .catch(function () { return []; });
+  }
+
+  function fetchDbStory(slug) {
+    var sb = supabase();
+    if (!sb || !slug) return Promise.resolve(null);
+    return sb.from("stories").select("*").eq("slug", slug).maybeSingle()
+      .then(function (res) {
+        if (res.error || !res.data) return null;
+        return rowToStory(res.data);
+      })
+      .catch(function () { return null; });
+  }
+
+  /* Merge database stories over the static front page: stories that only
+     exist in the database (newly approved) come first, newest first;
+     static stories keep their editorial order but take the database
+     version when the slug exists in both (database wins). */
+  function mergeStories(dbStories) {
+    var bySlug = {};
+    (dbStories || []).forEach(function (s) { bySlug[s.slug] = s; });
+    var staticSlugs = {};
+    stories.forEach(function (s) { staticSlugs[s.slug] = true; });
+    var fresh = (dbStories || []).filter(function (s) { return !staticSlugs[s.slug]; });
+    var merged = stories.map(function (s) { return bySlug[s.slug] || s; });
+    return { all: fresh.concat(merged), fresh: fresh };
+  }
+
+  function findStaticStory(id) {
+    for (var i = 0; i < stories.length; i++) {
+      if (stories[i].id === id || stories[i].slug === id) return stories[i];
+    }
+    return null;
+  }
+
   window.TheReports = {
     stories: stories,
-    getDrafts: getDrafts, saveDrafts: saveDrafts,
-    getPublished: getPublished, savePublished: savePublished,
-    findStory: findStory, esc: esc
+    supabase: supabase,
+    fetchDbStories: fetchDbStories,
+    fetchDbStory: fetchDbStory,
+    mergeStories: mergeStories,
+    findStaticStory: findStaticStory,
+    esc: esc
   };
 })();

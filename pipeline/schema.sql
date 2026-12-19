@@ -98,7 +98,9 @@ create table if not exists public.approvals (
 create index if not exists approvals_draft_idx on public.approvals (draft_id, created_at);
 
 -- Row Level Security: public may READ published stories only.
--- Drafts/candidates/approvals are service-role / authenticated-editor only.
+-- Drafts/approvals and story writes are restricted to the editor
+-- account (magic-link login, public sign-ups disabled). To change the
+-- editor, replace the email below and re-run this section.
 alter table public.sources    enable row level security;
 alter table public.candidates enable row level security;
 alter table public.drafts     enable row level security;
@@ -111,22 +113,45 @@ create policy "public read published stories"
   using (true);
 
 drop policy if exists "editors manage drafts" on public.drafts;
-create policy "editors manage drafts"
+drop policy if exists "editor manages drafts" on public.drafts;
+create policy "editor manages drafts"
   on public.drafts for all
   to authenticated
-  using (true) with check (true);
+  using ((auth.jwt() ->> 'email') = 'shrushtiacharya@gmail.com')
+  with check ((auth.jwt() ->> 'email') = 'shrushtiacharya@gmail.com');
 
 drop policy if exists "editors read approvals" on public.approvals;
-create policy "editors read approvals"
+drop policy if exists "editor reads approvals" on public.approvals;
+create policy "editor reads approvals"
   on public.approvals for select
   to authenticated
-  using (true);
+  using ((auth.jwt() ->> 'email') = 'shrushtiacharya@gmail.com');
 
 drop policy if exists "editors write approvals" on public.approvals;
-create policy "editors write approvals"
+drop policy if exists "editor writes approvals" on public.approvals;
+create policy "editor writes approvals"
   on public.approvals for insert
   to authenticated
-  with check (true);
+  with check ((auth.jwt() ->> 'email') = 'shrushtiacharya@gmail.com');
+
+drop policy if exists "editor inserts stories" on public.stories;
+create policy "editor inserts stories"
+  on public.stories for insert
+  to authenticated
+  with check ((auth.jwt() ->> 'email') = 'shrushtiacharya@gmail.com');
+
+drop policy if exists "editor updates stories" on public.stories;
+create policy "editor updates stories"
+  on public.stories for update
+  to authenticated
+  using ((auth.jwt() ->> 'email') = 'shrushtiacharya@gmail.com')
+  with check ((auth.jwt() ->> 'email') = 'shrushtiacharya@gmail.com');
+
+drop policy if exists "editor deletes stories" on public.stories;
+create policy "editor deletes stories"
+  on public.stories for delete
+  to authenticated
+  using ((auth.jwt() ->> 'email') = 'shrushtiacharya@gmail.com');
 
 -- candidates/sources: no public or authenticated policies => service role only
 -- (the poller runs server-side with the service key, kept in host secrets).

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Article | The Reports</title>
+<meta name="description" content="A report from The Reports newsroom.">
+<link rel="canonical" href="https://www.thereports.co.in/article.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="The Reports">
+<meta property="og:title" content="Article | The Reports">
+<meta property="og:description" content="A report from The Reports newsroom.">
+<meta property="og:url" content="https://www.thereports.co.in/article.html">
+<meta property="og:image" content="https://www.thereports.co.in/logo.svg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Article | The Reports">
+<meta name="twitter:description" content="A report from The Reports newsroom.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="assets/css/styles.css">
+<script type="application/ld+json" id="newsarticle-jsonld">
+{
+  "@context": "https://schema.org",
+  "@type": "NewsArticle",
+  "headline": "Article headline",
+  "datePublished": "2026-12-19T09:00:00+05:30",
+  "dateModified": "2026-12-19T09:00:00+05:30",
+  "author": { "@type": "Organization", "name": "The Reports Desk" },
+  "publisher": {
+    "@type": "Organization",
+    "name": "The Reports",
+    "logo": { "@type": "ImageObject", "url": "https://www.thereports.co.in/logo.svg" }
+  }
+}
+</script>
+</head>
+<body>
+<header>
+  <div class="topbar"><div class="wrap">
+    <span id="today-line">New Delhi</span>
+    <span><span class="demo-flag">DEMO</span> Preview build — sample stories only</span>
+  </div></div>
+  <div class="masthead">
+    <p class="kicker">Independent Digital Journalism</p>
+    <h1><a href="index.html">The Reports</a></h1>
+  </div>
+  <nav class="mainnav" aria-label="Sections"><div class="wrap">
+    <a href="index.html#section-india-block">India</a>
+    <a href="index.html#section-world-block">World</a>
+    <a href="index.html#section-business-block">Business</a>
+    <a href="index.html#section-technology-block">Technology</a>
+    <a href="index.html#section-sports-block">Sports</a>
+    <a href="index.html#section-entertainment-block">Entertainment</a>
+    <a href="index.html#section-opinion-block">Opinion</a>
+    <a class="admin-link" href="admin.html">Editor Login</a>
+  </div></nav>
+</header>
+
+<main>
+  <article class="article" id="article-root"></article>
+  <section class="related">
+    <div class="section-head"><h2>Related Stories</h2></div>
+    <div class="cards" id="related-cards"></div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <p class="brand">The Reports</p>
+      <p>Independent digital journalism from India. Every story is source-credited and editor-approved.</p>
+    </div>
+    <div><h4>Sections</h4><ul>
+      <li><a href="index.html#section-india-block">India</a></li>
+      <li><a href="index.html#section-world-block">World</a></li>
+      <li><a href="index.html#section-business-block">Business</a></li>
+      <li><a href="index.html#section-sports-block">Sports</a></li>
+    </ul></div>
+    <div><h4>About</h4><ul>
+      <li><a href="about.html">About Us</a></li>
+      <li><a href="contact.html">Contact</a></li>
+      <li><a href="corrections.html">Corrections Policy</a></li>
+      <li><a href="privacy.html">Privacy Policy</a></li>
+    </ul></div>
+    <div><h4>Editorial</h4><ul>
+      <li><a href="admin.html">Editor Login</a></li>
+      <li><a href="about.html#ai-policy">AI Use Policy</a></li>
+    </ul></div>
+  </div>
+  <div class="copyright"><div class="wrap">
+    <span>© <span id="year"></span> The Reports. All rights reserved.</span>
+    <span>thereports.co.in</span>
+  </div></div>
+</footer>
+<script>
+  document.getElementById("year").textContent = new Date().getFullYear();
+  document.getElementById("today-line").textContent =
+    new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + " | New Delhi";
+</script>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/article.js"></script>
+</body>
+</html>

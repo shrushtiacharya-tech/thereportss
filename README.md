@@ -1,20 +1,157 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# The Reports — AI News Portal (MVP)
 
-# Run and deploy your AI Studio app
+A deployable MVP codebase for **thereports.co.in**: a serious newspaper-style
+portal (layout inspired by classic Indian newspaper homepages — masthead,
+section nav, lead story, most-read rail; no third-party logo or trade dress)
+with an AI newsroom pipeline behind an **editor approval gate**.
 
-This contains everything you need to run your app locally.
+> **Status:** ready to deploy, not yet deployed. The live domain currently
+> shows a placeholder site; deployment needs Rashi's registrar/hosting access
+> (see "What Rashi must provide"). All stories in this build are clearly
+> marked **DEMO** placeholders — there is no fake news in here.
 
-View your app in AI Studio: https://ai.studio/apps/34c671f9-d30b-448d-bb9e-ff48881722da
+## How it works
 
-## Run Locally
+```
+Licensed news API / publisher feeds        (NOT Google scraping — Google News
+        │  poll every POLL_MINUTES          RSS is personal/non-commercial only)
+        ▼
+pipeline/poll-news.mjs
+        │  dedupe (title+URL hash) → cluster same story across sources
+        │  → score → cross-check flag (2+ sources)
+        ▼
+pipeline/draft-generator.mjs
+        │  AI draft: original headline/summary/body, SEO fields,
+        │  labelled-illustration image prompt, source attribution
+        ▼
+Approval queue  (admin.html now; Supabase `drafts` table in production)
+        │  editor: Approve / Edit / Reject   ← nothing publishes without this
+        ▼
+Published story → homepage + article page + sitemap.xml + news-sitemap.xml
+```
 
-**Prerequisites:**  Node.js
+Editorial rules baked in:
 
+- **Approval is the publishing gate.** The pipeline only ever creates
+  `pending` drafts.
+- **Cross-check:** stories carried by a single source are flagged
+  "Needs cross-check" and the queue asks for confirmation before publishing.
+- **No copy-paste reporting.** The AI prompt requires original writing from
+  source facts, attribution, and no invented facts/quotes/numbers.
+- **Images are labelled AI illustrations**, never fake photos of real
+  people/events. Every article carries an AI-assistance disclosure, byline,
+  publish/update times, source credit and a corrections link.
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+## What's in here
+
+| Path | What |
+|---|---|
+| `index.html` | Homepage: masthead, date line, section nav, latest ticker, lead + secondary grid, most-read, section blocks |
+| `article.html` | Article template: byline, times, source credit, AI disclosure, labelled illustration caption, tags, related stories, NewsArticle JSON-LD, OG/Twitter meta |
+| `admin.html` | Editorial approval queue: pending drafts with sources + SEO fields + image prompt; Approve / Reject / Edit; approved stories appear on the homepage (localStorage in this MVP) |
+| `about.html`, `privacy.html`, `contact.html`, `corrections.html` | Trust pages (publisher details to fill in before launch) |
+| `robots.txt`, `sitemap.xml`, `news-sitemap.xml` | SEO; news sitemap is the last-48-hours Google News format, regenerated on publish in production |
+| `manifest.webmanifest`, `logo.svg`, `favicon.svg` | PWA manifest + brand marks |
+| `assets/css/styles.css`, `assets/js/{data,site,article,admin}.js` | Vanilla CSS/JS, no build step |
+| `pipeline/poll-news.mjs` | Poller: fetch → dedupe → cluster → score → draft JSON files |
+| `pipeline/draft-generator.mjs` | AI draft module (OpenAI-compatible endpoint via env vars; template stub without a key) |
+| `pipeline/lib.mjs` | Hashing, category guessing, scoring, response normalising |
+| `pipeline/schema.sql` | Supabase schema: `sources`, `candidates`, `drafts`, `stories`, `approvals` + RLS |
+| `pipeline/.env.example` | Every env var, no real keys anywhere |
+
+## Preview locally
+
+```bash
+cd thereports-portal
+python3 -m http.server 8000
+# open http://localhost:8000/          (homepage)
+# open http://localhost:8000/admin.html (approval queue — try Approve/Edit/Reject)
+```
+
+Approving a demo draft in the queue publishes it to the homepage feed in the
+same browser (localStorage). Use "Reset demo data" in the queue to start over.
+
+Pipeline offline test (no keys needed):
+
+```bash
+cd pipeline
+node poll-news.mjs --demo     # writes sample pending drafts to pipeline/drafts/
+```
+
+## Run the pipeline for real
+
+Requires Node 18+ (built-in `fetch`; zero npm dependencies).
+
+```bash
+cd pipeline
+cp .env.example .env          # fill in keys LOCALLY, or set host secrets
+export $(grep -v '^#' .env | xargs)
+node poll-news.mjs            # one poll
+node poll-news.mjs --watch    # poll every POLL_MINUTES (default 10)
+```
+
+Defaults: Currents API (`CURRENTS_API_KEY`), `MIN_SCORE=55`,
+`MAX_DRAFTS_PER_RUN=8` to control AI cost. `NEWS_API_URL` can point at any
+compatible licensed API; `AI_API_URL`/`AI_MODEL` at any OpenAI-compatible
+chat endpoint. Without `AI_API_KEY`, drafts are clearly-marked templates.
+
+In production, run the poller on a schedule (GitHub Actions cron, Cloudflare
+Cron Trigger, or a small server) and write drafts to Supabase instead of
+JSON files; the admin queue then reads/writes Supabase behind editor login,
+and approving inserts into `stories`, regenerates both sitemaps, and records
+an `approvals` audit row.
+
+## Deploy (pick one)
+
+The site is plain static files — no build step.
+
+**GitHub Pages**
+1. Push this folder to a repo, enable Pages (Settings → Pages → deploy from branch).
+2. Add custom domain `www.thereports.co.in` in Pages settings (creates `CNAME`).
+3. DNS at the registrar: `www` CNAME → `<username>.github.io`;
+   apex `thereports.co.in` A records → `185.199.108.153`, `185.199.109.153`,
+   `185.199.110.153`, `185.199.111.153` (verify current values in GitHub docs).
+4. Tick "Enforce HTTPS" once the certificate is issued.
+
+**Vercel**
+1. Import the repo/folder as a project (framework preset: Other, no build command).
+2. Settings → Domains → add `thereports.co.in` and `www.thereports.co.in`.
+3. DNS: apex A → `76.76.21.21`; `www` CNAME → `cname.vercel-dns.com`
+   (use the exact values Vercel shows for the project).
+
+**Cloudflare Pages**
+1. Create a Pages project from the repo/folder (no build command, output dir = root).
+2. Custom domains → add both apex and `www`; if DNS is on Cloudflare this is automatic.
+3. Otherwise add the CNAME records Cloudflare shows at the registrar.
+
+Whichever host: keep `pipeline/` out of the public deploy if the host allows
+excluding paths (it contains no secrets, but it isn't reader-facing), and set
+all API keys in the host's **secret store**, never in the repo.
+
+## What Rashi must provide (via secure entry, never in chat)
+
+1. **Registrar/DNS access** for thereports.co.in (confirmed: GoDaddy) — via a
+   secure login handover or by adding the DNS records above herself with
+   step-by-step guidance. Also: what the current placeholder site is hosted
+   on, so it can be replaced safely.
+2. **News API key** — e.g. a Currents API account (free tier requires
+   attribution + source links, which the templates already include), entered
+   into the host's secret store.
+3. **AI API key** — for drafting (and later image generation), entered the
+   same way. Budget note: cost is per drafted story, capped by
+   `MAX_DRAFTS_PER_RUN`.
+4. **Supabase project** (free tier is fine) for production drafts/stories and
+   editor login; run `pipeline/schema.sql` in its SQL editor.
+5. **Publisher details** for About/Contact: publisher/editor name and address,
+   real contact emails, and the final section list / language decision
+   (English first assumed; Hindi edition can be added as a section later).
+
+## Pre-launch checklist
+
+- [ ] Replace DEMO stories; confirm no placeholder content is indexable
+- [ ] Fill publisher/editor details on About + Contact
+- [ ] Real editor login in front of `admin.html` (Supabase Auth)
+- [ ] Pipeline scheduled + writing to Supabase; sitemaps regenerate on publish
+- [ ] Google Search Console + Publisher Center verified; submit both sitemaps
+- [ ] HTTPS enforced; apex ↔ www redirect decided
+- [ ] Corrections email monitored

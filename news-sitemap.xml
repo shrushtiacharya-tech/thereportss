@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Google News sitemap template.
+  Rules: only articles published in the LAST 48 HOURS, max 1,000 URLs,
+  one file updated on every publish (never a new file per article).
+  The pipeline regenerates this file when a story is approved/published.
+  The entry below is a DEMO placeholder showing the exact format.
+-->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
+  <url>
+    <loc>https://www.thereports.co.in/article.html?id=demo-lead</loc>
+    <news:news>
+      <news:publication>
+        <news:name>The Reports</news:name>
+        <news:language>en</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-19T09:00:00+05:30</news:publication_date>
+      <news:title>DEMO: Lead story headline placeholder</news:title>
+    </news:news>
+  </url>
+</urlset>

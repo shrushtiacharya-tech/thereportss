@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Disallow: /pipeline/
+
+Sitemap: https://www.thereports.co.in/sitemap.xml
+Sitemap: https://www.thereports.co.in/news-sitemap.xml

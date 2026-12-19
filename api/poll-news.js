@@ -55,9 +55,15 @@ async function fetchJson(url, options = {}, timeoutMs = 12000) {
     let data = null;
     try { data = text ? JSON.parse(text) : null; } catch { /* non-JSON body */ }
     if (!res.ok) {
-      const detail = data?.message || data?.msg || data?.error || "";
+      // Google APIs nest the detail: {error:{code,message,status}} — pull the
+      // message/status out instead of stringifying the object.
+      const gErr = data?.error && typeof data.error === "object" ? data.error : null;
+      const message = gErr?.message || data?.message || data?.msg ||
+        data?.error_description || (typeof data?.error === "string" ? data.error : "");
+      const statusName = gErr?.status || data?.status || "";
+      const detail = [statusName, message].filter(Boolean).join(": ");
       const host = (() => { try { return new URL(url).host; } catch { return ""; } })();
-      const err = new Error(`HTTP ${res.status} from ${host}${detail ? `: ${String(detail).slice(0, 160)}` : ""}`);
+      const err = new Error(`HTTP ${res.status} from ${host}${detail ? `: ${String(detail).slice(0, 300)}` : ""}`);
       err.status = res.status;
       throw err;
     }
@@ -229,9 +235,16 @@ export function validateDraft(raw, cluster) {
   };
 }
 
+// Model availability varies by API key/project (newer keys can 404 on a
+// model name that works elsewhere), so on 404 only, walk this fallback list.
+const GEMINI_FALLBACK_MODELS = ["gemini-2.0-flash", "gemini-1.5-flash", "gemini-flash-latest"];
+
+export function geminiModels(env) {
+  const primary = (env.GEMINI_MODEL || "").trim() || "gemini-2.5-flash";
+  return [...new Set([primary, ...GEMINI_FALLBACK_MODELS])];
+}
+
 async function generateDraft(env, cluster) {
-  const model = env.GEMINI_MODEL || "gemini-2.5-flash";
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const facts = cluster.items.map((i) => ({
     headline: i.title,
     metadata_summary: i.description,
@@ -239,21 +252,35 @@ async function generateDraft(env, cluster) {
     url: i.url,
     published: i.publishedAt,
   }));
-  const data = await fetchJson(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: DRAFT_PROMPT }] },
-      contents: [{
-        role: "user",
-        parts: [{ text: JSON.stringify({ category_hint: cluster.category, cross_checked: cluster.crossChecked, sources: facts }) }],
-      }],
-      generationConfig: { temperature: 0.25, maxOutputTokens: 1800, responseMimeType: "application/json" },
-    }),
-  }, 30000);
-  const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
-  if (!text) throw new Error("Gemini returned empty response");
-  return validateDraft(JSON.parse(text), cluster);
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: DRAFT_PROMPT }] },
+    contents: [{
+      role: "user",
+      parts: [{ text: JSON.stringify({ category_hint: cluster.category, cross_checked: cluster.crossChecked, sources: facts }) }],
+    }],
+    generationConfig: { temperature: 0.25, maxOutputTokens: 1800, responseMimeType: "application/json" },
+  });
+  const models = geminiModels(env);
+  let lastErr = null;
+  for (const model of models) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    let data;
+    try {
+      data = await fetchJson(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+        body,
+      }, 30000);
+    } catch (err) {
+      if (err.status !== 404) throw err; // auth/quota/etc: fallback won't help
+      lastErr = err;
+      continue;
+    }
+    const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
+    if (!text) throw new Error("Gemini returned empty response");
+    return validateDraft(JSON.parse(text), cluster);
+  }
+  throw new Error(`Gemini model not found (tried ${models.join(", ")}): ${lastErr?.message || "HTTP 404"}`);
 }
 
 /* ---------------- handler ---------------- */

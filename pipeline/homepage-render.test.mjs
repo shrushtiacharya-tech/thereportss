@@ -108,12 +108,12 @@ test("sources normalise from strings and variant objects", () => {
   );
 });
 
-test("all pages cache-bust local assets at v10", () => {
+test("all pages cache-bust local assets at v11", () => {
   for (const page of ["index.html", "article.html", "admin.html", "about.html",
-                      "contact.html", "corrections.html", "privacy.html"]) {
+                      "contact.html", "corrections.html", "privacy.html", "search.html", "section.html"]) {
     const refs = read(page).match(/assets\/(?:css|js)\/[A-Za-z0-9_.-]+\.(?:css|js)(?:\?v=\d+)?/g) || [];
     assert.ok(refs.length, page + " has local assets");
-    for (const ref of refs) assert.ok(ref.endsWith("?v=10"), page + ": " + ref);
+    for (const ref of refs) assert.ok(ref.endsWith("?v=11"), page + ": " + ref);
   }
 });
 
@@ -177,12 +177,62 @@ test("no editor login in top nav; consistent footer; no placeholder copy", () =>
 });
 
 test("editor named Shrushti Acharya on about/contact/corrections/footers/disclosure", () => {
-  for (const page of ["index.html","article.html","admin.html","about.html","contact.html","corrections.html","privacy.html"])
+  for (const page of ["index.html","article.html","admin.html","about.html","contact.html","corrections.html","privacy.html","search.html","section.html"])
     assert.ok(read(page).includes("Editor: Shrushti Acharya") || read(page).includes("Shrushti Acharya — Editor"), page);
   assert.ok(read("about.html").includes("Published by The Reports"));
   assert.ok(read("contact.html").includes("mailto:editor@thereports.co.in"));
   assert.ok(read("corrections.html").includes("mailto:editor@thereports.co.in"));
   assert.ok(read("assets/js/article.js").includes("approved by the editor, Shrushti Acharya"));
-  for (const page of ["index.html","article.html","admin.html","about.html","contact.html","corrections.html","privacy.html"])
+  for (const page of ["index.html","article.html","admin.html","about.html","contact.html","corrections.html","privacy.html","search.html","section.html"])
     assert.ok(!read(page).includes("Rashi Acharya"), page);
+});
+
+test("search ranks headline/tag/body hits and requires all terms", () => {
+  const { sandbox } = loadPortal([]);
+  const TR = sandbox.window.TheReports;
+  const hits = TR.searchStories(TR.stories, "chinakuri mine");
+  assert.ok(hits.length >= 1 && hits[0].slug.includes("chinakuri"));
+  assert.equal(TR.searchStories(TR.stories, "zzzzqqqq").length, 0);
+  assert.equal(TR.searchStories(TR.stories, "").length, 0);
+  const cricket = TR.searchStories(TR.stories, "cricket");
+  assert.ok(cricket.some((x) => x.category === "Sports"));
+  const search = read("search.html"), browse = read("assets/js/browse.js");
+  assert.ok(search.includes('name="q"') && search.includes('data-browse="search"'));
+  assert.ok(browse.includes('params.get("q")') && browse.includes("No stories found"));
+});
+
+test("section fronts list deduped section stories newest first", () => {
+  const { sandbox } = loadPortal([]);
+  const TR = sandbox.window.TheReports;
+  const india = TR.sectionStories(TR.stories, "india");
+  assert.ok(india.length >= 2 && india.every((x) => x.category === "India"));
+  const times = india.map((x) => Date.parse(x.publishedAt));
+  assert.equal(JSON.stringify(times), JSON.stringify([...times].sort((a, b) => b - a)));
+  assert.equal(TR.sectionStories(TR.stories, "Nope").length, 0);
+  const section = read("section.html");
+  assert.ok(section.includes('data-browse="section"') && section.includes('id="section-lead"'));
+  for (const page of ["index.html","article.html","about.html","search.html","section.html"]) {
+    const html = read(page);
+    assert.ok(html.includes('href="section.html?section=India"'), page + " section links");
+    assert.ok(html.includes('class="nav-search" href="search.html"'), page + " search nav");
+    assert.ok(!html.includes("#section-india-block\">"), page + " no anchor section links");
+  }
+  assert.ok(read("index.html").includes('<h2><a href="section.html?section=India">India</a></h2>'));
+  assert.ok(read("sitemap.xml").includes("section.html?section=Sports"));
+  assert.ok(read("scripts/build.mjs").includes('"search.html"'));
+});
+
+test("article share buttons use encoded canonical URL", () => {
+  const { sandbox } = loadPortal([]);
+  const TR = sandbox.window.TheReports;
+  const links = TR.shareUrls({ slug: "a b", headline: "Hello & welcome" });
+  assert.equal(links.url, "https://www.thereports.co.in/article.html?id=a%20b");
+  assert.ok(links.whatsapp.startsWith("https://wa.me/?text="));
+  assert.ok(links.whatsapp.includes(encodeURIComponent(links.url)));
+  assert.ok(links.x.includes("twitter.com/intent/tweet"));
+  assert.ok(links.facebook.includes("facebook.com/sharer/sharer.php?u="));
+  const article = read("assets/js/article.js");
+  for (const label of ["WhatsApp", "Facebook", "Copy link", "navigator.share", "data-share-copy"])
+    assert.ok(article.includes(label), label);
+  assert.ok(article.includes("search.html?q="), "tags link to search");
 });

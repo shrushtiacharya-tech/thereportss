@@ -30,6 +30,39 @@
     return '<p class="timestamp"><time datetime="' + esc(iso) + '">' + esc(text) + "</time></p>";
   }
 
+
+  function shareRow(story) {
+    var links = TR.shareUrls(story);
+    return '<div class="share" aria-label="Share this story">' +
+      '<span class="share-label">Share</span>' +
+      '<a class="share-btn" href="' + esc(links.whatsapp) + '" target="_blank" rel="noopener">WhatsApp</a>' +
+      '<a class="share-btn" href="' + esc(links.x) + '" target="_blank" rel="noopener">X</a>' +
+      '<a class="share-btn" href="' + esc(links.facebook) + '" target="_blank" rel="noopener">Facebook</a>' +
+      '<button type="button" class="share-btn" data-share-copy="' + esc(links.url) + '">Copy link</button>' +
+      (navigator.share
+        ? '<button type="button" class="share-btn" data-share-native="1">Share…</button>' : "") +
+      '<span class="share-status" role="status" aria-live="polite"></span></div>';
+  }
+
+  function wireShare(story) {
+    var links = TR.shareUrls(story);
+    var status = document.querySelector(".share-status");
+    var copyBtn = document.querySelector("[data-share-copy]");
+    if (copyBtn) copyBtn.addEventListener("click", function () {
+      function done() { if (status) status.textContent = "Link copied."; }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(links.url).then(done, function () {
+          if (status) status.textContent = links.url;
+        });
+      } else if (status) status.textContent = links.url;
+    });
+    var nativeBtn = document.querySelector("[data-share-native]");
+    if (nativeBtn) nativeBtn.addEventListener("click", function () {
+      navigator.share({ title: links.title, text: links.title, url: links.url })
+        .catch(function () { /* reader cancelled */ });
+    });
+  }
+
   function render(story, pool) {
     var canonical = "https://www.thereports.co.in/article.html?id=" +
       encodeURIComponent(story.slug || story.id);
@@ -108,7 +141,7 @@
       '<p class="standfirst">' + esc(story.summary || "") + "</p>" +
       '<div class="meta"><span>By <strong>' + esc(story.author || "The Reports Desk") + "</strong></span>" +
         "<span>Published: " + esc(fmt(publishedAt)) + "</span>" +
-        "<span>Updated: " + esc(fmt(updatedAt)) + "</span></div>" + hero +
+        "<span>Updated: " + esc(fmt(updatedAt)) + "</span></div>" + shareRow(story) + hero +
       '<div class="body">' + body + "</div>" +
       '<div class="disclosure"><strong>How this story was produced:</strong> This report was drafted with AI assistance ' +
         "from attributed news sources, cross-checked where required, and reviewed and approved by the editor, Shrushti Acharya, before " +
@@ -116,7 +149,7 @@
         'Errors can be reported via our <a href="corrections.html">Corrections</a> page.</div>' +
       '<p class="source-credit"><strong>Sources:</strong> ' + (sourceLinks || "The Reports Desk") + "</p>" +
       '<nav class="tags" aria-label="Tags">' + tags.map(function (t) {
-        return '<a href="index.html">' + esc(t) + "</a>";
+        return '<a href="search.html?q=' + encodeURIComponent(t) + '">' + esc(t) + "</a>";
       }).join("") + "</nav>";
 
     var others = (TR.dedupeStories ? TR.dedupeStories(pool) : pool).filter(function (s) {
@@ -135,6 +168,7 @@
         '<h3><a href="article.html?id=' + encodeURIComponent(s.slug || s.id) + '">' + esc(s.headline) + "</a></h3>" +
         "<p>" + esc(s.summary || "") + "</p>" + stamp(s) + "</article>";
     }).join("");
+    wireShare(story);
   }
 
   var staticStory = TR.findStaticStory(slug);

@@ -11,6 +11,8 @@ const dist = path.join(root, "dist");
 const files = [
   "index.html",
   "article.html",
+  "search.html",
+  "section.html",
   "admin.html",
   "about.html",
   "privacy.html",

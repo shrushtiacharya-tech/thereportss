@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import handler, {
   isAuthorized, normaliseCurrents, dedupeItems, clusterItems, validateDraft, runPoll,
-  generateDraft, createModelState,
+  generateDraft, createModelState, geminiModels,
 } from "../api/poll-news.js";
 
 const now = new Date().toISOString();
@@ -209,8 +209,8 @@ test("Gemini 404 on primary model falls back to next model and inserts draft", a
     // before either learns it 404s; after that the fallback succeeds and
     // no deeper fallback is needed.
     assert.equal(geminiModelsTried[0], "gemini-2.5-flash");
-    assert.ok(geminiModelsTried.includes("gemini-2.0-flash")); // fallback succeeded
-    assert.ok(!geminiModelsTried.includes("gemini-flash-latest")); // order: 2.5 -> 2.0 -> flash-latest -> 1.5
+    assert.ok(geminiModelsTried.includes("gemini-2.5-flash-lite")); // fallback succeeded
+    assert.ok(!geminiModelsTried.includes("gemini-2.0-flash")); // order: 2.5 -> 2.5-lite -> 2.0 -> 2.0-lite -> flash-latest
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -315,11 +315,11 @@ test("working Gemini model is cached and reused within a run; 404 model not re-p
     const state = createModelState();
     const env = { GEMINI_API_KEY: "g" };
     await generateDraft(env, cluster, state);
-    assert.deepEqual(tried, ["gemini-2.5-flash", "gemini-2.0-flash"]);
-    assert.equal(state.workingModel, "gemini-2.0-flash");
+    assert.deepEqual(tried, ["gemini-2.5-flash", "gemini-2.5-flash-lite"]);
+    assert.equal(state.workingModel, "gemini-2.5-flash-lite");
     tried.length = 0;
     await generateDraft(env, cluster, state);
-    assert.deepEqual(tried, ["gemini-2.0-flash"]); // straight to cached model
+    assert.deepEqual(tried, ["gemini-2.5-flash-lite"]); // straight to cached model
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -333,7 +333,7 @@ test("Gemini 503 high demand falls back through models in order", async () => {
     if (u.includes("generativelanguage.googleapis.com")) {
       const model = decodeURIComponent(u.split("/models/")[1].split(":")[0]);
       tried.push(model);
-      if (model === "gemini-2.5-flash" || model === "gemini-2.0-flash") {
+      if (["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"].includes(model)) {
         return replyJson(503, { error: { code: 503, message: "This model is currently experiencing high demand.", status: "UNAVAILABLE" } });
       }
       return replyJson(200, geminiOk());
@@ -343,14 +343,21 @@ test("Gemini 503 high demand falls back through models in order", async () => {
   try {
     const cluster = clusterItems(dedupeItems(normaliseCurrents(sample)))[0];
     const state = createModelState();
-    const draft = await generateDraft({ GEMINI_API_KEY: "g" }, cluster, state);
+    const env = { GEMINI_API_KEY: "g", GEMINI_503_RETRY_DELAY_MS: "1" };
+    const draft = await generateDraft(env, cluster, state);
     assert.ok(draft.headline);
-    assert.deepEqual(tried, ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"]);
-    assert.equal(state.workingModel, "gemini-flash-latest");
+    // Each 503 model is retried once before falling through to the next.
+    assert.deepEqual(tried, [
+      "gemini-2.5-flash", "gemini-2.5-flash",
+      "gemini-2.5-flash-lite", "gemini-2.5-flash-lite",
+      "gemini-2.0-flash", "gemini-2.0-flash",
+      "gemini-2.0-flash-lite",
+    ]);
+    assert.equal(state.workingModel, "gemini-2.0-flash-lite");
     // Overloaded models are not re-probed within the same run.
     tried.length = 0;
-    await generateDraft({ GEMINI_API_KEY: "g" }, cluster, state);
-    assert.deepEqual(tried, ["gemini-flash-latest"]);
+    await generateDraft(env, cluster, state);
+    assert.deepEqual(tried, ["gemini-2.0-flash-lite"]);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -390,7 +397,7 @@ test("Gemini call that hangs times out and falls back to next model", async () =
     });
     assert.ok(Date.now() - started < 5000, "run must not hang on a stuck Gemini call");
     assert.ok(result.inserted >= 1); // fallback model produced the draft
-    assert.ok(tried.includes("gemini-2.0-flash")); // timeout triggered model fallback
+    assert.ok(tried.includes("gemini-2.5-flash-lite")); // timeout triggered model fallback
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -412,16 +419,24 @@ test("Gemini unavailable on every model reports all models tried, inserts nothin
   };
   try {
     const result = await runPoll({
-      env: { NEWS_API_KEY: "k", GEMINI_API_KEY: "g", CRON_SECRET: "cron-test" },
+      env: {
+        NEWS_API_KEY: "k", GEMINI_API_KEY: "g", CRON_SECRET: "cron-test",
+        GEMINI_503_RETRY_DELAY_MS: "1",
+      },
       dryRun: false,
     });
     assert.equal(result.inserted, 0);
     assert.ok(result.errors.length >= 1);
     assert.match(result.errors[0].error, /Gemini unavailable on all models/);
     assert.match(result.errors[0].error, /UNAVAILABLE/);
-    for (const m of ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest", "gemini-1.5-flash"]) {
+    assert.ok(!tried.includes("gemini-1.5-flash"), "removed 1.5 model must never be tried");
+    for (const m of ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-2.0-flash-lite", "gemini-flash-latest"]) {
       assert.ok(tried.includes(m), `expected ${m} to be tried`);
+      // Per-model status is in the error string, not just the last failure.
+      assert.ok(result.errors[0].error.includes(`${m}: HTTP 503`),
+        `expected per-model error for ${m} in: ${result.errors[0].error}`);
     }
+    assert.match(result.errors[0].error, /503 retried once/);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -495,6 +510,75 @@ test("too-short Gemini draft retries on the next model", async () => {
     const draft = await generateDraft({ GEMINI_API_KEY: "g" }, cluster, createModelState());
     assert.ok(draft.body.length >= 5);
     assert.ok(draft.body.join("").length >= 1200);
-    assert.deepEqual(tried, ["gemini-2.5-flash", "gemini-2.0-flash"]);
+    assert.deepEqual(tried, ["gemini-2.5-flash", "gemini-2.5-flash-lite"]);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("geminiModels is the current free-tier list, no 1.5 even via env", () => {
+  assert.deepEqual(geminiModels({}), [
+    "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash",
+    "gemini-2.0-flash-lite", "gemini-flash-latest",
+  ]);
+  assert.ok(!geminiModels({ GEMINI_MODEL: "gemini-1.5-flash" })
+    .some((m) => m.startsWith("gemini-1.5")));
+  assert.equal(geminiModels({ GEMINI_MODEL: "gemini-2.0-flash" })[0], "gemini-2.0-flash");
+});
+
+test("503 once then success retries the same model and caches it", async () => {
+  const originalFetch = globalThis.fetch;
+  const tried = [];
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes("generativelanguage.googleapis.com")) {
+      const model = decodeURIComponent(u.split("/models/")[1].split(":")[0]);
+      tried.push(model);
+      if (tried.length === 1) {
+        return replyJson(503, { error: { code: 503, message: "high demand", status: "UNAVAILABLE" } });
+      }
+      return replyJson(200, geminiOk());
+    }
+    throw new Error("unexpected fetch " + u);
+  };
+  try {
+    const cluster = clusterItems(dedupeItems(normaliseCurrents(sample)))[0];
+    const state = createModelState();
+    const draft = await generateDraft(
+      { GEMINI_API_KEY: "g", GEMINI_503_RETRY_DELAY_MS: "1" }, cluster, state);
+    assert.ok(draft.headline);
+    assert.deepEqual(tried, ["gemini-2.5-flash", "gemini-2.5-flash"]);
+    assert.equal(state.workingModel, "gemini-2.5-flash");
+    assert.ok(!state.deadModels.has("gemini-2.5-flash"));
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("mixed per-model failures all appear in the final error string", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes("generativelanguage.googleapis.com")) {
+      const model = decodeURIComponent(u.split("/models/")[1].split(":")[0]);
+      if (model === "gemini-2.5-flash") {
+        return replyJson(404, { error: { code: 404, message: "not found for v1beta", status: "NOT_FOUND" } });
+      }
+      if (model === "gemini-2.5-flash-lite") {
+        return replyJson(503, { error: { code: 503, message: "high demand", status: "UNAVAILABLE" } });
+      }
+      return replyJson(429, { error: { code: 429, message: "quota exceeded", status: "RESOURCE_EXHAUSTED" } });
+    }
+    throw new Error("unexpected fetch " + u);
+  };
+  try {
+    const cluster = clusterItems(dedupeItems(normaliseCurrents(sample)))[0];
+    await assert.rejects(
+      generateDraft({ GEMINI_API_KEY: "g", GEMINI_503_RETRY_DELAY_MS: "1" }, cluster, createModelState()),
+      (err) => {
+        assert.match(err.message, /gemini-2\.5-flash: HTTP 404/);
+        assert.match(err.message, /NOT_FOUND/);
+        assert.match(err.message, /gemini-2\.5-flash-lite: HTTP 503/);
+        assert.match(err.message, /503 retried once/);
+        assert.match(err.message, /gemini-2\.0-flash: HTTP 429/);
+        assert.match(err.message, /RESOURCE_EXHAUSTED/);
+        return true;
+      });
   } finally { globalThis.fetch = originalFetch; }
 });

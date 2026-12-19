@@ -300,12 +300,25 @@ export function validateDraft(raw, cluster) {
 // Model availability varies by API key/project (newer keys can 404 on a
 // model name that works elsewhere) and the working model can return 503
 // UNAVAILABLE under high demand or simply time out, so on 404/503/timeout
-// walk this fallback list. Other errors (auth, quota, bad request) would
-// fail identically on every model, so they surface immediately.
-const GEMINI_FALLBACK_MODELS = ["gemini-2.0-flash", "gemini-flash-latest", "gemini-1.5-flash"];
+// walk this fallback list of current free-tier models. (gemini-1.5-flash
+// was removed 19 Dec 2026: it 404s on v1beta for this key/project, and as
+// the last fallback its error masked the real per-model failures.) Other
+// errors (auth, quota, bad request) would fail identically on every model,
+// so they surface immediately — but still with earlier models' errors
+// attached, so one failure never masks another.
+const GEMINI_FALLBACK_MODELS = [
+  "gemini-2.5-flash-lite",
+  "gemini-2.0-flash",
+  "gemini-2.0-flash-lite",
+  "gemini-flash-latest",
+];
 
 export function geminiModels(env) {
-  const primary = (env.GEMINI_MODEL || "").trim() || "gemini-2.5-flash";
+  const configured = (env.GEMINI_MODEL || "").trim();
+  // Ignore a stale 1.5 override: that family is gone from v1beta.
+  const primary = configured && !configured.startsWith("gemini-1.5")
+    ? configured
+    : "gemini-2.5-flash";
   return [...new Set([primary, ...GEMINI_FALLBACK_MODELS])];
 }
 
@@ -315,10 +328,31 @@ export function geminiModels(env) {
 // exist for tests/tuning only.
 const GEMINI_TIMEOUT_MS = 20000;
 const GEMINI_FALLBACK_TIMEOUT_MS = 12000;
+// A 503 is often transient high demand, so the same model gets one retry
+// after a short pause — but only while the run's time budget (well inside
+// the 60s function limit, leaving room for the DB insert) still allows a
+// meaningful attempt. Env overrides exist for tests/tuning only.
+const GEMINI_503_RETRY_DELAY_MS = 1500;
+const GEMINI_BUDGET_MS = 45000;
+const GEMINI_MIN_RETRY_MS = 5000;
 
 function timeoutFromEnv(env, name, fallback) {
   const n = Number.parseInt(env[name] || "", 10);
   return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+function delayFromEnv(env, name, fallback) {
+  const n = Number.parseInt(env[name] || "", 10);
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// "gemini-2.5-flash: HTTP 503 ...; gemini-2.5-flash-lite: HTTP 404 ..."
+// Every model tried contributes its own status, so the final error string
+// shows the whole picture instead of only the last model's failure.
+function formatModelErrors(attemptErrors) {
+  return attemptErrors.map((e) => `${e.model}: ${e.message}`).join("; ");
 }
 
 // Shared across one run's parallel drafts: once a model succeeds it is
@@ -355,7 +389,11 @@ export async function generateDraft(env, cluster, modelState = createModelState(
     ? [modelState.workingModel, ...models.filter((m) => m !== modelState.workingModel)]
     : [...models];
   const attempted = new Set();
+  const attemptErrors = []; // one entry per failed model, for the final error
   let lastErr = null;
+  let callCount = 0;
+  const deadline = Date.now() + timeoutFromEnv(env, "GEMINI_BUDGET_MS", GEMINI_BUDGET_MS);
+  const retryDelayMs = delayFromEnv(env, "GEMINI_503_RETRY_DELAY_MS", GEMINI_503_RETRY_DELAY_MS);
   while (queue.length) {
     let model = queue.shift();
     if (modelState.deadModels.has(model) || attempted.has(model)) continue;
@@ -366,27 +404,60 @@ export async function generateDraft(env, cluster, modelState = createModelState(
       queue = [model, ...queue.filter((m) => m !== working)];
       model = working;
     }
+    if (attemptErrors.length && Date.now() >= deadline) break; // budget spent
     attempted.add(model);
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-    const timeoutMs = attempted.size === 1
-      ? timeoutFromEnv(env, "GEMINI_TIMEOUT_MS", GEMINI_TIMEOUT_MS)
-      : timeoutFromEnv(env, "GEMINI_FALLBACK_TIMEOUT_MS", GEMINI_FALLBACK_TIMEOUT_MS);
-    let data;
-    try {
-      data = await fetchJson(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-        body,
-      }, timeoutMs);
-    } catch (err) {
-      if (!isModelFallbackError(err)) throw err; // auth/quota/bad request: fallback won't help
+    // One retry on 503 (transient high demand) if the time budget allows.
+    let data = null;
+    let modelErr = null;
+    let retried503 = false;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      callCount += 1;
+      const baseTimeoutMs = callCount === 1
+        ? timeoutFromEnv(env, "GEMINI_TIMEOUT_MS", GEMINI_TIMEOUT_MS)
+        : timeoutFromEnv(env, "GEMINI_FALLBACK_TIMEOUT_MS", GEMINI_FALLBACK_TIMEOUT_MS);
+      const remainingMs = deadline - Date.now();
+      const timeoutMs = remainingMs > 0
+        ? Math.max(1, Math.min(baseTimeoutMs, remainingMs))
+        : baseTimeoutMs;
+      try {
+        data = await fetchJson(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+          body,
+        }, timeoutMs);
+        modelErr = null;
+        break;
+      } catch (err) {
+        modelErr = err;
+        const canRetry503 = err?.status === 503 && attempt === 0 &&
+          Date.now() + retryDelayMs + GEMINI_MIN_RETRY_MS < deadline;
+        if (!canRetry503) break;
+        retried503 = true;
+        if (retryDelayMs > 0) await sleep(retryDelayMs);
+      }
+    }
+    if (modelErr) {
+      const note = retried503 ? " (503 retried once)" : "";
+      if (!isModelFallbackError(modelErr)) {
+        // Auth/quota/bad request: fallback won't help, but keep any earlier
+        // models' failures visible instead of masking them.
+        if (!attemptErrors.length) throw modelErr;
+        throw new Error(
+          `Gemini failed (${formatModelErrors(attemptErrors)}; ${model}: ${modelErr.message}${note})`);
+      }
       modelState.deadModels.add(model);
       if (modelState.workingModel === model) modelState.workingModel = null;
-      lastErr = err;
+      attemptErrors.push({ model, message: `${modelErr.message}${note}` });
+      lastErr = modelErr;
       continue;
     }
     const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
-    if (!text) throw new Error("Gemini returned empty response");
+    if (!text) {
+      const err = new Error("Gemini returned empty response");
+      if (!attemptErrors.length) throw err;
+      throw new Error(`Gemini failed (${formatModelErrors(attemptErrors)}; ${model}: ${err.message})`);
+    }
     try {
       const draft = validateDraft(JSON.parse(text), cluster);
       modelState.workingModel = model; // cache for the rest of this run
@@ -394,14 +465,25 @@ export async function generateDraft(env, cluster, modelState = createModelState(
     } catch (err) {
       // A stub-length article is not publishable: retry on the next model
       // instead of inserting a 2-line draft into the editor queue.
-      if (err?.code !== "DRAFT_TOO_SHORT") throw err;
+      if (err?.code !== "DRAFT_TOO_SHORT") {
+        if (!attemptErrors.length) throw err;
+        throw new Error(`Gemini failed (${formatModelErrors(attemptErrors)}; ${model}: ${err.message})`);
+      }
+      attemptErrors.push({ model, message: err.message });
       lastErr = err;
       continue;
     }
   }
-  throw new Error(lastErr?.code === "DRAFT_TOO_SHORT"
-    ? `Gemini draft too short on all models (tried ${models.join(", ")}): ${lastErr.message}`
-    : `Gemini unavailable on all models (tried ${models.join(", ")}): ${lastErr?.message || "no model responded"}`);
+  if (!attemptErrors.length) {
+    // Every model was already marked dead by a parallel draft in this run.
+    throw new Error(
+      `Gemini unavailable on all models (tried ${models.join(", ")}): ` +
+      `all models already failed earlier in this run (${[...modelState.deadModels].join(", ") || "none recorded"})`);
+  }
+  throw new Error(lastErr?.code === "DRAFT_TOO_SHORT" &&
+      attemptErrors.every((e) => /too short/.test(e.message))
+    ? `Gemini draft too short on all models: ${formatModelErrors(attemptErrors)}`
+    : `Gemini unavailable on all models: ${formatModelErrors(attemptErrors)}`);
 }
 
 /* ---------------- handler ---------------- */

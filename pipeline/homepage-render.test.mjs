@@ -108,12 +108,12 @@ test("sources normalise from strings and variant objects", () => {
   );
 });
 
-test("all pages cache-bust local assets at v9", () => {
+test("all pages cache-bust local assets at v10", () => {
   for (const page of ["index.html", "article.html", "admin.html", "about.html",
                       "contact.html", "corrections.html", "privacy.html"]) {
     const refs = read(page).match(/assets\/(?:css|js)\/[A-Za-z0-9_.-]+\.(?:css|js)(?:\?v=\d+)?/g) || [];
     assert.ok(refs.length, page + " has local assets");
-    for (const ref of refs) assert.ok(ref.endsWith("?v=9"), page + ": " + ref);
+    for (const ref of refs) assert.ok(ref.endsWith("?v=10"), page + ": " + ref);
   }
 });
 
@@ -174,4 +174,15 @@ test("no editor login in top nav; consistent footer; no placeholder copy", () =>
   assert.ok(admin.indexOf('name="password"') < admin.indexOf("magic-btn"), "password primary");
   assert.ok(read("assets/css/styles.css").includes("[hidden]{display:none!important}"), "sign out hidden when signed out");
   assert.ok(!read("assets/css/styles.css").includes("first-letter"), "no drop cap");
+});
+
+test("editor named Shrushti Acharya on about/contact/corrections/footers/disclosure", () => {
+  for (const page of ["index.html","article.html","admin.html","about.html","contact.html","corrections.html","privacy.html"])
+    assert.ok(read(page).includes("Editor: Shrushti Acharya") || read(page).includes("Shrushti Acharya — Editor"), page);
+  assert.ok(read("about.html").includes("Published by The Reports"));
+  assert.ok(read("contact.html").includes("mailto:editor@thereports.co.in"));
+  assert.ok(read("corrections.html").includes("mailto:editor@thereports.co.in"));
+  assert.ok(read("assets/js/article.js").includes("approved by the editor, Shrushti Acharya"));
+  for (const page of ["index.html","article.html","admin.html","about.html","contact.html","corrections.html","privacy.html"])
+    assert.ok(!read(page).includes("Rashi Acharya"), page);
 });

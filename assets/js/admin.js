@@ -354,8 +354,7 @@
     });
   }
 
-  // Email + password sign-in (password set from inside the queue after a
-  // first magic-link login).
+  // Email + password sign-in.
   var passwordForm = document.getElementById("password-form");
   if (passwordForm) {
     passwordForm.addEventListener("submit", function (e) {
@@ -379,7 +378,7 @@
           btn.disabled = false;
           if (res.error) {
             status.textContent = "Sign-in failed: " + res.error.message +
-              " If you have not set a password yet, use the magic link above first, then set one inside the queue.";
+              " Check the password, or use the magic link above.";
           } else {
             status.textContent = "Signed in. Opening the approval queue…";
             passwordForm.elements.password.value = "";
@@ -389,42 +388,6 @@
         .catch(function (err) {
           btn.disabled = false;
           status.textContent = "Sign-in failed: " + err.message;
-        });
-    });
-  }
-
-  // Set/change password while signed in (e.g. right after a magic-link login).
-  var setPasswordForm = document.getElementById("set-password-form");
-  if (setPasswordForm) {
-    setPasswordForm.addEventListener("submit", function (e) {
-      e.preventDefault();
-      var password = setPasswordForm.elements.newPassword.value || "";
-      var status = document.getElementById("set-password-status");
-      var btn = document.getElementById("set-password-btn");
-      if (!sb) {
-        status.textContent = "The newsroom backend could not be reached. Reload and try again.";
-        return;
-      }
-      if (password.length < 8) {
-        status.textContent = "Use a password of at least 8 characters.";
-        return;
-      }
-      btn.disabled = true;
-      status.textContent = "Saving password…";
-      sb.auth.updateUser({ password: password })
-        .then(function (res) {
-          btn.disabled = false;
-          if (res.error) {
-            status.textContent = "Could not set the password: " + res.error.message;
-          } else {
-            setPasswordForm.elements.newPassword.value = "";
-            status.textContent = "Password set. Next time you can sign in with your email and this password.";
-            toast("Editor password set.");
-          }
-        })
-        .catch(function (err) {
-          btn.disabled = false;
-          status.textContent = "Could not set the password: " + err.message;
         });
     });
   }

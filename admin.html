@@ -85,18 +85,6 @@
   <!-- Editor queue -->
   <section id="queue-view" hidden>
     <p id="editor-line" style="color:var(--muted);font-size:14px"></p>
-    <form id="set-password-form" class="edit-form" style="max-width:480px">
-      <p style="margin:0">Set or change your editor password, so you can
-      sign in without waiting for an email link:</p>
-      <label>New password
-        <input name="newPassword" type="password" autocomplete="new-password"
-               minlength="8" required>
-      </label>
-      <div class="actions">
-        <button type="submit" class="btn-ghost" id="set-password-btn">Set password</button>
-      </div>
-      <p id="set-password-status" role="status" aria-live="polite"></p>
-    </form>
     <div class="stats">
       <div class="stat"><b id="stat-pending">0</b><span>Pending drafts</span></div>
       <div class="stat"><b id="stat-flagged">0</b><span>Need cross-check</span></div>
@@ -122,9 +110,9 @@
 </footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="assets/js/config.js?v=3"></script>
+<script src="assets/js/config.js?v=4"></script>
 <script src="assets/js/data.js"></script>
-<script src="assets/js/admin.js?v=3"></script>
+<script src="assets/js/admin.js?v=4"></script>
 <script>
   // Last-resort fallback: if the session check never settles (CDN or
   // network hiccup), show the login form instead of hanging forever.

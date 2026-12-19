@@ -30,6 +30,7 @@
   }
   function card(s) {
     return '<article class="card">' + imgPh(s) +
+      (s.imageUrl && s.imageCaption ? '<p class="img-credit">' + captionHtml(s) + "</p>" : "") +
       '<p class="eyebrow">' + esc(s.category) + "</p>" +
       '<h3><a href="' + articleUrl(s) + '">' + esc(s.headline) + "</a></h3>" +
       "<p>" + esc(s.summary) + "</p></article>";
@@ -68,7 +69,8 @@
     var secondary = document.getElementById("secondary-stories");
     if (secondary) {
       secondary.innerHTML = all.slice(1, 5).map(function (s) {
-        return '<article class="story"><p class="eyebrow">' + esc(s.category) + "</p>" +
+        return '<article class="story">' + imgPh(s) +
+          '<p class="eyebrow">' + esc(s.category) + "</p>" +
           '<h3><a href="' + articleUrl(s) + '">' + esc(s.headline) + "</a></h3>" +
           "<p>" + esc(s.summary) + "</p>" +
           '<p class="byline">' + esc(s.author) + "</p></article>";

@@ -9,6 +9,8 @@ with an AI newsroom pipeline behind an **editor approval gate**.
 > Stories are real, source-credited reports. The approval queue is backed by
 > Supabase (`drafts`/`stories`/`approvals`) behind editor magic-link login;
 > the static stories in `assets/js/data.js` are the fallback front page.
+> Update 19 Dec 2026: OTP code login for the editor admin and the RPC-based
+> poll endpoint (`/api/poll-news` via secret-gated Supabase RPC) are live.
 
 ## How it works
 

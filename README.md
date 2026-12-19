@@ -59,6 +59,50 @@ Editorial rules baked in:
 | `pipeline/schema.sql` | Supabase schema: `sources`, `candidates`, `drafts`, `stories`, `approvals` + editor-only RLS |
 | `pipeline/seed.sql` | One-time seed: the 11 published stories + 3 pending drafts (idempotent) |
 | `pipeline/.env.example` | Every env var, no real keys anywhere |
+| `api/poll-news.js` | Production automation endpoint (Vercel function): Currents discovery → cluster/score → Gemini draft → Supabase `pending` draft |
+| `api/index.ts` | Health/status route |
+| `pipeline/poll-news-endpoint.test.mjs` | Offline tests for the endpoint (stubbed fetch, no keys) |
+
+## Automation endpoint (production)
+
+`api/poll-news.js` is the scheduled newsroom trigger. Each run it:
+
+1. Requires `Authorization: Bearer $CRON_SECRET` (or `x-cron-secret`); 401 otherwise.
+2. Fetches Currents API latest news + an India-focused search (2 requests/run).
+   Currents is used for **discovery/metadata only** — its article text is
+   never stored or republished.
+3. Dedupes against Supabase `candidates` hashes and existing draft/story
+   slugs, clusters the same story across sources, and scores by source
+   count, recency and India relevance.
+4. Sends the top 3 clusters to Gemini (`GEMINI_MODEL`, default
+   `gemini-2.5-flash`) with a strict original-writing prompt: facts only,
+   no invented quotes/numbers, attribution, uncertainty stated, labelled
+   illustration prompt with no real people. If Gemini fails, that story is
+   skipped (and reported) rather than queued as a template.
+5. Inserts a `candidates` row (metadata only, `summary` left null) and a
+   `drafts` row with `status='pending'`, `ai_assisted=true` and source
+   links. **Drafts always need editor approval — nothing auto-publishes.**
+
+Env vars (set in Vercel, never in code): `NEWS_API_KEY`, `GEMINI_API_KEY`,
+`GEMINI_MODEL` (optional), `SUPABASE_URL`, `SUPABASE_SECRET_KEY`,
+`CRON_SECRET`. See `pipeline/.env.example`.
+
+Trigger manually / from cron:
+
+```bash
+curl -X POST https://thereports.co.in/api/poll-news \
+  -H "Authorization: Bearer <CRON_SECRET>"
+
+# Dry run: returns candidate clusters, writes nothing (same auth)
+curl "https://thereports.co.in/api/poll-news?dry=1" \
+  -H "Authorization: Bearer <CRON_SECRET>"
+```
+
+Quota: Currents free tier allows 250 requests/day; polling every 30 minutes
+uses ~96/day. Response is a JSON summary (fetched/fresh counts, inserted
+draft headlines, per-story errors) and never contains secrets.
+
+Offline tests: `node --test pipeline/poll-news-endpoint.test.mjs`
 
 ## Preview locally
 

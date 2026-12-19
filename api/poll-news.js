@@ -1,0 +1,407 @@
+// The Reports — scheduled news-discovery endpoint (Vercel serverless function).
+//
+// POST/GET /api/poll-news            (Authorization: Bearer $CRON_SECRET)
+// POST/GET /api/poll-news?dry=1      (same auth; returns clusters, writes nothing)
+//
+// Flow: Currents API is used for story DISCOVERY/metadata only (its free
+// terms do not permit storing or republishing article text). Headlines are
+// deduped, clustered across sources and scored; Gemini writes an ORIGINAL
+// draft from the headline-level facts with source attribution; the draft is
+// inserted into Supabase as status='pending'. Nothing here publishes — the
+// editor approval queue is the only publishing gate.
+import { createHash, timingSafeEqual } from "node:crypto";
+import { slugify, storyHash, guessCategory, scoreStory } from "../pipeline/lib.mjs";
+
+export const config = { maxDuration: 60 };
+
+const CATEGORIES = ["India", "World", "Business", "Technology", "Sports", "Entertainment", "Opinion"];
+const MAX_DRAFTS_PER_RUN = 3;
+const INDIA_KEYWORDS = [
+  "india", "indian", "delhi", "mumbai", "bengaluru", "chennai", "kolkata",
+  "hyderabad", "parliament", "modi", "lok sabha", "rajya sabha", "supreme court",
+  "rbi", "sensex", "nifty", "rupee", "isro", "cricket", "ipl",
+];
+const STOPWORDS = new Set([
+  "the", "and", "for", "with", "from", "that", "this", "after", "over",
+  "into", "says", "said", "will", "has", "have", "are", "was", "were",
+  "its", "his", "her", "their", "than", "more", "new", "amid", "ahead",
+]);
+
+/* ---------------- auth ---------------- */
+
+function safeEqual(a, b) {
+  const ba = Buffer.from(String(a || ""));
+  const bb = Buffer.from(String(b || ""));
+  return ba.length === bb.length && ba.length > 0 && timingSafeEqual(ba, bb);
+}
+
+export function isAuthorized(req, secret) {
+  if (!secret) return false;
+  const headers = req.headers || {};
+  const auth = headers.authorization || headers.Authorization || "";
+  const bearer = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+  const alt = headers["x-cron-secret"] || headers["X-Cron-Secret"] || "";
+  return safeEqual(bearer, secret) || safeEqual(alt, secret);
+}
+
+/* ---------------- fetch with timeout ---------------- */
+
+async function fetchJson(url, options = {}, timeoutMs = 12000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { ...options, signal: ctrl.signal });
+    const text = await res.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch { /* non-JSON body */ }
+    if (!res.ok) {
+      const err = new Error(`HTTP ${res.status}`);
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/* ---------------- Currents normalisation / dedupe / cluster ---------------- */
+
+export function normaliseCurrents(payload) {
+  const items = payload?.news || [];
+  return items
+    .map((it) => ({
+      title: String(it.title || "").trim(),
+      // Description is used transiently as drafting input only; it is never
+      // stored in Supabase or republished (Currents free-terms constraint).
+      description: String(it.description || "").trim().slice(0, 600),
+      url: String(it.url || "").trim(),
+      sourceName: String(it.author || "Currents source").trim(),
+      publishedAt: it.published || null,
+      categoryHint: Array.isArray(it.category) ? it.category[0] : it.category || null,
+    }))
+    .filter((it) => it.title && /^https?:\/\//.test(it.url))
+    .map((it) => ({ ...it, hash: storyHash(it.title, it.url) }));
+}
+
+export function dedupeItems(items, seenHashes = new Set()) {
+  const seen = new Set(seenHashes);
+  const out = [];
+  for (const item of items) {
+    if (seen.has(item.hash)) continue;
+    seen.add(item.hash);
+    out.push(item);
+  }
+  return out;
+}
+
+function titleTokens(title) {
+  return new Set(
+    String(title).toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/)
+      .filter((w) => w.length > 3 && !STOPWORDS.has(w)),
+  );
+}
+
+export function clusterItems(items) {
+  const clusters = [];
+  for (const item of items) {
+    const tokens = titleTokens(item.title);
+    const match = clusters.find((c) => {
+      const ct = titleTokens(c.lead.title);
+      const overlap = [...tokens].filter((t) => ct.has(t)).length;
+      const denom = Math.min(tokens.size, ct.size) || 1;
+      return overlap >= 3 && overlap / denom >= 0.55;
+    });
+    if (match) match.items.push(item);
+    else clusters.push({ lead: item, items: [item] });
+  }
+  return clusters.map((c) => {
+    const byUrl = new Map();
+    for (const it of c.items) {
+      if (!byUrl.has(it.url)) byUrl.set(it.url, { name: it.sourceName, url: it.url });
+    }
+    const sources = [...byUrl.values()];
+    const domains = new Set(sources.map((s) => {
+      try { return new URL(s.url).hostname.replace(/^www\./, ""); } catch { return s.url; }
+    }));
+    const text = c.items.map((i) => i.title).join(" ");
+    const hint = c.lead.categoryHint
+      ? c.lead.categoryHint[0].toUpperCase() + c.lead.categoryHint.slice(1).toLowerCase()
+      : "India";
+    const category = guessCategory(text, CATEGORIES.includes(hint) ? hint : "India");
+    const indiaHits = INDIA_KEYWORDS.filter((k) => text.toLowerCase().includes(k)).length;
+    const base = scoreStory({
+      publishedAt: c.lead.publishedAt,
+      sourceCount: domains.size,
+      text,
+    });
+    const score = Math.max(0, Math.min(100, base + Math.min(15, indiaHits * 5)));
+    return {
+      lead: c.lead,
+      items: c.items,
+      sources,
+      sourceCount: domains.size,
+      crossChecked: domains.size >= 2,
+      category,
+      score,
+      slug: slugify(c.lead.title),
+    };
+  }).sort((a, b) => b.score - a.score);
+}
+
+/* ---------------- Supabase REST ---------------- */
+
+function supabase(env) {
+  const url = (env.SUPABASE_URL || "").replace(/\/$/, "");
+  const key = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || "";
+  const headers = {
+    apikey: key,
+    Authorization: `Bearer ${key}`,
+    "Content-Type": "application/json",
+  };
+  return {
+    configured: Boolean(url && key),
+    async select(table, query) {
+      return fetchJson(`${url}/rest/v1/${table}?${query}`, { headers }, 10000);
+    },
+    async insert(table, row, { onConflict = "", ignoreDuplicates = false } = {}) {
+      const prefer = ignoreDuplicates
+        ? "resolution=ignore-duplicates,return=representation"
+        : "return=representation";
+      const qs = onConflict ? `?on_conflict=${encodeURIComponent(onConflict)}` : "";
+      return fetchJson(`${url}/rest/v1/${table}${qs}`, {
+        method: "POST",
+        headers: { ...headers, Prefer: prefer },
+        body: JSON.stringify(row),
+      }, 10000);
+    },
+  };
+}
+
+async function loadSeen(db) {
+  const [candidates, drafts, stories] = await Promise.all([
+    db.select("candidates", "select=hash&order=seen_at.desc&limit=1000"),
+    db.select("drafts", "select=slug&order=created_at.desc&limit=1000"),
+    db.select("stories", "select=slug&order=published_at.desc&limit=1000"),
+  ]);
+  return {
+    hashes: new Set((candidates || []).map((r) => r.hash)),
+    slugs: new Set([...(drafts || []), ...(stories || [])].map((r) => r.slug)),
+  };
+}
+
+/* ---------------- Gemini drafting ---------------- */
+
+const DRAFT_PROMPT = `You are a newsroom drafting assistant for The Reports, an Indian digital news portal.
+Write an ORIGINAL pending-editor-review news draft using ONLY the headline-level facts supplied.
+Strict rules:
+- Never copy sentences or phrasing from the supplied material; write entirely in your own words.
+- Never invent facts, quotes, numbers, names, dates or outcomes. If the facts are thin or uncertain, say what is not yet known and attribute claims ("according to reports", naming the outlet where given).
+- Neutral, serious newspaper tone. No sensationalism, no clickbait.
+- 3-5 short body paragraphs. The final paragraph must note that the report is based on the linked sources and is pending editor verification against the originals.
+- image_prompt: an editorial ILLUSTRATION concept only, no real people, no recognisable faces, no text, never a fake photograph of a real event.
+Reply with ONLY valid JSON in exactly this shape:
+{"headline":"...","summary":"2-3 sentences","body":["para1","para2","para3"],"category":"India|World|Business|Technology|Sports|Entertainment|Opinion","slug":"kebab-case","meta_title":"<=60 chars","meta_description":"<=155 chars","tags":["..."],"image_prompt":"..."}`;
+
+export function validateDraft(raw, cluster) {
+  if (!raw || typeof raw !== "object") throw new Error("Gemini returned no draft object");
+  const headline = String(raw.headline || "").trim();
+  const summary = String(raw.summary || "").trim();
+  const body = (Array.isArray(raw.body) ? raw.body : [])
+    .map((p) => String(p || "").trim()).filter(Boolean).slice(0, 6);
+  if (!headline || !summary || body.length < 2) throw new Error("Gemini draft missing headline/summary/body");
+  const category = CATEGORIES.includes(raw.category) ? raw.category : cluster.category;
+  const tags = (Array.isArray(raw.tags) ? raw.tags : [])
+    .map((t) => String(t).trim()).filter(Boolean).slice(0, 8);
+  return {
+    headline: headline.slice(0, 220),
+    summary: summary.slice(0, 600),
+    body,
+    category,
+    slug: slugify(raw.slug || headline),
+    meta_title: String(raw.meta_title || `${headline} | The Reports`).slice(0, 60),
+    meta_description: String(raw.meta_description || summary).slice(0, 155),
+    tags: tags.length ? tags : [category, "The Reports"],
+    image_prompt: String(raw.image_prompt ||
+      "Editorial illustration related to the story topic, muted newspaper ink tones, no text, no real people").slice(0, 500),
+  };
+}
+
+async function generateDraft(env, cluster) {
+  const model = env.GEMINI_MODEL || "gemini-2.5-flash";
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const facts = cluster.items.map((i) => ({
+    headline: i.title,
+    metadata_summary: i.description,
+    source: i.sourceName,
+    url: i.url,
+    published: i.publishedAt,
+  }));
+  const data = await fetchJson(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: DRAFT_PROMPT }] },
+      contents: [{
+        role: "user",
+        parts: [{ text: JSON.stringify({ category_hint: cluster.category, cross_checked: cluster.crossChecked, sources: facts }) }],
+      }],
+      generationConfig: { temperature: 0.25, maxOutputTokens: 1800, responseMimeType: "application/json" },
+    }),
+  }, 30000);
+  const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
+  if (!text) throw new Error("Gemini returned empty response");
+  return validateDraft(JSON.parse(text), cluster);
+}
+
+/* ---------------- handler ---------------- */
+
+function send(res, status, body) {
+  res.status(status).json(body);
+}
+
+export async function runPoll({ env = process.env, dryRun = false } = {}) {
+  const newsKey = env.NEWS_API_KEY || env.CURRENTS_API_KEY || "";
+  if (!newsKey) throw Object.assign(new Error("NEWS_API_KEY is not configured"), { status: 500 });
+  const db = supabase(env);
+  if (!dryRun && !db.configured) throw Object.assign(new Error("Supabase env vars are not configured"), { status: 500 });
+  if (!dryRun && !env.GEMINI_API_KEY) throw Object.assign(new Error("GEMINI_API_KEY is not configured"), { status: 500 });
+
+  // Two Currents calls per run: general latest + India-focused search.
+  // At a 30-minute schedule that is ~96 requests/day, inside the 250/day
+  // free quota. One feed failing does not sink the run.
+  const feeds = [
+    `https://api.currentsapi.services/v1/latest-news?language=en&apiKey=${encodeURIComponent(newsKey)}`,
+    `https://api.currentsapi.services/v1/search?keywords=${encodeURIComponent("India")}&language=en&apiKey=${encodeURIComponent(newsKey)}`,
+  ];
+  const feedErrors = [];
+  const settled = await Promise.allSettled(feeds.map((u) => fetchJson(u, { headers: { Accept: "application/json" } }, 12000)));
+  const items = [];
+  settled.forEach((r, i) => {
+    if (r.status === "fulfilled") items.push(...normaliseCurrents(r.value));
+    else feedErrors.push({ feed: i === 0 ? "latest-news" : "search-india", error: String(r.reason?.message || r.reason) });
+  });
+  if (!items.length) {
+    throw Object.assign(new Error("Currents returned no usable items"), { status: 502, feedErrors });
+  }
+
+  let seen = { hashes: new Set(), slugs: new Set() };
+  if (db.configured) seen = await loadSeen(db);
+
+  const fresh = dedupeItems(items, seen.hashes);
+  const clusters = clusterItems(fresh)
+    .filter((c) => !seen.slugs.has(c.slug))
+    .slice(0, MAX_DRAFTS_PER_RUN);
+
+  const summary = {
+    ok: true,
+    dryRun,
+    fetched: items.length,
+    fresh: fresh.length,
+    clustersConsidered: clusters.length,
+    feedErrors,
+    drafts: [],
+    errors: [],
+  };
+
+  if (dryRun) {
+    summary.candidates = clusters.map((c) => ({
+      headline: c.lead.title,
+      category: c.category,
+      score: c.score,
+      sourceCount: c.sourceCount,
+      crossChecked: c.crossChecked,
+      sources: c.sources,
+    }));
+    return summary;
+  }
+
+  for (const cluster of clusters) {
+    try {
+      // Draft first: if Gemini fails we skip without marking the story seen,
+      // so a later run can retry and the queue stays clean.
+      const draft = await generateDraft(env, cluster);
+      let slug = draft.slug;
+      if (seen.slugs.has(slug)) slug = `${slug}-${cluster.lead.hash.slice(0, 6)}`;
+
+      const candidateRows = await db.insert("candidates", {
+        hash: cluster.lead.hash,
+        title: cluster.lead.title,
+        summary: null, // metadata only; Currents text is not stored
+        url: cluster.lead.url,
+        category: cluster.category,
+        score: cluster.score,
+        source_count: cluster.sourceCount,
+        published_at: cluster.lead.publishedAt || null,
+      }, { onConflict: "hash", ignoreDuplicates: true });
+      const candidateId = Array.isArray(candidateRows) && candidateRows[0] ? candidateRows[0].id : null;
+      if (!candidateId) {
+        summary.errors.push({ headline: cluster.lead.title, error: "candidate already seen; skipped" });
+        continue;
+      }
+
+      const draftRows = await db.insert("drafts", {
+        candidate_id: candidateId,
+        status: "pending",
+        headline: draft.headline,
+        summary: draft.summary,
+        body: draft.body,
+        category: draft.category,
+        author: "The Reports Desk",
+        sources: cluster.sources,
+        cross_checked: cluster.crossChecked,
+        score: cluster.score,
+        slug,
+        meta_title: draft.meta_title,
+        meta_description: draft.meta_description,
+        tags: draft.tags,
+        image_prompt: draft.image_prompt,
+        image_url: null,
+        ai_assisted: true,
+      });
+      seen.slugs.add(slug);
+      summary.drafts.push({
+        id: Array.isArray(draftRows) && draftRows[0] ? draftRows[0].id : null,
+        headline: draft.headline,
+        slug,
+        category: draft.category,
+        score: cluster.score,
+        crossChecked: cluster.crossChecked,
+        status: "pending",
+      });
+    } catch (err) {
+      summary.errors.push({ headline: cluster.lead.title, error: String(err?.message || err) });
+    }
+  }
+  summary.inserted = summary.drafts.length;
+  return summary;
+}
+
+export default async function handler(req, res) {
+  try {
+    if (req.method && !["GET", "POST"].includes(req.method)) {
+      return send(res, 405, { ok: false, error: "Method not allowed" });
+    }
+    if (!process.env.CRON_SECRET) {
+      return send(res, 500, { ok: false, error: "CRON_SECRET is not configured" });
+    }
+    if (!isAuthorized(req, process.env.CRON_SECRET)) {
+      return send(res, 401, { ok: false, error: "Unauthorized" });
+    }
+    const url = new URL(req.url || "/", "https://thereports.co.in");
+    const dryRun = url.searchParams.get("dry") === "1" || url.searchParams.get("dry") === "true";
+    const result = await runPoll({ dryRun });
+    return send(res, 200, result);
+  } catch (err) {
+    return send(res, err.status || 500, {
+      ok: false,
+      error: String(err?.message || "Poll failed"),
+      ...(err.feedErrors ? { feedErrors: err.feedErrors } : {}),
+    });
+  }
+}
+
+// Stable fingerprint helper exported for tests/diagnostics (no secrets).
+export function fingerprint(text) {
+  return createHash("sha256").update(String(text)).digest("hex").slice(0, 12);
+}

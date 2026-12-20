@@ -724,3 +724,79 @@ test("MP + section feeds force category, cap 10, boost score", async () => {
   const clusters = clusterItems(items.slice(0, 1));
   assert.equal(clusters[0].category, "Madhya Pradesh");
 });
+
+test("selection reserves an MP slot and prefers distinct categories", () => {
+  const mk = (title, i, extra = {}) => ({
+    title, url: `https://source-${i}.example/story`, sourceName: `Source ${i}`,
+    publishedAt: now, description: "", hash: `hash-${i}`, ...extra,
+  });
+  // National stories outscore the single-source Hindi MP story, as in
+  // production: without the reservation MP never makes the top 3.
+  const clusters = clusterItems([
+    mk("India and Pakistan summon diplomats over border gunfire", 0),
+    mk("India and Pakistan summon diplomats over border gunfire incident", 1),
+    mk("Sensex surges as banking stocks rally in Mumbai market", 2),
+    mk("India cricket team wins ODI match against Sri Lanka", 3),
+    mk("इंदौर में मेट्रो परियोजना को मंजूरी मिली", 4, { forceCategory: "Madhya Pradesh" }),
+  ]);
+  const mp = clusters.find((c) => c.category === "Madhya Pradesh");
+  assert.ok(mp, "MP cluster categorised");
+  assert.ok(clusters.indexOf(mp) >= 3, "MP cluster is outside the raw top 3");
+  const { selected } = selectDistinctClusters(clusters, {});
+  assert.equal(selected.length, 3);
+  assert.ok(selected.includes(mp), "best MP cluster reserved a slot");
+  assert.equal(new Set(selected.map((c) => c.category)).size, 3,
+    "selected categories are all distinct");
+  // Seen MP story does not block the slot for a different MP story, and
+  // with no fresh MP candidate the run still fills by score/diversity.
+  const noMp = selectDistinctClusters(
+    clusters.filter((c) => c.category !== "Madhya Pradesh"), {});
+  assert.equal(noMp.selected.length, 3);
+  assert.equal(new Set(noMp.selected.map((c) => c.category)).size, 3);
+});
+
+test("forceCategory yields to strong contrary signals, politics overrides", () => {
+  const mk = (title, forceCategory, i) => ({
+    title, url: `https://feed-${i}.example/story`, sourceName: "Section Feed",
+    publishedAt: now, description: "", hash: `hash-${i}`, forceCategory,
+  });
+  const cases = [
+    // Real mislabels from 20 Dec 2026 queue.
+    ["Priyanka Gandhi attacks BJP over unemployment, says Congress will protest", "Technology", "Politics"],
+    ["Serbian police seize explosives cache near Belgrade border", "Business", "World"],
+    // Plausible section headlines keep the forced label.
+    ["New smartphone launch: iPhone rival packs bigger battery and AI camera", "Technology", "Technology"],
+    ["Sensex and Nifty close higher as bank shares rally", "Business", "Business"],
+    ["Serbian central bank raises interest rates to fight inflation", "Business", "Business"],
+    ["Shah Rukh Khan film trailer breaks box office records", "Entertainment", "Entertainment"],
+    // No keywords either way: section-specific feed is trusted.
+    ["Big announcement expected tomorrow morning", "Entertainment", "Entertainment"],
+    // MP geography beats a politics signal (MP Reports story first).
+    ["Mohan Yadav cabinet approves Indore metro, BJP celebrates", "Madhya Pradesh", "Madhya Pradesh"],
+    ["इंदौर नगर निगम ने बजट पेश किया", "Madhya Pradesh", "Madhya Pradesh"],
+  ];
+  cases.forEach(([title, forced, expected], i) => {
+    const clusters = clusterItems([mk(title, forced, i)]);
+    assert.equal(clusters[0].category, expected, `${title} via ${forced}`);
+  });
+});
+
+test("Hindi MP headlines get unique cluster slugs, not bare 'story'", () => {
+  const mk = (title, i) => ({
+    title, url: `https://mp-${i}.example/story`, sourceName: "Amar Ujala",
+    publishedAt: now, description: "", hash: `mp-hash-${i}`,
+    forceCategory: "Madhya Pradesh",
+  });
+  const clusters = clusterItems([
+    mk("इंदौर में भारी बारिश से जलभराव", 0),
+    mk("भोपाल में नई मेट्रो लाइन का उद्घाटन", 1),
+  ]);
+  assert.equal(clusters.length, 2);
+  assert.ok(clusters.every((c) => c.slug !== "story"));
+  assert.notEqual(clusters[0].slug, clusters[1].slug);
+  // A seen bare "story" slug must not block fresh MP clusters.
+  const { selected } = selectDistinctClusters(clusters, {
+    seenSlugs: new Set(["story"]),
+  });
+  assert.ok(selected.some((c) => c.category === "Madhya Pradesh"));
+});

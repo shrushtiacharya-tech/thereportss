@@ -1,6 +1,7 @@
 // Static build for Vercel: copies the public site files into dist/.
 // The pipeline/ folder and docs stay in the repo but are not deployed.
-import { cp, mkdir, rm } from "node:fs/promises";
+import { cp, mkdir, rm, writeFile } from "node:fs/promises";
+import { ICON_FILES } from "./icons-data.mjs";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -38,5 +39,11 @@ for (const file of files) {
 for (const dir of dirs) {
   await cp(path.join(root, dir), path.join(dist, dir), { recursive: true });
 }
+// Raster brand icons are embedded as base64 text (snapshot push rejects
+// binary files) and decoded into dist/ here: favicon.ico, favicon-48.png,
+// apple-touch-icon.png, icon-192.png, icon-512.png, logo.png, og-image.png.
+for (const [name, b64] of Object.entries(ICON_FILES)) {
+  await writeFile(path.join(dist, name), Buffer.from(b64, "base64"));
+}
 
-console.log(`Built dist/ with ${files.length} files and ${dirs.length} asset dir(s).`);
+console.log(`Built dist/ with ${files.length} files, ${Object.keys(ICON_FILES).length} icon files and ${dirs.length} asset dir(s).`);

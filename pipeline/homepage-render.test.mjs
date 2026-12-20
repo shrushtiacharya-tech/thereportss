@@ -113,7 +113,7 @@ test("all pages cache-bust local assets at v12", () => {
                       "contact.html", "corrections.html", "privacy.html", "search.html", "section.html"]) {
     const refs = read(page).match(/assets\/(?:css|js)\/[A-Za-z0-9_.-]+\.(?:css|js)(?:\?v=\d+)?/g) || [];
     assert.ok(refs.length, page + " has local assets");
-    for (const ref of refs) assert.ok(ref.endsWith("?v=12"), page + ": " + ref);
+    for (const ref of refs) assert.ok(ref.endsWith("?v=13"), page + ": " + ref);
   }
 });
 
@@ -250,4 +250,46 @@ test("article share buttons use encoded canonical URL", () => {
   for (const label of ["WhatsApp", "Facebook", "Copy link", "navigator.share", "data-share-copy"])
     assert.ok(article.includes(label), label);
   assert.ok(article.includes("search.html?q="), "tags link to search");
+});
+
+test("google logo/favicon: raster icons, organization logo, og fallback", async () => {
+  const pages = ["index.html","article.html","admin.html","about.html","contact.html","corrections.html","privacy.html","search.html","section.html"];
+  for (const page of pages) {
+    const html = read(page);
+    assert.ok(html.includes('<link rel="icon" href="/favicon.ico" sizes="48x48">'), page + " ico");
+    assert.ok(html.includes('sizes="48x48" href="/favicon-48.png"'), page + " png48");
+    assert.ok(html.includes('rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"'), page + " apple");
+    assert.ok(html.includes('rel="manifest"'), page + " manifest");
+    assert.ok(!html.includes("logo.svg\"") || html.includes("favicon.svg"), page);
+  }
+  for (const page of ["index.html","article.html","search.html","section.html"]) {
+    const html = read(page);
+    assert.ok(html.includes('og:image" content="https://www.thereports.co.in/og-image.png"'), page + " og");
+    assert.ok(html.includes('twitter:image" content="https://www.thereports.co.in/og-image.png"'), page + " twitter image");
+  }
+  const index = read("index.html");
+  assert.ok(index.includes('"@type": "NewsMediaOrganization"'));
+  assert.ok(index.includes('"url": "https://www.thereports.co.in/logo.png"'));
+  assert.ok(index.includes('"@type": "WebSite"') && index.includes("SearchAction"));
+  assert.ok(read("assets/js/article.js").includes("https://www.thereports.co.in/logo.png"));
+  const manifest = JSON.parse(read("manifest.webmanifest"));
+  assert.ok(manifest.icons.some((i) => i.src === "/icon-192.png" && i.sizes === "192x192"));
+  assert.ok(manifest.icons.some((i) => i.src === "/icon-512.png" && i.sizes === "512x512"));
+  const robots = read("robots.txt");
+  for (const p of ["/favicon.ico", "/logo.png", "/og-image.png"]) assert.ok(robots.includes("Allow: " + p), p);
+  // Embedded raster icons decode to real PNG/ICO with expected dimensions.
+  const { ICON_FILES } = await import("../scripts/icons-data.mjs");
+  const pngSize = (buf) => [buf.readUInt32BE(16), buf.readUInt32BE(20)];
+  const expect = { "favicon-48.png": [48,48], "apple-touch-icon.png": [180,180],
+    "icon-192.png": [192,192], "icon-512.png": [512,512],
+    "logo.png": [512,512], "og-image.png": [1200,630] };
+  for (const [name, dims] of Object.entries(expect)) {
+    const buf = Buffer.from(ICON_FILES[name], "base64");
+    assert.equal(buf.subarray(0, 8).toString("hex"), "89504e470d0a1a0a", name + " png signature");
+    assert.deepEqual(pngSize(buf), dims, name + " dimensions");
+  }
+  const ico = Buffer.from(ICON_FILES["favicon.ico"], "base64");
+  assert.equal(ico.readUInt16LE(2), 1, "ico type");
+  assert.equal(ico[6], 48, "ico width 48");
+  assert.ok(read("scripts/build.mjs").includes("icons-data.mjs"));
 });

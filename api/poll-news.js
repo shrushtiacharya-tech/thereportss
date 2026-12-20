@@ -32,6 +32,8 @@ const STOPWORDS = new Set([
   "the", "and", "for", "with", "from", "that", "this", "after", "over",
   "into", "says", "said", "will", "has", "have", "are", "was", "were",
   "its", "his", "her", "their", "than", "more", "new", "amid", "ahead",
+  "live", "latest", "update", "updates", "news", "report", "reports",
+  "watch", "video", "photos", "explained", "full", "list", "check",
 ]);
 
 /* ---------------- auth ---------------- */
@@ -263,23 +265,57 @@ export function dedupeItems(items, seenHashes = new Set()) {
   return out;
 }
 
-function titleTokens(title) {
+// Light stemming + synonyms so the same event worded differently still
+// matches: summons/summoned -> summon, diplomats -> diplomat,
+// Pakistani -> pakistan, envoy -> diplomat. Without this the India-
+// Pakistan border story re-entered the queue under a fresh headline
+// every run (exact-word overlap was only "india" + "border").
+const TOKEN_SYNONYMS = {
+  pakistani: "pakistan", indian: "india", envoy: "diplomat",
+  envoys: "diplomat", killed: "dead", dies: "dead", death: "dead",
+  toll: "dead", clash: "clash", clashes: "clash",
+};
+
+function stemToken(word) {
+  let w = TOKEN_SYNONYMS[word] || word;
+  if (w.length > 5 && w.endsWith("ies")) w = `${w.slice(0, -3)}y`;
+  else if (w.length > 6 && w.endsWith("ing")) w = w.slice(0, -3).replace(/(.)\1$/, "$1");
+  else if (w.length > 5 && w.endsWith("ed")) w = w.slice(0, -2).replace(/(.)\1$/, "$1");
+  else if (w.length > 4 && w.endsWith("es")) w = w.slice(0, -2);
+  else if (w.length > 3 && w.endsWith("s") && !w.endsWith("ss")) w = w.slice(0, -1);
+  return TOKEN_SYNONYMS[w] || w;
+}
+
+export function titleTokens(title) {
   return new Set(
     String(title).toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/)
-      .filter((w) => w.length > 3 && !STOPWORDS.has(w)),
+      .filter((w) => (w.length > 2 || /^\d+$/.test(w)) && !STOPWORDS.has(w))
+      .map(stemToken)
+      .filter((w) => w.length > 2 && !STOPWORDS.has(w)),
   );
+}
+
+// Same-event test on stemmed token sets. Overlap coefficient (shared /
+// smaller set) rather than Jaccard: a short headline fully contained in
+// a longer one is the same story even if the longer adds detail.
+export function sameEventTokens(a, b) {
+  if (!a.size || !b.size) return false;
+  const overlap = [...a].filter((t) => b.has(t)).length;
+  const coeff = overlap / Math.min(a.size, b.size);
+  return (overlap >= 3 && coeff >= 0.45) ||
+    (overlap >= 4 && coeff >= 0.35) ||
+    (overlap >= 2 && coeff >= 0.8);
 }
 
 export function clusterItems(items) {
   const clusters = [];
   for (const item of items) {
     const tokens = titleTokens(item.title);
-    const match = clusters.find((c) => {
-      const ct = titleTokens(c.lead.title);
-      const overlap = [...tokens].filter((t) => ct.has(t)).length;
-      const denom = Math.min(tokens.size, ct.size) || 1;
-      return overlap >= 3 && overlap / denom >= 0.55;
-    });
+    // Match against every headline already in the cluster, not just the
+    // lead: outlets word the same event very differently, and a later
+    // headline often bridges two phrasings the lead alone would miss.
+    const match = clusters.find((c) =>
+      c.items.some((other) => sameEventTokens(tokens, titleTokens(other.title))));
     if (match) match.items.push(item);
     else clusters.push({ lead: item, items: [item] });
   }
@@ -325,6 +361,45 @@ export function clusterItems(items) {
   }).sort((a, b) => b.score - a.score);
 }
 
+// Pick the run's drafts as DISTINCT events, and keep events already in
+// the queue/published from re-entering under a new headline.
+//
+// Cross-run memory without a schema change: poll_seen already returns
+// recent draft+story slugs, and a slug is just the headline's tokens
+// ("india-pakistan-summon-diplomats-border-gunfire"), so token-comparing
+// candidates against slug tokens catches reworded repeats. Recent
+// published headlines (public REST read) are compared the same way.
+// Only the most recent slugs/headlines are used, so a genuinely new
+// development on a similar theme weeks later is not blocked forever.
+const SEEN_SLUG_LIMIT = 120;
+
+export function selectDistinctClusters(clusters, {
+  seenSlugs = new Set(),
+  seenHeadlines = [],
+  max = MAX_DRAFTS_PER_RUN,
+} = {}) {
+  const seenTokenSets = [
+    ...[...seenSlugs].slice(0, SEEN_SLUG_LIMIT)
+      .map((slug) => titleTokens(String(slug).replace(/-/g, " "))),
+    ...seenHeadlines.map((h) => titleTokens(h)),
+  ].filter((s) => s.size >= 3);
+  const selected = [];
+  const selectedTokenSets = [];
+  let duplicatesSkipped = 0;
+  for (const cluster of clusters) {
+    if (selected.length >= max) break;
+    if (seenSlugs.has(cluster.slug)) { duplicatesSkipped += 1; continue; }
+    const itemTokenSets = cluster.items.map((i) => titleTokens(i.title));
+    const isDuplicate = itemTokenSets.some((tokens) =>
+      seenTokenSets.some((seen) => sameEventTokens(tokens, seen)) ||
+      selectedTokenSets.some((chosen) => sameEventTokens(tokens, chosen)));
+    if (isDuplicate) { duplicatesSkipped += 1; continue; }
+    selected.push(cluster);
+    selectedTokenSets.push(...itemTokenSets);
+  }
+  return { selected, duplicatesSkipped };
+}
+
 /* ---------------- Supabase RPC ----------------
    DB access goes through SECURITY DEFINER functions (pipeline/poll-rpc.sql)
    called with the publishable key — public by design, same key as
@@ -350,10 +425,25 @@ function supabaseRpc(env) {
   return {
     configured: Boolean(url && key && secret),
     async loadSeen() {
-      const data = await rpc("poll_seen", { p_secret: secret });
+      // Recent published headlines via the public REST read (RLS allows
+      // reading published stories) for same-event dedupe. Fail-soft:
+      // slug-token comparison still applies if this read fails.
+      const [seenResult, headlinesResult] = await Promise.allSettled([
+        rpc("poll_seen", { p_secret: secret }),
+        fetchJson(
+          `${url}/rest/v1/stories?select=headline&order=published_at.desc&limit=50`,
+          { headers: { apikey: key, Accept: "application/json" } }, 8000),
+      ]);
+      if (seenResult.status === "rejected") throw seenResult.reason;
+      const data = seenResult.value;
+      const headlines = headlinesResult.status === "fulfilled" &&
+          Array.isArray(headlinesResult.value)
+        ? headlinesResult.value.map((r) => r?.headline).filter(Boolean)
+        : [];
       return {
         hashes: new Set(data?.hashes || []),
         slugs: new Set(data?.slugs || []),
+        headlines,
       };
     },
     async insertCandidateDraft(candidate, draft) {
@@ -738,9 +828,10 @@ export async function runPoll({ env = process.env, dryRun = false } = {}) {
   const seen = await db.loadSeen();
 
   const fresh = dedupeItems(pool, seen.hashes);
-  const clusters = clusterItems(fresh)
-    .filter((c) => !seen.slugs.has(c.slug))
-    .slice(0, MAX_DRAFTS_PER_RUN);
+  const { selected: clusters, duplicatesSkipped } = selectDistinctClusters(
+    clusterItems(fresh),
+    { seenSlugs: seen.slugs, seenHeadlines: seen.headlines || [] },
+  );
 
   const summary = {
     ok: true,
@@ -749,6 +840,7 @@ export async function runPoll({ env = process.env, dryRun = false } = {}) {
     sourceCounts,
     fresh: fresh.length,
     clustersConsidered: clusters.length,
+    duplicatesSkipped,
     feedErrors,
     drafts: [],
     errors: [],

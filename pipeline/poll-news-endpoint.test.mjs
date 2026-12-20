@@ -4,7 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import handler, {
   isAuthorized, normaliseCurrents, dedupeItems, clusterItems, validateDraft, runPoll,
-  generateDraft, createModelState, geminiModels,
+  generateDraft, createModelState, geminiModels, selectDistinctClusters, titleTokens,
+  sameEventTokens,
 } from "../api/poll-news.js";
 
 const now = new Date().toISOString();
@@ -51,6 +52,67 @@ test("clustering merges same story across sources and flags cross-check", () => 
   assert.equal(sat.crossChecked, true);
   assert.ok(sat.score > 50);
   assert.equal(clusters[0], sat); // India relevance + cross-check ranks first
+});
+
+test("same event worded differently clusters together (border story)", () => {
+  // Real queue duplicates from 20 Dec 2026: exact-word matching saw only
+  // "india" + "border" in common, so each phrasing became its own draft.
+  const titles = [
+    "India Summons Pakistani Diplomat Over Armed Intrusion and BSF Border Clash in Punjab",
+    "India and Pakistan Summon Respective Diplomats Following Border Gunfire Incident",
+    "India Summons Pak Envoy To Take Body After Border Intruder Shot Dead",
+    "India and Pakistan Exchange Diplomatic Summons Following Fatal Border Shooting",
+    "Sensex rises 400 points as banking stocks rally",
+  ];
+  const items = titles.map((title, i) => ({
+    title, url: `https://source-${i}.example/story`, sourceName: `Source ${i}`,
+    publishedAt: now, description: "", hash: `hash-${i}`,
+  }));
+  const clusters = clusterItems(items);
+  assert.equal(clusters.length, 2);
+  const border = clusters.find((c) => c.lead.title.includes("Border"));
+  assert.equal(border.items.length, 4);
+  assert.equal(border.crossChecked, true);
+  // Stemming/synonyms underpin the match.
+  assert.ok(titleTokens("Summons diplomats").has("summon"));
+  assert.ok(sameEventTokens(
+    titleTokens("India summons Pakistani envoy"),
+    titleTokens("Pakistan diplomat summoned by India"),
+  ));
+  assert.ok(!sameEventTokens(
+    titleTokens("Sensex rises as banking stocks rally"),
+    titleTokens("India beat Sri Lanka in ODI decider"),
+  ));
+});
+
+test("selectDistinctClusters blocks seen events and same-run repeats", () => {
+  const mk = (title, i) => ({
+    title, url: `https://source-${i}.example/story`, sourceName: `Source ${i}`,
+    publishedAt: now, description: "", hash: `hash-${i}`,
+  });
+  const clusters = clusterItems([
+    mk("India and Pakistan Summon Respective Diplomats Following Border Gunfire Incident", 0),
+    mk("Sensex rises 400 points as banking stocks rally", 1),
+    mk("India beat Sri Lanka by five wickets in ODI decider", 2),
+    mk("Monsoon rains lash Mumbai, trains delayed", 3),
+  ]);
+  // Already queued/published under an earlier slug: border event skipped,
+  // the next distinct events fill the run instead.
+  const seenSlug = selectDistinctClusters(clusters, {
+    seenSlugs: new Set(["india-pakistan-summon-diplomats-border-gunfire"]),
+  });
+  assert.equal(seenSlug.duplicatesSkipped, 1);
+  assert.equal(seenSlug.selected.length, 3);
+  assert.ok(!seenSlug.selected.some((c) => c.lead.title.includes("Border")));
+  // Same via a published headline, reworded.
+  const seenHeadline = selectDistinctClusters(clusters, {
+    seenHeadlines: ["India Summons Pakistani Diplomat Over Border Clash in Punjab"],
+  });
+  assert.ok(!seenHeadline.selected.some((c) => c.lead.title.includes("Border")));
+  // Nothing seen: top 3 distinct events, no skips.
+  const clean = selectDistinctClusters(clusters, {});
+  assert.equal(clean.selected.length, 3);
+  assert.equal(clean.duplicatesSkipped, 0);
 });
 
 test("validateDraft enforces shape and category whitelist", () => {

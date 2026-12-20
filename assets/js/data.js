@@ -650,7 +650,7 @@
   }
 
 
-  var SECTIONS = ["India", "Madhya Pradesh", "World", "Business", "Technology", "Sports", "Entertainment", "Opinion"];
+  var SECTIONS = ["India", "Madhya Pradesh", "Politics", "World", "Business", "Technology", "Sports", "Entertainment", "Opinion"];
 
   function bodyText(story) {
     return normalizeBody(story && story.body).map(function (item) {
@@ -734,7 +734,17 @@
     normalizeBody: normalizeBody,
     normalizeSources: normalizeSources,
     sections: SECTIONS,
-    sectionBrands: { "Madhya Pradesh": { brand: "MP Reports", tagline: "Madhya Pradesh ki khabrein — by The Reports" } },
+    sectionBrands: {
+      "India": { brand: "India Reports", tagline: "India ki khabrein — by The Reports" },
+      "Madhya Pradesh": { brand: "MP Reports", tagline: "Madhya Pradesh ki khabrein — by The Reports" },
+      "Politics": { brand: "Political Reports", tagline: "Politics ki khabrein — by The Reports" },
+      "World": { brand: "World Reports", tagline: "News from around the world — by The Reports" },
+      "Business": { brand: "Business Reports", tagline: "Business and markets, explained — by The Reports" },
+      "Technology": { brand: "Tech Reports", tagline: "Technology news that matters — by The Reports" },
+      "Sports": { brand: "Sports Reports", tagline: "Sports news, scores and stories — by The Reports" },
+      "Entertainment": { brand: "Entertainment Reports", tagline: "Entertainment news and culture — by The Reports" },
+      "Opinion": { brand: "Opinion Reports", tagline: "Vichaar aur vishleshan — by The Reports" }
+    },
     searchStories: searchStories,
     sectionStories: sectionStories,
     canonicalUrl: canonicalUrl,

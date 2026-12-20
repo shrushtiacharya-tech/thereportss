@@ -600,3 +600,15 @@ test("MP Reports: Indore/Bhopal headlines categorised Madhya Pradesh with boost"
   const plainCluster = clusterItems(dedupeItems(normaliseCurrents(plain)))[0];
   assert.ok(clusters[0].score > plainCluster.score, "MP boost applied");
 });
+
+test("Political Reports: politics headlines categorised Politics", () => {
+  for (const title of [
+    "BJP and Congress campaign heats up ahead of election voting",
+    "Parliament session: politics over new bill continues",
+  ]) {
+    const clusters = clusterItems(dedupeItems(normaliseCurrents({ news: [
+      { title, description: "x", url: "https://example-pol.com/" + title.length, author: "Wire", published: now, category: ["india"] },
+    ]})));
+    assert.equal(clusters[0].category, "Politics", title);
+  }
+});

@@ -132,7 +132,7 @@
         '<label>Body (one paragraph per blank line; ## for a heading)<textarea name="body" rows="12" required>' +
           esc(bodyToText(d.body)) + "</textarea></label>" +
         '<label>Category<select name="category">' +
-          ["India", "Madhya Pradesh", "World", "Business", "Technology", "Sports", "Entertainment", "Opinion"].map(function (c) {
+          ["India", "Madhya Pradesh", "Politics", "World", "Business", "Technology", "Sports", "Entertainment", "Opinion"].map(function (c) {
             return '<option' + (c === d.category ? " selected" : "") + ">" + c + "</option>";
           }).join("") + "</select></label>" +
         '<label>Slug<input name="slug" value="' + esc(d.slug || "") + '" required></label>' +
@@ -190,7 +190,7 @@
               '<label>Body (one paragraph per blank line; ## for a heading)<textarea name="body" rows="14" required>' +
                 esc(bodyToText(s.body)) + "</textarea></label>" +
               '<label>Category<select name="category">' +
-                ["India", "Madhya Pradesh", "World", "Business", "Technology", "Sports", "Entertainment", "Opinion"].map(function (c) {
+                ["India", "Madhya Pradesh", "Politics", "World", "Business", "Technology", "Sports", "Entertainment", "Opinion"].map(function (c) {
                   return '<option' + (c === s.category ? " selected" : "") + ">" + c + "</option>";
                 }).join("") + "</select></label>" +
               '<label>Tags (comma separated)<input name="tags" value="' + esc((s.tags || []).join(", ")) + '"></label>' +

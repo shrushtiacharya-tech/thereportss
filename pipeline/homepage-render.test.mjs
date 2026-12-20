@@ -108,12 +108,12 @@ test("sources normalise from strings and variant objects", () => {
   );
 });
 
-test("all pages cache-bust local assets at v15", () => {
+test("all pages cache-bust local assets at v16", () => {
   for (const page of ["index.html", "article.html", "admin.html", "about.html",
                       "contact.html", "corrections.html", "privacy.html", "search.html", "section.html"]) {
     const refs = read(page).match(/assets\/(?:css|js)\/[A-Za-z0-9_.-]+\.(?:css|js)(?:\?v=\d+)?/g) || [];
     assert.ok(refs.length, page + " has local assets");
-    for (const ref of refs) assert.ok(ref.endsWith("?v=15"), page + ": " + ref);
+    for (const ref of refs) assert.ok(ref.endsWith("?v=16"), page + ": " + ref);
   }
 });
 
@@ -175,7 +175,7 @@ test("no editor login in top nav; consistent footer; no placeholder copy", () =>
   for (const page of ["index.html","article.html","about.html","contact.html","corrections.html","privacy.html"]) {
     const html = read(page);
     assert.ok(!html.includes("admin-link"), page + ": no nav editor login");
-    for (const sec of ["India","World","Business","Technology","Sports","Entertainment","Opinion"]) {
+    for (const sec of ["India Reports","MP Reports","Political Reports","World Reports","Business Reports","Tech Reports","Sports Reports","Entertainment Reports","Opinion Reports"]) {
       assert.ok(html.includes(">" + sec + "</a>"), page + " footer/nav " + sec);
     }
     assert.ok(html.includes("© 2026 The Reports"), page + " copyright");
@@ -232,7 +232,7 @@ test("section fronts list deduped section stories newest first", () => {
     assert.ok(html.includes('class="nav-search" href="search.html"'), page + " search nav");
     assert.ok(!html.includes("#section-india-block\">"), page + " no anchor section links");
   }
-  assert.ok(read("index.html").includes('<h2><a href="section.html?section=India">India News</a></h2>'));
+  assert.ok(read("index.html").includes('<h2><a href="section.html?section=India">India Reports</a></h2>'));
   assert.ok(read("sitemap.xml").includes("section.html?section=Sports"));
   assert.ok(read("scripts/build.mjs").includes('"search.html"'));
 });
@@ -305,12 +305,12 @@ test("MP Reports sub-brand: nav/footer, homepage block, section branding, sitema
   assert.ok(index.includes('id="section-madhya-pradesh-block" hidden'), "MP block hidden until stories");
   assert.ok(index.includes("subbrand-strip") && index.includes("Madhya Pradesh ki khabrein"), "sub-brand strip");
   const data = read("assets/js/data.js");
-  assert.ok(data.includes('"India", "Madhya Pradesh", "World"'), "section order");
+  assert.ok(data.includes('"India", "Madhya Pradesh", "Politics", "World"'), "section order");
   assert.ok(data.includes('brand: "MP Reports"'), "brand meta");
   const browse = read("assets/js/browse.js");
   assert.ok(browse.includes("Latest MP News Today: Indore, Bhopal"), "MP SEO title");
   assert.ok(browse.includes('link[rel="canonical"]'), "MP canonical");
-  assert.ok(read("assets/js/admin.js").includes('"India", "Madhya Pradesh", "World"'), "admin category");
+  assert.ok(read("assets/js/admin.js").includes('"India", "Madhya Pradesh", "Politics", "World"'), "admin category");
   assert.ok(read("sitemap.xml").includes("section.html?section=Madhya%20Pradesh"), "sitemap MP");
 });
 
@@ -321,12 +321,31 @@ test("SEO titles and news blocks without keyword stuffing or fake exclusives", (
   assert.ok(index.includes('class="sr-only"') && index.includes("Latest News, Breaking News India"), "sr-only H1 suffix");
   assert.ok(index.includes(">Breaking News</span>"), "ticker label");
   assert.ok(index.includes("<h2>Latest News</h2>"), "latest block");
-  assert.ok(index.includes(">India News</a>"), "India News block");
+  assert.ok(index.includes(">India Reports</a>"), "India Reports block");
   assert.ok(!index.includes("Exclusive"), "no fake exclusive on homepage");
   const browse = read("assets/js/browse.js");
-  assert.ok(browse.includes('" News — Latest " + section + " News Today | The Reports"'), "section title pattern");
+  assert.ok(browse.includes('brand.brand + " — Latest " + section + " News Today | The Reports"'), "section title pattern");
   assert.ok(browse.includes("s.exclusive") && browse.includes("exclusive-badge"), "exclusive only when flagged");
   const article = read("assets/js/article.js");
   assert.ok(article.includes('story.headline + " | The Reports"'), "article title");
   assert.ok(article.includes('"keywords": tags.join(", ")'), "NewsArticle keywords from tags");
+});
+
+test("all sections sub-branded incl. new Political Reports", () => {
+  const brands = ["India Reports","MP Reports","Political Reports","World Reports","Business Reports","Tech Reports","Sports Reports","Entertainment Reports","Opinion Reports"];
+  for (const page of ["index.html","article.html","about.html","contact.html","corrections.html","privacy.html","search.html","section.html"]) {
+    const html = read(page);
+    for (const b of brands) assert.ok((html.match(new RegExp(b + "</a>", "g")) || []).length >= 2, page + " nav+footer " + b);
+    assert.ok(html.includes("section.html?section=Politics"), page + " Politics link");
+    // Political Reports sits after MP Reports in nav
+    assert.ok(html.indexOf("MP Reports</a>") < html.indexOf("Political Reports</a>"), page + " order");
+  }
+  const index = read("index.html");
+  for (const b of brands) assert.ok(index.includes("<strong>" + b + "</strong>"), "strip " + b);
+  assert.ok(index.includes('id="section-politics-block" hidden'), "politics block hidden until stories");
+  const data = read("assets/js/data.js");
+  for (const b of brands) assert.ok(data.includes('brand: "' + b + '"'), "brand meta " + b);
+  assert.ok(read("sitemap.xml").includes("section.html?section=Politics"), "sitemap Politics");
+  assert.ok(read("api/poll-news.js").includes('"Politics"'), "poll category");
+  assert.ok(read("pipeline/lib.mjs").includes("Politics:"), "lib politics keywords");
 });

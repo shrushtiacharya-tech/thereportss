@@ -22,6 +22,7 @@ export function storyHash(title, url) {
 
 const CATEGORY_KEYWORDS = {
   "Madhya Pradesh": ["madhya pradesh", "indore", "bhopal", "jabalpur", "gwalior", "ujjain", "mohan yadav"],
+  Politics: ["politics", "election", "parliament", "bjp", "congress", "lok sabha", "rajya sabha", "chief minister", "mla", "mp election", "voting", "campaign"],
   India: ["india", "delhi", "mumbai", "parliament", "modi", "supreme court", "lok sabha", "rupee"],
   World: ["united nations", "washington", "beijing", "london", "election", "summit", "war", "climate"],
   Business: ["market", "sensex", "nifty", "stock", "economy", "inflation", "rbi", "earnings", "startup"],

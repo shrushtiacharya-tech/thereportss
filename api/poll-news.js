@@ -14,7 +14,7 @@ import { slugify, storyHash, guessCategory, scoreStory } from "../pipeline/lib.m
 
 export const config = { maxDuration: 60 };
 
-const CATEGORIES = ["India", "Madhya Pradesh", "World", "Business", "Technology", "Sports", "Entertainment", "Opinion"];
+const CATEGORIES = ["India", "Madhya Pradesh", "Politics", "World", "Business", "Technology", "Sports", "Entertainment", "Opinion"];
 const MAX_DRAFTS_PER_RUN = 3;
 const INDIA_KEYWORDS = [
   "india", "indian", "delhi", "mumbai", "bengaluru", "chennai", "kolkata",
@@ -272,7 +272,7 @@ Strict rules:
 - The final paragraph must note that the report is based on the linked sources and is pending editor verification against the originals.
 - image_prompt: an editorial ILLUSTRATION concept only, no real people, no recognisable faces, no text, never a fake photograph of a real event.
 Reply with ONLY valid JSON in exactly this shape:
-{"headline":"...","summary":"2-3 sentences","body":["para1","para2","para3","para4","para5","para6"],"category":"India|Madhya Pradesh|World|Business|Technology|Sports|Entertainment|Opinion","slug":"kebab-case","meta_title":"<=60 chars","meta_description":"<=155 chars","tags":["..."],"image_prompt":"..."}`;
+{"headline":"...","summary":"2-3 sentences","body":["para1","para2","para3","para4","para5","para6"],"category":"India|Madhya Pradesh|Politics|World|Business|Technology|Sports|Entertainment|Opinion","slug":"kebab-case","meta_title":"<=60 chars","meta_description":"<=155 chars","tags":["..."],"image_prompt":"..."}`;
 
 export function validateDraft(raw, cluster) {
   if (!raw || typeof raw !== "object") throw new Error("Gemini returned no draft object");

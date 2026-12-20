@@ -111,7 +111,7 @@
       }).join("");
     }
 
-    ["India", "Madhya Pradesh", "World", "Business", "Technology", "Sports", "Entertainment", "Opinion"].forEach(function (section) {
+    TR.sections.forEach(function (section) {
       var el = document.getElementById("section-" + section.toLowerCase().replace(/\s+/g, "-"));
       if (!el) return;
       var inSection = take(all.filter(function (s) { return s.category === section; }))

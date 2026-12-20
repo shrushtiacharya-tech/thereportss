@@ -32,7 +32,7 @@
   }
   function card(s) {
     return '<article class="card">' + photo(s) +
-      '<p class="eyebrow">' + esc(s.category) + "</p>" +
+      '<p class="eyebrow">' + esc(s.category) + (s.exclusive ? ' <span class="exclusive-badge">Exclusive</span>' : "") + "</p>" +
       '<h3><a href="' + articleUrl(s) + '">' + esc(s.headline) + "</a></h3>" +
       "<p>" + esc(s.summary || "") + "</p>" + stamp(s) + "</article>";
   }
@@ -81,7 +81,7 @@
     }
     var brand = (TR.sectionBrands && TR.sectionBrands[section]) || null;
     if (brand) {
-      document.title = brand.brand + " — Madhya Pradesh News | The Reports";
+      document.title = brand.brand + " — Latest MP News Today: Indore, Bhopal & Madhya Pradesh | The Reports";
       head.textContent = brand.brand;
       var mast = document.querySelector(".masthead h1 a");
       if (mast) mast.textContent = brand.brand;
@@ -99,8 +99,20 @@
       if (link) link.setAttribute("href", canon);
       setMeta('meta[property="og:url"]', canon);
     } else {
-      document.title = section + " News | The Reports";
-      head.textContent = section;
+      document.title = section + " News — Latest " + section + " News Today | The Reports";
+      head.textContent = section + " News";
+      var sdesc = "Latest " + section + " news today: breaking headlines and editor-approved " +
+        section.toLowerCase() + " stories from The Reports.";
+      var setMeta2 = function (sel, val) { var el = document.querySelector(sel); if (el) el.setAttribute("content", val); };
+      setMeta2('meta[name="description"]', sdesc);
+      setMeta2('meta[property="og:title"]', document.title);
+      setMeta2('meta[property="og:description"]', sdesc);
+      setMeta2('meta[name="twitter:title"]', document.title);
+      setMeta2('meta[name="twitter:description"]', sdesc);
+      var scanon = "https://www.thereports.co.in/section.html?section=" + encodeURIComponent(section);
+      var slink = document.querySelector('link[rel="canonical"]');
+      if (slink) slink.setAttribute("href", scanon);
+      setMeta2('meta[property="og:url"]', scanon);
     }
     var list = TR.sectionStories(all, section);
     if (!list.length) {
@@ -109,11 +121,11 @@
       leadEl.innerHTML = ""; results.innerHTML = "";
       return;
     }
-    status.textContent = brand ? brand.tagline + ". Latest stories, newest first."
-      : "Latest " + section + " stories from The Reports, newest first.";
+    status.textContent = brand ? brand.tagline + ". Latest MP news from Indore, Bhopal and across Madhya Pradesh, newest first."
+      : "Latest " + section + " news today from The Reports, newest first.";
     var lead = list[0];
     leadEl.innerHTML = photo(lead) +
-      '<p class="eyebrow">' + esc(lead.category) + "</p>" +
+      '<p class="eyebrow">' + esc(lead.category) + (lead.exclusive ? ' <span class="exclusive-badge">Exclusive</span>' : "") + "</p>" +
       '<h2><a href="' + articleUrl(lead) + '">' + esc(lead.headline) + "</a></h2>" +
       '<p class="standfirst">' + esc(lead.summary || "") + "</p>" +
       '<p class="byline">' + esc(lead.author || "The Reports Desk") + "</p>" + stamp(lead);

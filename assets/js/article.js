@@ -97,7 +97,7 @@
       "publisher": {
         "@type": "Organization",
         "name": "The Reports",
-        "logo": { "@type": "ImageObject", "url": "https://www.thereports.co.in/logo.svg" }
+        "logo": { "@type": "ImageObject", "url": "https://www.thereports.co.in/logo.png" }
       },
       "mainEntityOfPage": { "@type": "WebPage", "@id": canonical },
       "articleSection": story.category || "News",

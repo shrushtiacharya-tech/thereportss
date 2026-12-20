@@ -102,16 +102,16 @@ test("selectDistinctClusters blocks seen events and same-run repeats", () => {
     seenSlugs: new Set(["india-pakistan-summon-diplomats-border-gunfire"]),
   });
   assert.equal(seenSlug.duplicatesSkipped, 1);
-  assert.equal(seenSlug.selected.length, 3);
+  assert.equal(seenSlug.selected.length, 3); // 4 clusters - 1 seen
   assert.ok(!seenSlug.selected.some((c) => c.lead.title.includes("Border")));
   // Same via a published headline, reworded.
   const seenHeadline = selectDistinctClusters(clusters, {
     seenHeadlines: ["India Summons Pakistani Diplomat Over Border Clash in Punjab"],
   });
   assert.ok(!seenHeadline.selected.some((c) => c.lead.title.includes("Border")));
-  // Nothing seen: top 3 distinct events, no skips.
+  // Nothing seen: all 4 distinct events (cap is 10/run now), no skips.
   const clean = selectDistinctClusters(clusters, {});
-  assert.equal(clean.selected.length, 3);
+  assert.equal(clean.selected.length, 4);
   assert.equal(clean.duplicatesSkipped, 0);
 });
 
@@ -725,7 +725,7 @@ test("MP + section feeds force category, cap 10, boost score", async () => {
   assert.equal(clusters[0].category, "Madhya Pradesh");
 });
 
-test("selection reserves an MP slot and prefers distinct categories", () => {
+test("selection reserves MP slots and prefers distinct categories", () => {
   const mk = (title, i, extra = {}) => ({
     title, url: `https://source-${i}.example/story`, sourceName: `Source ${i}`,
     publishedAt: now, description: "", hash: `hash-${i}`, ...extra,
@@ -743,9 +743,9 @@ test("selection reserves an MP slot and prefers distinct categories", () => {
   assert.ok(mp, "MP cluster categorised");
   assert.ok(clusters.indexOf(mp) >= 3, "MP cluster is outside the raw top 3");
   const { selected } = selectDistinctClusters(clusters, {});
-  assert.equal(selected.length, 3);
+  assert.equal(selected.length, 4); // all distinct events, cap 10
   assert.ok(selected.includes(mp), "best MP cluster reserved a slot");
-  assert.equal(new Set(selected.map((c) => c.category)).size, 3,
+  assert.equal(new Set(selected.map((c) => c.category)).size, 4,
     "selected categories are all distinct");
   // Seen MP story does not block the slot for a different MP story, and
   // with no fresh MP candidate the run still fills by score/diversity.
@@ -799,4 +799,60 @@ test("Hindi MP headlines get unique cluster slugs, not bare 'story'", () => {
     seenSlugs: new Set(["story"]),
   });
   assert.ok(selected.some((c) => c.category === "Madhya Pradesh"));
+});
+
+test("selection fills 10 drafts: 2 MP reserved, spread across sections", async () => {
+  const { MAX_DRAFTS_PER_RUN } = await import("../api/poll-news.js");
+  assert.equal(MAX_DRAFTS_PER_RUN, 10);
+  const mk = (title, i, extra = {}) => ({
+    title, url: `https://src-${i}.example/story`, sourceName: `Source ${i}`,
+    publishedAt: now, description: "", hash: `h-${i}`, ...extra,
+  });
+  const items = [];
+  // 8 high-scoring India stories that would fill a pure top-10.
+  const indiaHeadlines = [
+    "Parliament passes digital privacy legislation after debate",
+    "Supreme Court reserves verdict on electoral bonds case",
+    "Monsoon rains lash Mumbai, local trains delayed",
+    "Railway minister flags off Vande Bharat express train",
+    "Delhi airport terminal expansion inaugurated by minister",
+    "Highway authority awards expressway contract in Gujarat",
+    "Education ministry releases new school curriculum framework",
+    "Health ministry launches vaccination drive across districts",
+  ];
+  indiaHeadlines.forEach((t, i) => items.push(mk(t, i)));
+  items.push(mk("Sensex closes higher as bank shares rally", 20));
+  items.push(mk("India cricket team wins ODI series decider", 21));
+  items.push(mk("Shah Rukh Khan film trailer breaks records", 22));
+  items.push(mk("New smartphone launch packs AI camera", 23));
+  items.push(mk("इंदौर में मेट्रो परियोजना को मंजूरी मिली", 24, { forceCategory: "Madhya Pradesh" }));
+  items.push(mk("भोपाल में भारी बारिश से जलभराव हुआ", 25, { forceCategory: "Madhya Pradesh" }));
+  items.push(mk("जबलपुर में नया अस्पताल खुला", 26, { forceCategory: "Madhya Pradesh" }));
+  const clusters = clusterItems(items);
+  const { selected } = selectDistinctClusters(clusters, {});
+  assert.equal(selected.length, 10);
+  assert.equal(selected.filter((c) => c.category === "Madhya Pradesh").length, 2,
+    "exactly 2 MP drafts reserved");
+  const cats = new Set(selected.map((c) => c.category));
+  assert.ok(cats.size >= 5, `spread across sections, got ${[...cats]}`);
+  assert.ok(selected.filter((c) => c.category === "India").length <= 4,
+    "India does not flood the queue");
+});
+
+test("mapWithConcurrency caps parallelism at 5 and settles all", async () => {
+  const { mapWithConcurrency, DRAFT_CONCURRENCY } = await import("../api/poll-news.js");
+  assert.equal(DRAFT_CONCURRENCY, 5);
+  let inFlight = 0; let maxInFlight = 0;
+  const results = await mapWithConcurrency(
+    Array.from({ length: 10 }, (_, i) => i), DRAFT_CONCURRENCY, async (i) => {
+      inFlight += 1; maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((r) => setTimeout(r, 20));
+      inFlight -= 1;
+      if (i === 7) throw new Error("boom");
+      return i * 2;
+    });
+  assert.equal(maxInFlight, 5);
+  assert.equal(results.filter((r) => r.status === "fulfilled").length, 9);
+  assert.equal(results[7].status, "rejected");
+  assert.equal(results[9].value, 18); // order preserved
 });

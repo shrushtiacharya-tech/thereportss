@@ -94,7 +94,7 @@ test("dry run with stubbed fetch returns candidates and writes nothing", async (
     assert.equal(result.dryRun, true);
     assert.ok(result.candidates.length >= 1);
     assert.ok(calls.some((c) => c.url.includes("/rpc/poll_seen")));
-    assert.ok(calls.every((c) => c.url.includes("currentsapi.services") || c.url.includes("/rpc/poll_seen")));
+    assert.ok(calls.some((c) => c.url.includes("currentsapi.services"))); // RSS feeds also fetched, errors tolerated
     assert.ok(!calls.some((c) => c.url.includes("poll_insert"))); // dry run writes nothing
     assert.ok(!JSON.stringify(result).includes("test-key"));
     assert.ok(!JSON.stringify(result).includes("cron-test"));
@@ -611,4 +611,38 @@ test("Political Reports: politics headlines categorised Politics", () => {
     ]})));
     assert.equal(clusters[0].category, "Politics", title);
   }
+});
+
+test("RSS parser extracts headline/link/date, decodes entities, caps items", async () => {
+  const { parseRssFeed, RSS_FEEDS } = await import("../api/poll-news.js");
+  assert.ok(RSS_FEEDS.length >= 7);
+  const xml = `<?xml version="1.0"?><rss version="2.0"><channel>
+    <item><title><![CDATA[Monsoon &amp; rains hit Indore]]></title>
+    <link>https://example.com/monsoon</link>
+    <pubDate>Sun, 20 Dec 2026 10:00:00 GMT</pubDate>
+    <description>Heavy rain &lt;b&gt;reported&lt;/b&gt; in the city.</description></item>
+    <item><title>No link item</title></item>
+  </channel></rss>`;
+  const items = parseRssFeed(xml, RSS_FEEDS[0]);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].title, "Monsoon & rains hit Indore");
+  assert.equal(items[0].url, "https://example.com/monsoon");
+  assert.equal(items[0].publishedAt, "2026-12-20T10:00:00.000Z");
+  assert.ok(items[0].hash);
+  const atom = `<feed><entry><title>Atom story</title><link href="https://example.org/a" rel="alternate"/><published>2026-12-20T09:00:00Z</published></entry></feed>`;
+  const atomItems = parseRssFeed(atom, RSS_FEEDS[5]);
+  assert.equal(atomItems.length, 1);
+  assert.equal(atomItems[0].url, "https://example.org/a");
+  assert.equal(atomItems[0].categoryHint, "World");
+});
+
+test("optional GNews/NewsData normalisers map fields", async () => {
+  const { normaliseGNews, normaliseNewsData } = await import("../api/poll-news.js");
+  const g = normaliseGNews({ articles: [{ title: "G story", description: "d", url: "https://g.example/1", source: { name: "Wire G" }, publishedAt: now }] });
+  assert.equal(g.length, 1);
+  assert.equal(g[0].sourceName, "Wire G");
+  const n = normaliseNewsData({ results: [{ title: "N story", description: "d", link: "https://n.example/1", source_name: "Wire N", pubDate: "2026-12-20 10:00:00", category: ["politics"] }] });
+  assert.equal(n.length, 1);
+  assert.equal(n[0].url, "https://n.example/1");
+  assert.equal(n[0].publishedAt, "2026-12-20T10:00:00Z");
 });

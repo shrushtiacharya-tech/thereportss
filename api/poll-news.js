@@ -16,7 +16,10 @@ import { slugify, storyHash, guessCategory, scoreStory } from "../pipeline/lib.m
 export const config = { maxDuration: 60 };
 
 const CATEGORIES = ["India", "Madhya Pradesh", "Politics", "World", "Business", "Technology", "Sports", "Entertainment", "Opinion"];
-const MAX_DRAFTS_PER_RUN = 3;
+// Editor wants a full queue to choose from, not just the top 3:
+// 10 drafts/run, drafted 5-at-a-time (see runPoll) inside the 60s limit.
+export const MAX_DRAFTS_PER_RUN = 10;
+export const DRAFT_CONCURRENCY = 5;
 const INDIA_KEYWORDS = [
   "india", "indian", "delhi", "mumbai", "bengaluru", "chennai", "kolkata",
   "hyderabad", "parliament", "modi", "lok sabha", "rajya sabha", "supreme court",
@@ -533,23 +536,32 @@ export function selectDistinctClusters(clusters, {
   // Category diversity guarantee. Pure top-by-score selection starved
   // MP Reports: MP feeds fetch ~30 items a run, but single-source local
   // stories never outscore cross-checked national ones, so MP had zero
-  // stories. Reserve one of the run's slots for the best fresh Madhya
-  // Pradesh cluster whenever one exists, then fill the rest by score
-  // preferring categories not already in the run (a second India story
-  // only takes a slot once no other category is available).
+  // stories.
   const selected = [];
-  const reservedMp = eligible.find((c) => c.category === "Madhya Pradesh");
-  if (reservedMp && max >= 1) selected.push(reservedMp);
-  const rest = eligible.filter((c) => !selected.includes(c));
-  for (const cluster of rest) {
-    if (selected.length >= max) break;
-    if (!selected.some((c) => c.category === cluster.category)) {
-      selected.push(cluster);
-    }
+  // Reserve up to 2 slots for the best fresh Madhya Pradesh clusters.
+  for (const cluster of eligible) {
+    if (selected.length >= Math.min(2, max)) break;
+    if (cluster.category === "Madhya Pradesh") selected.push(cluster);
   }
-  for (const cluster of rest) {
-    if (selected.length >= max) break;
-    if (!selected.includes(cluster)) selected.push(cluster);
+  // Fill the rest round-robin by category: one story per section first
+  // (in score order), then a second per section, and so on — so the
+  // editor's queue spreads across sub-brands instead of 10 India stories.
+  const rest = eligible.filter((c) => !selected.includes(c));
+  const perCategory = new Map();
+  for (const c of selected) perCategory.set(c.category, (perCategory.get(c.category) || 0) + 1);
+  while (selected.length < max) {
+    const round = Math.min(...rest.filter((c) => !selected.includes(c)).map((c) => perCategory.get(c.category) || 0));
+    let progressed = false;
+    for (const cluster of rest) {
+      if (selected.length >= max) break;
+      if (selected.includes(cluster)) continue;
+      if ((perCategory.get(cluster.category) || 0) <= round) {
+        selected.push(cluster);
+        perCategory.set(cluster.category, (perCategory.get(cluster.category) || 0) + 1);
+        progressed = true;
+      }
+    }
+    if (!progressed) break;
   }
   // Report/draft in score order regardless of reservation order.
   selected.sort((a, b) => b.score - a.score);
@@ -665,7 +677,7 @@ Strict rules:
 - Never invent facts, quotes, numbers, names, dates or outcomes. If the facts are thin or uncertain, say what is not yet known and attribute claims ("according to reports", naming the outlet where given).
 - Neutral, serious newspaper tone. No sensationalism, no clickbait.
 - Source headlines may be in Hindi (e.g. Madhya Pradesh local feeds): translate the facts faithfully and write the article in English. Use the supplied category_hint as the category.
-- Write a FULL news article: 6-8 substantial body paragraphs (at least 1200 characters of body text in total), structured as: (1) lead paragraph with the key development, (2-3) the reported details with attribution, (4) background/context from the supplied facts, (5) reactions, significance or what it means, (6) what happens next / what is not yet known. Never submit a 2-3 line summary as the body. Where facts are thin, expand with attributed context and clearly flagged uncertainty — never invented detail.
+- Write a FULL news article: 5-6 substantial body paragraphs (at least 1000 characters of body text in total), structured as: (1) lead paragraph with the key development, (2-3) the reported details with attribution, (4) background/context from the supplied facts, (5) reactions, significance or what happens next / what is not yet known. Never submit a 2-3 line summary as the body. Where facts are thin, expand with attributed context and clearly flagged uncertainty — never invented detail.
 - The final paragraph must note that the report is based on the linked sources and is pending editor verification against the originals.
 - image_prompt: an editorial ILLUSTRATION concept only, no real people, no recognisable faces, no text, never a fake photograph of a real event.
 Reply with ONLY valid JSON in exactly this shape:
@@ -681,9 +693,9 @@ export function validateDraft(raw, cluster) {
     .filter(Boolean).slice(0, 8);
   if (!headline || !summary || !body.length) throw new Error("Gemini draft missing headline/summary/body");
   const bodyChars = body.reduce((n, p) => n + p.length, 0);
-  if (body.length < 5 || bodyChars < 1200) {
+  if (body.length < 5 || bodyChars < 1000) {
     const err = new Error(
-      `Gemini draft body too short (${body.length} paragraphs, ${bodyChars} chars; need >=5 paragraphs and >=1200 chars)`);
+      `Gemini draft body too short (${body.length} paragraphs, ${bodyChars} chars; need >=5 paragraphs and >=1000 chars)`);
     err.code = "DRAFT_TOO_SHORT";
     throw err;
   }
@@ -744,14 +756,14 @@ export function geminiModels(env) {
 // below so a run stays inside the 60s function limit even when several
 // drafts are generated in parallel and models are overloaded. Env
 // overrides exist for tests/tuning only.
-const GEMINI_TIMEOUT_MS = 25000;
-const GEMINI_FALLBACK_TIMEOUT_MS = 12000;
+const GEMINI_TIMEOUT_MS = 18000;
+const GEMINI_FALLBACK_TIMEOUT_MS = 8000;
 // A 503 is often transient high demand, so the same model gets one retry
 // after a short pause — but only while the run's time budget (well inside
 // the 60s function limit, leaving room for the DB insert) still allows a
 // meaningful attempt. Env overrides exist for tests/tuning only.
 const GEMINI_503_RETRY_DELAY_MS = 1500;
-const GEMINI_BUDGET_MS = 45000;
+const GEMINI_BUDGET_MS = 30000;
 const GEMINI_MIN_RETRY_MS = 5000;
 
 function timeoutFromEnv(env, name, fallback) {
@@ -785,7 +797,7 @@ function isModelFallbackError(err) {
     err?.code === "ETIMEDOUT" || err?.name === "AbortError";
 }
 
-export async function generateDraft(env, cluster, modelState = createModelState()) {
+export async function generateDraft(env, cluster, modelState = createModelState(), runDeadline = null) {
   const facts = cluster.items.map((i) => ({
     headline: i.title,
     metadata_summary: i.description,
@@ -799,7 +811,7 @@ export async function generateDraft(env, cluster, modelState = createModelState(
       role: "user",
       parts: [{ text: JSON.stringify({ category_hint: cluster.category, cross_checked: cluster.crossChecked, sources: facts }) }],
     }],
-    generationConfig: { temperature: 0.25, maxOutputTokens: 2600, responseMimeType: "application/json" },
+    generationConfig: { temperature: 0.25, maxOutputTokens: 1800, responseMimeType: "application/json" },
   });
   const models = geminiModels(env);
   // Start from the model already proven to work in this run, if any.
@@ -810,7 +822,8 @@ export async function generateDraft(env, cluster, modelState = createModelState(
   const attemptErrors = []; // one entry per failed model, for the final error
   let lastErr = null;
   let callCount = 0;
-  const deadline = Date.now() + timeoutFromEnv(env, "GEMINI_BUDGET_MS", GEMINI_BUDGET_MS);
+  const ownDeadline = Date.now() + timeoutFromEnv(env, "GEMINI_BUDGET_MS", GEMINI_BUDGET_MS);
+  const deadline = runDeadline ? Math.min(ownDeadline, runDeadline) : ownDeadline;
   const retryDelayMs = delayFromEnv(env, "GEMINI_503_RETRY_DELAY_MS", GEMINI_503_RETRY_DELAY_MS);
   while (queue.length) {
     let model = queue.shift();
@@ -902,6 +915,23 @@ export async function generateDraft(env, cluster, modelState = createModelState(
       attemptErrors.every((e) => /too short/.test(e.message))
     ? `Gemini draft too short on all models: ${formatModelErrors(attemptErrors)}`
     : `Gemini unavailable on all models: ${formatModelErrors(attemptErrors)}`);
+}
+
+// Run async work with a concurrency cap, preserving input order and
+// settling every item (one failure never sinks the batch).
+export async function mapWithConcurrency(items, limit, fn) {
+  const results = new Array(items.length);
+  let next = 0;
+  async function worker() {
+    while (next < items.length) {
+      const i = next; next += 1;
+      try { results[i] = { status: "fulfilled", value: await fn(items[i], i) }; }
+      catch (reason) { results[i] = { status: "rejected", reason }; }
+    }
+  }
+  await Promise.all(Array.from(
+    { length: Math.max(1, Math.min(limit, items.length)) }, worker));
+  return results;
 }
 
 /* ---------------- handler ---------------- */
@@ -1019,16 +1049,23 @@ export async function runPoll({ env = process.env, dryRun = false } = {}) {
     return summary;
   }
 
-  // Drafts are generated in parallel: sequentially, 3 drafts x Gemini
-  // latency (plus any model fallbacks) blew the function time limit
-  // (504 FUNCTION_INVOCATION_TIMEOUT). One shared modelState means the
-  // first model that works is reused and 404 models are not re-probed.
+  // Drafts are generated 5-at-a-time: sequentially, 10 drafts x Gemini
+  // latency (plus any model fallbacks) would blow the function time
+  // limit (504 FUNCTION_INVOCATION_TIMEOUT), while all-10-at-once risks
+  // free-tier rate limits. One shared modelState means the first model
+  // that works is reused and 404 models are not re-probed.
   const modelState = createModelState();
+  // Shared drafting deadline: feeds+seen already spent part of the 60s
+  // function budget, so all 10 drafts (5 at a time, two waves) must
+  // finish drafting within ~42s, leaving room for DB inserts.
+  const runDeadline = Date.now() + 42000;
   const processCluster = async (cluster) => {
     // Draft first: if Gemini fails we skip without marking the story seen,
     // so a later run can retry and the queue stays clean.
-    const draft = await generateDraft(env, cluster, modelState);
-    const photo = await findCommonsImage(draft.headline, draft.tags);
+    // No Commons photo lookup here: the editor uploads her own photos and
+    // pipeline image URLs never render, so it only burned run time.
+    const draft = await generateDraft(env, cluster, modelState, runDeadline);
+    const photo = null;
     // Reserve the slug synchronously (no await between check and add) so
     // parallel drafts cannot claim the same slug.
     let slug = draft.slug;
@@ -1080,7 +1117,7 @@ export async function runPoll({ env = process.env, dryRun = false } = {}) {
     };
   };
 
-  const results = await Promise.allSettled(clusters.map(processCluster));
+  const results = await mapWithConcurrency(clusters, DRAFT_CONCURRENCY, processCluster);
   // Report in cluster (score) order regardless of completion order.
   results.forEach((r, i) => {
     if (r.status === "fulfilled") summary.drafts.push(r.value);

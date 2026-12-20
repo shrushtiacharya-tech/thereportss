@@ -302,31 +302,37 @@ export function validateDraft(raw, cluster) {
 // UNAVAILABLE under high demand or simply time out, so on 404/503/timeout
 // walk this fallback list of current free-tier models. (gemini-1.5-flash
 // was removed 19 Dec 2026: it 404s on v1beta for this key/project, and as
-// the last fallback its error masked the real per-model failures.) Other
-// errors (auth, quota, bad request) would fail identically on every model,
-// so they surface immediately — but still with earlier models' errors
-// attached, so one failure never masks another.
+// the last fallback its error masked the real per-model failures. On
+// 20 Dec 2026 Google reported the 2.5/2.0 families are no longer available
+// to new users and recommended gemini-3.5-flash-lite / gemini-3.8-flash,
+// so those lead the list, with the rolling -latest aliases behind them.)
+// Other errors (auth, quota, bad request) would fail identically on every
+// model, so they surface immediately — but still with earlier models'
+// errors attached, so one failure never masks another.
 const GEMINI_FALLBACK_MODELS = [
-  "gemini-2.5-flash-lite",
-  "gemini-2.0-flash",
-  "gemini-2.0-flash-lite",
+  "gemini-3.8-flash",
   "gemini-flash-latest",
+  "gemini-flash-lite-latest",
 ];
 
 export function geminiModels(env) {
   const configured = (env.GEMINI_MODEL || "").trim();
-  // Ignore a stale 1.5 override: that family is gone from v1beta.
-  const primary = configured && !configured.startsWith("gemini-1.5")
+  // Ignore stale overrides from retired families: 1.5 is gone from v1beta
+  // and 2.5/2.0 are no longer available to new users (Google, 20 Dec 2026).
+  const retired = /^gemini-(1\.5|2\.0|2\.5)/.test(configured);
+  const primary = configured && !retired
     ? configured
-    : "gemini-2.5-flash";
+    : "gemini-3.5-flash-lite";
   return [...new Set([primary, ...GEMINI_FALLBACK_MODELS])];
 }
 
-// Per-call Gemini timeouts: 20s for the first model tried, 12s for each
-// fallback, so a run stays inside the 60s function limit even when several
-// drafts are generated in parallel and models are overloaded. Env overrides
-// exist for tests/tuning only.
-const GEMINI_TIMEOUT_MS = 20000;
+// Per-call Gemini timeouts: 25s for the first model tried (gemini-flash-
+// latest timed out at 12s on 20 Dec 2026, so the lead model gets real
+// headroom), 12s for each fallback, all capped by the 45s run budget
+// below so a run stays inside the 60s function limit even when several
+// drafts are generated in parallel and models are overloaded. Env
+// overrides exist for tests/tuning only.
+const GEMINI_TIMEOUT_MS = 25000;
 const GEMINI_FALLBACK_TIMEOUT_MS = 12000;
 // A 503 is often transient high demand, so the same model gets one retry
 // after a short pause — but only while the run's time budget (well inside
@@ -348,7 +354,7 @@ function delayFromEnv(env, name, fallback) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// "gemini-2.5-flash: HTTP 503 ...; gemini-2.5-flash-lite: HTTP 404 ..."
+// "gemini-3.5-flash-lite: HTTP 503 ...; gemini-3.8-flash: HTTP 404 ..."
 // Every model tried contributes its own status, so the final error string
 // shows the whole picture instead of only the last model's failure.
 function formatModelErrors(attemptErrors) {

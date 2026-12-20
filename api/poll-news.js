@@ -3,8 +3,9 @@
 // POST/GET /api/poll-news            (Authorization: Bearer $CRON_SECRET)
 // POST/GET /api/poll-news?dry=1      (same auth; returns clusters, writes nothing)
 //
-// Flow: Currents API is used for story DISCOVERY/metadata only (its free
-// terms do not permit storing or republishing article text). Headlines are
+// Flow: Currents API + publisher RSS feeds (+ optional GNews/NewsData keys
+// if configured) are used for story DISCOVERY/metadata only (headline,
+// link, date — article text is never stored or republished). Headlines are
 // deduped, clustered across sources and scored; Gemini writes an ORIGINAL
 // draft from the headline-level facts with source attribution; the draft is
 // inserted into Supabase as status='pending'. Nothing here publishes — the
@@ -87,6 +88,32 @@ async function fetchJson(url, options = {}, timeoutMs = 12000) {
   }
 }
 
+async function fetchText(url, options = {}, timeoutMs = 10000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { ...options, signal: ctrl.signal });
+    const text = await res.text();
+    if (!res.ok) {
+      const host = (() => { try { return new URL(url).host; } catch { return ""; } })();
+      const err = new Error(`HTTP ${res.status} from ${host}`);
+      err.status = res.status;
+      throw err;
+    }
+    return text;
+  } catch (err) {
+    if (err?.name === "AbortError") {
+      const host = (() => { try { return new URL(url).host; } catch { return ""; } })();
+      const timeoutErr = new Error(`Timeout after ${timeoutMs}ms fetching ${host}`);
+      timeoutErr.code = "ETIMEDOUT";
+      throw timeoutErr;
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /* ---------------- Currents normalisation / dedupe / cluster ---------------- */
 
 export function normaliseCurrents(payload) {
@@ -101,6 +128,107 @@ export function normaliseCurrents(payload) {
       sourceName: String(it.author || "Currents source").trim(),
       publishedAt: it.published || null,
       categoryHint: Array.isArray(it.category) ? it.category[0] : it.category || null,
+    }))
+    .filter((it) => it.title && /^https?:\/\//.test(it.url))
+    .map((it) => ({ ...it, hash: storyHash(it.title, it.url) }));
+}
+
+/* ---------------- RSS discovery sources (free, no key) ----------------
+   Publisher RSS feeds verified returning XML on 20 Dec 2026. Discovery
+   only: headline/link/date are taken; feed descriptions are used
+   transiently as drafting input and never stored or republished, same
+   rule as Currents. Each item carries its source domain (via the article
+   URL) so cross-source clustering/cross-check works across feeds. */
+export const RSS_FEEDS = [
+  { id: "rss-pib", name: "PIB", url: "https://www.pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3", categoryHint: "India" },
+  { id: "rss-the-hindu", name: "The Hindu", url: "https://www.thehindu.com/news/national/feeder/default.rss", categoryHint: "India" },
+  { id: "rss-indian-express", name: "The Indian Express", url: "https://indianexpress.com/section/india/feed/", categoryHint: "India" },
+  { id: "rss-ndtv", name: "NDTV", url: "https://feeds.feedburner.com/ndtvnews-top-stories", categoryHint: "India" },
+  { id: "rss-times-of-india", name: "Times of India", url: "https://timesofindia.indiatimes.com/rssfeedstopstories.cms", categoryHint: "India" },
+  { id: "rss-bbc-world", name: "BBC News", url: "https://feeds.bbci.co.uk/news/world/rss.xml", categoryHint: "World" },
+  { id: "rss-al-jazeera", name: "Al Jazeera", url: "https://www.aljazeera.com/xml/rss/all.xml", categoryHint: "World" },
+];
+const RSS_ITEMS_PER_FEED = 15;
+const MAX_CANDIDATE_POOL = 180;
+
+function decodeXmlEntities(text) {
+  return String(text || "")
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)))
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
+}
+
+function xmlTag(block, tag) {
+  const m = block.match(new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, "i"));
+  return m ? decodeXmlEntities(m[1]).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() : "";
+}
+
+function xmlLink(block) {
+  const plain = xmlTag(block, "link");
+  if (/^https?:\/\//.test(plain)) return plain;
+  // Atom: <link href="..." rel="alternate"/>
+  const links = [...block.matchAll(/<link\b([^>]*)\/?>/gi)];
+  for (const [, attrs] of links) {
+    const href = attrs.match(/href="([^"]+)"/i)?.[1] || "";
+    const rel = attrs.match(/rel="([^"]+)"/i)?.[1] || "alternate";
+    if (href && rel === "alternate") return decodeXmlEntities(href);
+  }
+  return plain;
+}
+
+// Minimal RSS 2.0 / Atom parser: item/entry blocks, title/link/date only
+// (description kept transiently, capped, for drafting context).
+export function parseRssFeed(xml, feed) {
+  const text = String(xml || "").replace(/^\uFEFF/, "");
+  const blocks = text.match(/<item\b[\s\S]*?<\/item>/gi) ||
+    text.match(/<entry\b[\s\S]*?<\/entry>/gi) || [];
+  return blocks.slice(0, RSS_ITEMS_PER_FEED)
+    .map((block) => {
+      const title = xmlTag(block, "title");
+      const url = xmlLink(block);
+      const dateRaw = xmlTag(block, "pubDate") || xmlTag(block, "published") ||
+        xmlTag(block, "updated") || xmlTag(block, "dc:date");
+      const parsed = dateRaw ? Date.parse(dateRaw) : NaN;
+      return {
+        title,
+        description: xmlTag(block, "description").slice(0, 600),
+        url,
+        sourceName: feed.name,
+        publishedAt: Number.isFinite(parsed) ? new Date(parsed).toISOString() : null,
+        categoryHint: feed.categoryHint || null,
+      };
+    })
+    .filter((it) => it.title && /^https?:\/\//.test(it.url))
+    .map((it) => ({ ...it, hash: storyHash(it.title, it.url) }));
+}
+
+/* -------- optional extra APIs (only if keys are configured) -------- */
+export function normaliseGNews(payload) {
+  return (payload?.articles || [])
+    .map((it) => ({
+      title: String(it.title || "").trim(),
+      description: String(it.description || "").trim().slice(0, 600),
+      url: String(it.url || "").trim(),
+      sourceName: String(it.source?.name || "GNews source").trim(),
+      publishedAt: it.publishedAt || null,
+      categoryHint: null,
+    }))
+    .filter((it) => it.title && /^https?:\/\//.test(it.url))
+    .map((it) => ({ ...it, hash: storyHash(it.title, it.url) }));
+}
+
+export function normaliseNewsData(payload) {
+  return (payload?.results || [])
+    .map((it) => ({
+      title: String(it.title || "").trim(),
+      description: String(it.description || "").trim().slice(0, 600),
+      url: String(it.link || "").trim(),
+      sourceName: String(it.source_name || it.source_id || "NewsData source").trim(),
+      publishedAt: it.pubDate ? it.pubDate.replace(" ", "T") + "Z" : null,
+      categoryHint: Array.isArray(it.category) ? it.category[0] : null,
     }))
     .filter((it) => it.title && /^https?:\/\//.test(it.url))
     .map((it) => ({ ...it, hash: storyHash(it.title, it.url) }));
@@ -510,40 +638,83 @@ function send(res, status, body) {
 
 export async function runPoll({ env = process.env, dryRun = false } = {}) {
   const newsKey = env.NEWS_API_KEY || env.CURRENTS_API_KEY || "";
-  if (!newsKey) throw Object.assign(new Error("NEWS_API_KEY is not configured"), { status: 500 });
+  // Currents key is optional now: RSS feeds alone can feed a run.
   const db = supabaseRpc(env);
   if (!db.configured) throw Object.assign(new Error("CRON_SECRET is not configured"), { status: 500 });
   if (!dryRun && !env.GEMINI_API_KEY) throw Object.assign(new Error("GEMINI_API_KEY is not configured"), { status: 500 });
 
-  // Three Currents calls per run: general latest + India search + MP
-  // Reports (Madhya Pradesh) search. At a 30-minute schedule that is
-  // ~144 requests/day, inside the 250/day free quota. One feed failing
-  // does not sink the run.
-  const feeds = [
-    "https://api.currentsapi.services/v1/latest-news?language=en",
-    `https://api.currentsapi.services/v1/search?keywords=${encodeURIComponent("India")}&language=en`,
-    `https://api.currentsapi.services/v1/search?keywords=${encodeURIComponent("Madhya Pradesh Indore Bhopal")}&language=en`,
-  ];
+  // Discovery sources, all fetched in parallel; one failing does not
+  // sink the run. Currents: 3 calls/run (~144/day at 30-min schedule,
+  // inside the 250/day free quota). RSS: 7 publisher feeds, no key/quota.
+  // GNews/NewsData: only when their env keys are configured later.
   const feedErrors = [];
-  const settled = await Promise.allSettled(feeds.map((u) => fetchJson(u, {
-    headers: {
-      Accept: "application/json",
-      Authorization: `Bearer ${newsKey.trim()}`,
-      "User-Agent": "thereports-newsroom/1.0",
-    },
-  }, 12000)));
+  const sourceCounts = {};
+  const jobs = [];
+  if (newsKey) {
+    const currentsFeeds = [
+      ["latest-news", "https://api.currentsapi.services/v1/latest-news?language=en"],
+      ["search-india", `https://api.currentsapi.services/v1/search?keywords=${encodeURIComponent("India")}&language=en`],
+      ["search-madhya-pradesh", `https://api.currentsapi.services/v1/search?keywords=${encodeURIComponent("Madhya Pradesh Indore Bhopal")}&language=en`],
+    ];
+    for (const [id, url] of currentsFeeds) {
+      jobs.push({
+        id,
+        run: async () => normaliseCurrents(await fetchJson(url, {
+          headers: {
+            Accept: "application/json",
+            Authorization: `Bearer ${newsKey.trim()}`,
+            "User-Agent": "thereports-newsroom/1.0",
+          },
+        }, 12000)),
+      });
+    }
+  }
+  for (const feed of RSS_FEEDS) {
+    jobs.push({
+      id: feed.id,
+      run: async () => parseRssFeed(await fetchText(feed.url, {
+        headers: {
+          Accept: "application/rss+xml, application/atom+xml, text/xml, */*",
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36", // PIB 403s bot UAs
+        },
+      }, 10000), feed),
+    });
+  }
+  if ((env.GNEWS_API_KEY || "").trim()) {
+    jobs.push({
+      id: "gnews",
+      run: async () => normaliseGNews(await fetchJson(
+        `https://gnews.io/api/v4/top-headlines?country=in&lang=en&max=10&apikey=${encodeURIComponent(env.GNEWS_API_KEY.trim())}`,
+        { headers: { Accept: "application/json" } }, 10000)),
+    });
+  }
+  if ((env.NEWSDATA_API_KEY || "").trim()) {
+    jobs.push({
+      id: "newsdata",
+      run: async () => normaliseNewsData(await fetchJson(
+        `https://newsdata.io/api/1/latest?country=in&language=en&apikey=${encodeURIComponent(env.NEWSDATA_API_KEY.trim())}`,
+        { headers: { Accept: "application/json" } }, 10000)),
+    });
+  }
+  const settled = await Promise.allSettled(jobs.map((j) => j.run()));
   const items = [];
   settled.forEach((r, i) => {
-    if (r.status === "fulfilled") items.push(...normaliseCurrents(r.value));
-    else feedErrors.push({ feed: ["latest-news", "search-india", "search-madhya-pradesh"][i] || "feed-" + i, error: String(r.reason?.message || r.reason) });
+    if (r.status === "fulfilled") {
+      sourceCounts[jobs[i].id] = r.value.length;
+      items.push(...r.value);
+    } else {
+      feedErrors.push({ feed: jobs[i].id, error: String(r.reason?.message || r.reason) });
+    }
   });
   if (!items.length) {
-    throw Object.assign(new Error("Currents returned no usable items"), { status: 502, feedErrors });
+    throw Object.assign(new Error("No discovery source returned usable items"), { status: 502, feedErrors });
   }
+  // Cap the candidate pool so clustering stays fast inside the time limit.
+  const pool = items.slice(0, MAX_CANDIDATE_POOL);
 
   const seen = await db.loadSeen();
 
-  const fresh = dedupeItems(items, seen.hashes);
+  const fresh = dedupeItems(pool, seen.hashes);
   const clusters = clusterItems(fresh)
     .filter((c) => !seen.slugs.has(c.slug))
     .slice(0, MAX_DRAFTS_PER_RUN);
@@ -551,7 +722,8 @@ export async function runPoll({ env = process.env, dryRun = false } = {}) {
   const summary = {
     ok: true,
     dryRun,
-    fetched: items.length,
+    fetched: pool.length,
+    sourceCounts,
     fresh: fresh.length,
     clustersConsidered: clusters.length,
     feedErrors,

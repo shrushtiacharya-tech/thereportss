@@ -14,12 +14,18 @@ import { slugify, storyHash, guessCategory, scoreStory } from "../pipeline/lib.m
 
 export const config = { maxDuration: 60 };
 
-const CATEGORIES = ["India", "World", "Business", "Technology", "Sports", "Entertainment", "Opinion"];
+const CATEGORIES = ["India", "Madhya Pradesh", "World", "Business", "Technology", "Sports", "Entertainment", "Opinion"];
 const MAX_DRAFTS_PER_RUN = 3;
 const INDIA_KEYWORDS = [
   "india", "indian", "delhi", "mumbai", "bengaluru", "chennai", "kolkata",
   "hyderabad", "parliament", "modi", "lok sabha", "rajya sabha", "supreme court",
   "rbi", "sensex", "nifty", "rupee", "isro", "cricket", "ipl",
+];
+// MP Reports sub-brand: local Madhya Pradesh stories get a scoring boost
+// and are categorised under Madhya Pradesh.
+const MP_KEYWORDS = [
+  "madhya pradesh", "indore", "bhopal", "jabalpur", "gwalior", "ujjain",
+  "mohan yadav", "mp police", "mp board",
 ];
 const STOPWORDS = new Set([
   "the", "and", "for", "with", "from", "that", "this", "after", "over",
@@ -144,14 +150,18 @@ export function clusterItems(items) {
     const hint = c.lead.categoryHint
       ? c.lead.categoryHint[0].toUpperCase() + c.lead.categoryHint.slice(1).toLowerCase()
       : "India";
-    const category = guessCategory(text, CATEGORIES.includes(hint) ? hint : "India");
+    const mpHits = MP_KEYWORDS.filter((k) => text.toLowerCase().includes(k)).length;
+    const category = mpHits
+      ? "Madhya Pradesh"
+      : guessCategory(text, CATEGORIES.includes(hint) ? hint : "India");
     const indiaHits = INDIA_KEYWORDS.filter((k) => text.toLowerCase().includes(k)).length;
     const base = scoreStory({
       publishedAt: c.lead.publishedAt,
       sourceCount: domains.size,
       text,
     });
-    const score = Math.max(0, Math.min(100, base + Math.min(15, indiaHits * 5)));
+    const score = Math.max(0, Math.min(100,
+      base + Math.min(15, indiaHits * 5) + Math.min(15, mpHits * 8)));
     return {
       lead: c.lead,
       items: c.items,
@@ -262,7 +272,7 @@ Strict rules:
 - The final paragraph must note that the report is based on the linked sources and is pending editor verification against the originals.
 - image_prompt: an editorial ILLUSTRATION concept only, no real people, no recognisable faces, no text, never a fake photograph of a real event.
 Reply with ONLY valid JSON in exactly this shape:
-{"headline":"...","summary":"2-3 sentences","body":["para1","para2","para3","para4","para5","para6"],"category":"India|World|Business|Technology|Sports|Entertainment|Opinion","slug":"kebab-case","meta_title":"<=60 chars","meta_description":"<=155 chars","tags":["..."],"image_prompt":"..."}`;
+{"headline":"...","summary":"2-3 sentences","body":["para1","para2","para3","para4","para5","para6"],"category":"India|Madhya Pradesh|World|Business|Technology|Sports|Entertainment|Opinion","slug":"kebab-case","meta_title":"<=60 chars","meta_description":"<=155 chars","tags":["..."],"image_prompt":"..."}`;
 
 export function validateDraft(raw, cluster) {
   if (!raw || typeof raw !== "object") throw new Error("Gemini returned no draft object");
@@ -505,12 +515,14 @@ export async function runPoll({ env = process.env, dryRun = false } = {}) {
   if (!db.configured) throw Object.assign(new Error("CRON_SECRET is not configured"), { status: 500 });
   if (!dryRun && !env.GEMINI_API_KEY) throw Object.assign(new Error("GEMINI_API_KEY is not configured"), { status: 500 });
 
-  // Two Currents calls per run: general latest + India-focused search.
-  // At a 30-minute schedule that is ~96 requests/day, inside the 250/day
-  // free quota. One feed failing does not sink the run.
+  // Three Currents calls per run: general latest + India search + MP
+  // Reports (Madhya Pradesh) search. At a 30-minute schedule that is
+  // ~144 requests/day, inside the 250/day free quota. One feed failing
+  // does not sink the run.
   const feeds = [
     "https://api.currentsapi.services/v1/latest-news?language=en",
     `https://api.currentsapi.services/v1/search?keywords=${encodeURIComponent("India")}&language=en`,
+    `https://api.currentsapi.services/v1/search?keywords=${encodeURIComponent("Madhya Pradesh Indore Bhopal")}&language=en`,
   ];
   const feedErrors = [];
   const settled = await Promise.allSettled(feeds.map((u) => fetchJson(u, {
@@ -523,7 +535,7 @@ export async function runPoll({ env = process.env, dryRun = false } = {}) {
   const items = [];
   settled.forEach((r, i) => {
     if (r.status === "fulfilled") items.push(...normaliseCurrents(r.value));
-    else feedErrors.push({ feed: i === 0 ? "latest-news" : "search-india", error: String(r.reason?.message || r.reason) });
+    else feedErrors.push({ feed: ["latest-news", "search-india", "search-madhya-pradesh"][i] || "feed-" + i, error: String(r.reason?.message || r.reason) });
   });
   if (!items.length) {
     throw Object.assign(new Error("Currents returned no usable items"), { status: 502, feedErrors });

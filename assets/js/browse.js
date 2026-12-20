@@ -79,15 +79,38 @@
       leadEl.innerHTML = ""; results.innerHTML = "";
       return;
     }
-    document.title = section + " News | The Reports";
-    head.textContent = section;
+    var brand = (TR.sectionBrands && TR.sectionBrands[section]) || null;
+    if (brand) {
+      document.title = brand.brand + " — Madhya Pradesh News | The Reports";
+      head.textContent = brand.brand;
+      var mast = document.querySelector(".masthead h1 a");
+      if (mast) mast.textContent = brand.brand;
+      var tag = document.querySelector(".masthead .tagline");
+      if (tag) tag.textContent = brand.tagline;
+      var desc = brand.tagline + ". Latest Madhya Pradesh, Indore and Bhopal news, editor-approved.";
+      var setMeta = function (sel, val) { var el = document.querySelector(sel); if (el) el.setAttribute("content", val); };
+      setMeta('meta[name="description"]', desc);
+      setMeta('meta[property="og:title"]', document.title);
+      setMeta('meta[property="og:description"]', desc);
+      setMeta('meta[name="twitter:title"]', document.title);
+      setMeta('meta[name="twitter:description"]', desc);
+      var canon = "https://www.thereports.co.in/section.html?section=" + encodeURIComponent(section);
+      var link = document.querySelector('link[rel="canonical"]');
+      if (link) link.setAttribute("href", canon);
+      setMeta('meta[property="og:url"]', canon);
+    } else {
+      document.title = section + " News | The Reports";
+      head.textContent = section;
+    }
     var list = TR.sectionStories(all, section);
     if (!list.length) {
-      status.textContent = "No " + section + " stories published yet. Please check back shortly.";
+      status.textContent = brand ? brand.tagline + ". Stories coming soon — please check back shortly."
+        : "No " + section + " stories published yet. Please check back shortly.";
       leadEl.innerHTML = ""; results.innerHTML = "";
       return;
     }
-    status.textContent = "Latest " + section + " stories from The Reports, newest first.";
+    status.textContent = brand ? brand.tagline + ". Latest stories, newest first."
+      : "Latest " + section + " stories from The Reports, newest first.";
     var lead = list[0];
     leadEl.innerHTML = photo(lead) +
       '<p class="eyebrow">' + esc(lead.category) + "</p>" +

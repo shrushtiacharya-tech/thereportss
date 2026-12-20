@@ -108,12 +108,12 @@ test("sources normalise from strings and variant objects", () => {
   );
 });
 
-test("all pages cache-bust local assets at v12", () => {
+test("all pages cache-bust local assets at v15", () => {
   for (const page of ["index.html", "article.html", "admin.html", "about.html",
                       "contact.html", "corrections.html", "privacy.html", "search.html", "section.html"]) {
     const refs = read(page).match(/assets\/(?:css|js)\/[A-Za-z0-9_.-]+\.(?:css|js)(?:\?v=\d+)?/g) || [];
     assert.ok(refs.length, page + " has local assets");
-    for (const ref of refs) assert.ok(ref.endsWith("?v=13"), page + ": " + ref);
+    for (const ref of refs) assert.ok(ref.endsWith("?v=15"), page + ": " + ref);
   }
 });
 
@@ -232,7 +232,7 @@ test("section fronts list deduped section stories newest first", () => {
     assert.ok(html.includes('class="nav-search" href="search.html"'), page + " search nav");
     assert.ok(!html.includes("#section-india-block\">"), page + " no anchor section links");
   }
-  assert.ok(read("index.html").includes('<h2><a href="section.html?section=India">India</a></h2>'));
+  assert.ok(read("index.html").includes('<h2><a href="section.html?section=India">India News</a></h2>'));
   assert.ok(read("sitemap.xml").includes("section.html?section=Sports"));
   assert.ok(read("scripts/build.mjs").includes('"search.html"'));
 });
@@ -292,4 +292,41 @@ test("google logo/favicon: raster icons, organization logo, og fallback", async 
   assert.equal(ico.readUInt16LE(2), 1, "ico type");
   assert.equal(ico[6], 48, "ico width 48");
   assert.ok(read("scripts/build.mjs").includes("icons-data.mjs"));
+});
+
+
+test("MP Reports sub-brand: nav/footer, homepage block, section branding, sitemap", () => {
+  for (const page of ["index.html","article.html","about.html","contact.html","corrections.html","privacy.html","search.html","section.html"]) {
+    const html = read(page);
+    assert.ok((html.match(/MP Reports<\/a>/g) || []).length >= 2, page + " nav+footer MP Reports");
+    assert.ok(html.includes("section.html?section=Madhya%20Pradesh"), page + " MP link");
+  }
+  const index = read("index.html");
+  assert.ok(index.includes('id="section-madhya-pradesh-block" hidden'), "MP block hidden until stories");
+  assert.ok(index.includes("subbrand-strip") && index.includes("Madhya Pradesh ki khabrein"), "sub-brand strip");
+  const data = read("assets/js/data.js");
+  assert.ok(data.includes('"India", "Madhya Pradesh", "World"'), "section order");
+  assert.ok(data.includes('brand: "MP Reports"'), "brand meta");
+  const browse = read("assets/js/browse.js");
+  assert.ok(browse.includes("Latest MP News Today: Indore, Bhopal"), "MP SEO title");
+  assert.ok(browse.includes('link[rel="canonical"]'), "MP canonical");
+  assert.ok(read("assets/js/admin.js").includes('"India", "Madhya Pradesh", "World"'), "admin category");
+  assert.ok(read("sitemap.xml").includes("section.html?section=Madhya%20Pradesh"), "sitemap MP");
+});
+
+test("SEO titles and news blocks without keyword stuffing or fake exclusives", () => {
+  const index = read("index.html");
+  assert.ok(index.includes("<title>The Reports — Latest News, Breaking News India &amp; World News Today</title>"), "homepage title");
+  assert.ok(index.includes("Latest news and breaking news from India"), "homepage description");
+  assert.ok(index.includes('class="sr-only"') && index.includes("Latest News, Breaking News India"), "sr-only H1 suffix");
+  assert.ok(index.includes(">Breaking News</span>"), "ticker label");
+  assert.ok(index.includes("<h2>Latest News</h2>"), "latest block");
+  assert.ok(index.includes(">India News</a>"), "India News block");
+  assert.ok(!index.includes("Exclusive"), "no fake exclusive on homepage");
+  const browse = read("assets/js/browse.js");
+  assert.ok(browse.includes('" News — Latest " + section + " News Today | The Reports"'), "section title pattern");
+  assert.ok(browse.includes("s.exclusive") && browse.includes("exclusive-badge"), "exclusive only when flagged");
+  const article = read("assets/js/article.js");
+  assert.ok(article.includes('story.headline + " | The Reports"'), "article title");
+  assert.ok(article.includes('"keywords": tags.join(", ")'), "NewsArticle keywords from tags");
 });

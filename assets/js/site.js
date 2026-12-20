@@ -48,7 +48,7 @@
   }
   function card(s) {
     return '<article class="card">' + photo(s) +
-      '<p class="eyebrow">' + esc(s.category) + "</p>" +
+      '<p class="eyebrow">' + esc(s.category) + (s.exclusive ? ' <span class="exclusive-badge">Exclusive</span>' : "") + "</p>" +
       '<h3><a href="' + articleUrl(s) + '">' + esc(s.headline) + "</a></h3>" +
       "<p>" + esc(s.summary) + "</p>" + stamp(s) + "</article>";
   }
@@ -86,7 +86,7 @@
     var leadEl = document.getElementById("lead-story");
     if (leadEl && lead) {
       leadEl.innerHTML = photo(lead) +
-        '<p class="eyebrow">' + esc(lead.category) + "</p>" +
+        '<p class="eyebrow">' + esc(lead.category) + (lead.exclusive ? ' <span class="exclusive-badge">Exclusive</span>' : "") + "</p>" +
         '<h2><a href="' + articleUrl(lead) + '">' + esc(lead.headline) + "</a></h2>" +
         '<p class="standfirst">' + esc(lead.summary) + "</p>" +
         '<p class="byline">' + esc(lead.author) + "</p>" + stamp(lead);
@@ -96,7 +96,7 @@
     if (secondary) {
       secondary.innerHTML = front.slice(1, 5).map(function (s) {
         return '<article class="story">' + photo(s) +
-          '<p class="eyebrow">' + esc(s.category) + "</p>" +
+          '<p class="eyebrow">' + esc(s.category) + (s.exclusive ? ' <span class="exclusive-badge">Exclusive</span>' : "") + "</p>" +
           '<h3><a href="' + articleUrl(s) + '">' + esc(s.headline) + "</a></h3>" +
           "<p>" + esc(s.summary) + "</p>" +
           '<p class="byline">' + esc(s.author) + "</p>" + stamp(s) + "</article>";
@@ -111,8 +111,8 @@
       }).join("");
     }
 
-    ["India", "World", "Business", "Technology", "Sports", "Entertainment", "Opinion"].forEach(function (section) {
-      var el = document.getElementById("section-" + section.toLowerCase());
+    ["India", "Madhya Pradesh", "World", "Business", "Technology", "Sports", "Entertainment", "Opinion"].forEach(function (section) {
+      var el = document.getElementById("section-" + section.toLowerCase().replace(/\s+/g, "-"));
       if (!el) return;
       var inSection = take(all.filter(function (s) { return s.category === section; }))
         .slice(0, 4);

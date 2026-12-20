@@ -11,13 +11,13 @@
 </script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The Reports — India and World News, Business, Technology, Sports</title>
-<meta name="description" content="The Reports is an independent digital news portal covering India, world, business, technology, sports and entertainment, with editor-approved, source-credited reporting.">
+<title>The Reports — Latest News, Breaking News India &amp; World News Today</title>
+<meta name="description" content="Latest news and breaking news from India and the world today, plus Madhya Pradesh, Indore and Bhopal news, business, sports and entertainment — editor-approved reporting from The Reports.">
 <link rel="canonical" href="https://www.thereports.co.in/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="The Reports">
-<meta property="og:title" content="The Reports — India and World News">
-<meta property="og:description" content="Independent digital journalism: India, world, business, technology, sports and entertainment.">
+<meta property="og:title" content="The Reports — Latest News, Breaking News India &amp; World News Today">
+<meta property="og:description" content="Latest and breaking news from India, Madhya Pradesh and the world today — editor-approved, source-credited reporting.">
 <meta property="og:url" content="https://www.thereports.co.in/">
 <meta property="og:image" content="https://www.thereports.co.in/og-image.png">
 <meta property="og:image:width" content="1200">
@@ -25,14 +25,14 @@
 <meta property="og:image:alt" content="The Reports — Independent Digital Journalism">
 <meta name="twitter:image" content="https://www.thereports.co.in/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="The Reports — India and World News">
-<meta name="twitter:description" content="Independent digital journalism: India, world, business, technology, sports and entertainment.">
+<meta name="twitter:title" content="The Reports — Latest News, Breaking News India &amp; World News Today">
+<meta name="twitter:description" content="Latest and breaking news from India, Madhya Pradesh and the world today — editor-approved, source-credited reporting.">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="assets/css/styles.css?v=13">
+<link rel="stylesheet" href="assets/css/styles.css?v=15">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -80,11 +80,12 @@
   </div></div>
   <div class="masthead">
     <p class="kicker">Independent Digital Journalism</p>
-    <h1><a href="index.html">The Reports</a></h1>
+    <h1><a href="index.html">The Reports</a><span class="sr-only"> — Latest News, Breaking News India &amp; World News Today</span></h1>
     <p class="tagline">Accuracy is our foundation. Verification is our process.</p>
   </div>
   <nav class="mainnav" aria-label="Sections"><div class="wrap">
     <a href="section.html?section=India">India</a>
+    <a href="section.html?section=Madhya%20Pradesh">MP Reports</a>
     <a href="section.html?section=World">World</a>
     <a href="section.html?section=Business">Business</a>
     <a href="section.html?section=Technology">Technology</a>
@@ -93,15 +94,15 @@
     <a href="section.html?section=Opinion">Opinion</a>
     <a class="nav-search" href="search.html" aria-label="Search The Reports">Search</a>
   </div></nav>
-  <div class="ticker" aria-label="Latest headlines">
-    <span class="label">Latest</span>
+  <div class="ticker" aria-label="Breaking news headlines">
+    <span class="label">Breaking News</span>
     <div class="items" id="ticker-items"></div>
   </div>
 </header>
 
 <main class="wrap">
   <section class="section-block" id="published-section" hidden>
-    <div class="section-head"><h2>Just Published</h2></div>
+    <div class="section-head"><h2>Latest News</h2></div>
     <div class="cards" id="published-cards"></div>
   </section>
 
@@ -115,27 +116,32 @@
   </div>
 
   <section class="section-block" id="section-india-block">
-    <div class="section-head"><h2><a href="section.html?section=India">India</a></h2><a href="section.html?section=India">More India news</a></div>
+    <div class="section-head"><h2><a href="section.html?section=India">India News</a></h2><a href="section.html?section=India">More India news</a></div>
     <div class="cards" id="section-india"></div>
   </section>
+  <p class="subbrand-strip">From The Reports family: <a href="section.html?section=Madhya%20Pradesh"><strong>MP Reports</strong></a> — Madhya Pradesh ki khabrein.</p>
+  <section class="section-block" id="section-madhya-pradesh-block" hidden>
+    <div class="section-head"><h2><a href="section.html?section=Madhya%20Pradesh">MP Reports</a></h2><a href="section.html?section=Madhya%20Pradesh">More MP news</a></div>
+    <div class="cards" id="section-madhya-pradesh"></div>
+  </section>
   <section class="section-block" id="section-world-block">
-    <div class="section-head"><h2><a href="section.html?section=World">World</a></h2><a href="section.html?section=World">More World news</a></div>
+    <div class="section-head"><h2><a href="section.html?section=World">World News</a></h2><a href="section.html?section=World">More World news</a></div>
     <div class="cards" id="section-world"></div>
   </section>
   <section class="section-block" id="section-business-block">
-    <div class="section-head"><h2><a href="section.html?section=Business">Business</a></h2><a href="section.html?section=Business">More Business news</a></div>
+    <div class="section-head"><h2><a href="section.html?section=Business">Business News</a></h2><a href="section.html?section=Business">More Business news</a></div>
     <div class="cards" id="section-business"></div>
   </section>
   <section class="section-block" id="section-technology-block">
-    <div class="section-head"><h2><a href="section.html?section=Technology">Technology</a></h2><a href="section.html?section=Technology">More Technology news</a></div>
+    <div class="section-head"><h2><a href="section.html?section=Technology">Technology News</a></h2><a href="section.html?section=Technology">More Technology news</a></div>
     <div class="cards" id="section-technology"></div>
   </section>
   <section class="section-block" id="section-sports-block">
-    <div class="section-head"><h2><a href="section.html?section=Sports">Sports</a></h2><a href="section.html?section=Sports">More Sports news</a></div>
+    <div class="section-head"><h2><a href="section.html?section=Sports">Sports News</a></h2><a href="section.html?section=Sports">More Sports news</a></div>
     <div class="cards" id="section-sports"></div>
   </section>
   <section class="section-block" id="section-entertainment-block">
-    <div class="section-head"><h2><a href="section.html?section=Entertainment">Entertainment</a></h2><a href="section.html?section=Entertainment">More Entertainment news</a></div>
+    <div class="section-head"><h2><a href="section.html?section=Entertainment">Entertainment News</a></h2><a href="section.html?section=Entertainment">More Entertainment news</a></div>
     <div class="cards" id="section-entertainment"></div>
   </section>
   <section class="section-block" id="section-opinion-block">
@@ -153,6 +159,7 @@
     </div>
     <div><h4>Sections</h4><ul>
       <li><a href="section.html?section=India">India</a></li>
+      <li><a href="section.html?section=Madhya%20Pradesh">MP Reports</a></li>
       <li><a href="section.html?section=World">World</a></li>
       <li><a href="section.html?section=Business">Business</a></li>
       <li><a href="section.html?section=Technology">Technology</a></li>
@@ -177,8 +184,8 @@
   </div></div>
 </footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="assets/js/config.js?v=13"></script>
-<script src="assets/js/data.js?v=13"></script>
-<script src="assets/js/site.js?v=13"></script>
+<script src="assets/js/config.js?v=15"></script>
+<script src="assets/js/data.js?v=15"></script>
+<script src="assets/js/site.js?v=15"></script>
 </body>
 </html>

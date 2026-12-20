@@ -650,7 +650,7 @@
   }
 
 
-  var SECTIONS = ["India", "World", "Business", "Technology", "Sports", "Entertainment", "Opinion"];
+  var SECTIONS = ["India", "Madhya Pradesh", "World", "Business", "Technology", "Sports", "Entertainment", "Opinion"];
 
   function bodyText(story) {
     return normalizeBody(story && story.body).map(function (item) {
@@ -734,6 +734,7 @@
     normalizeBody: normalizeBody,
     normalizeSources: normalizeSources,
     sections: SECTIONS,
+    sectionBrands: { "Madhya Pradesh": { brand: "MP Reports", tagline: "Madhya Pradesh ki khabrein — by The Reports" } },
     searchStories: searchStories,
     sectionStories: sectionStories,
     canonicalUrl: canonicalUrl,

@@ -587,3 +587,16 @@ test("mixed per-model failures all appear in the final error string", async () =
       });
   } finally { globalThis.fetch = originalFetch; }
 });
+
+test("MP Reports: Indore/Bhopal headlines categorised Madhya Pradesh with boost", () => {
+  const mp = { news: [
+    { title: "Indore metro corridor gets Madhya Pradesh cabinet approval", description: "x", url: "https://example-mp.com/metro", author: "Wire MP", published: now, category: ["india"] },
+  ]};
+  const clusters = clusterItems(dedupeItems(normaliseCurrents(mp)));
+  assert.equal(clusters[0].category, "Madhya Pradesh");
+  const plain = { news: [
+    { title: "Cabinet approves new corridor project for the city", description: "x", url: "https://example-mp.com/plain", author: "Wire", published: now, category: ["india"] },
+  ]};
+  const plainCluster = clusterItems(dedupeItems(normaliseCurrents(plain)))[0];
+  assert.ok(clusters[0].score > plainCluster.score, "MP boost applied");
+});

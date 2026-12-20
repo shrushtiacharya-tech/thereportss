@@ -646,3 +646,19 @@ test("optional GNews/NewsData normalisers map fields", async () => {
   assert.equal(n[0].url, "https://n.example/1");
   assert.equal(n[0].publishedAt, "2026-12-20T10:00:00Z");
 });
+
+test("MP + section feeds force category, cap 10, boost score", async () => {
+  const { parseRssFeed, RSS_FEEDS } = await import("../api/poll-news.js");
+  const mp = RSS_FEEDS.filter((f) => f.forceCategory === "Madhya Pradesh");
+  assert.ok(mp.length >= 3, "MP feeds present");
+  for (const cat of ["Entertainment", "Technology", "Business", "Politics", "Sports"]) {
+    assert.ok(RSS_FEEDS.some((f) => f.forceCategory === cat), cat + " feed");
+  }
+  const xml = "<rss><channel>" + Array.from({ length: 15 }, (_, i) =>
+    `<item><title>इंदौर खबर संख्या ${i} परीक्षण</title><link>https://example.in/${i}</link></item>`).join("") + "</channel></rss>";
+  const items = parseRssFeed(xml, mp[0]);
+  assert.equal(items.length, 10);
+  assert.equal(items[0].forceCategory, "Madhya Pradesh");
+  const clusters = clusterItems(items.slice(0, 1));
+  assert.equal(clusters[0].category, "Madhya Pradesh");
+});

@@ -147,9 +147,26 @@ export const RSS_FEEDS = [
   { id: "rss-times-of-india", name: "Times of India", url: "https://timesofindia.indiatimes.com/rssfeedstopstories.cms", categoryHint: "India" },
   { id: "rss-bbc-world", name: "BBC News", url: "https://feeds.bbci.co.uk/news/world/rss.xml", categoryHint: "World" },
   { id: "rss-al-jazeera", name: "Al Jazeera", url: "https://www.aljazeera.com/xml/rss/all.xml", categoryHint: "World" },
+  // MP Reports: verified live 20 Dec 2026 (200 XML, MP/Indore headlines).
+  // Hindi headlines are fine — Gemini translates the facts into English.
+  // (Patrika/Nai Dunia/News18/Zee/HT-city/TOI-city feeds were dead/blocked.)
+  { id: "rss-amarujala-mp", name: "Amar Ujala", url: "https://www.amarujala.com/rss/madhya-pradesh.xml", forceCategory: "Madhya Pradesh", itemsPerFeed: 10 },
+  { id: "rss-amarujala-indore", name: "Amar Ujala Indore", url: "https://www.amarujala.com/rss/indore.xml", forceCategory: "Madhya Pradesh", itemsPerFeed: 10 },
+  { id: "rss-ibc24-mp", name: "IBC24", url: "https://www.ibc24.in/madhya-pradesh/feed", forceCategory: "Madhya Pradesh", itemsPerFeed: 10 },
+  // Per-section sub-brand feeds, verified live 20 Dec 2026, capped 10/feed.
+  { id: "rss-bollywood-hungama", name: "Bollywood Hungama", url: "https://www.bollywoodhungama.com/feed/", forceCategory: "Entertainment", itemsPerFeed: 10 },
+  { id: "rss-ie-entertainment", name: "The Indian Express", url: "https://indianexpress.com/section/entertainment/feed/", forceCategory: "Entertainment", itemsPerFeed: 10 },
+  { id: "rss-ie-technology", name: "The Indian Express", url: "https://indianexpress.com/section/technology/feed/", forceCategory: "Technology", itemsPerFeed: 10 },
+  { id: "rss-toi-gadgets", name: "Times of India Gadgets", url: "https://timesofindia.indiatimes.com/rssfeeds/66949542.cms", forceCategory: "Technology", itemsPerFeed: 10 },
+  { id: "rss-mint", name: "Mint", url: "https://www.livemint.com/rss/news", forceCategory: "Business", itemsPerFeed: 10 },
+  { id: "rss-economic-times", name: "Economic Times", url: "https://economictimes.indiatimes.com/rssfeedstopstories.cms", forceCategory: "Business", itemsPerFeed: 10 },
+  { id: "rss-ie-business", name: "The Indian Express", url: "https://indianexpress.com/section/business/feed/", forceCategory: "Business", itemsPerFeed: 10 },
+  { id: "rss-ie-political-pulse", name: "The Indian Express", url: "https://indianexpress.com/section/political-pulse/feed/", forceCategory: "Politics", itemsPerFeed: 10 },
+  { id: "rss-espncricinfo", name: "ESPNcricinfo", url: "https://www.espncricinfo.com/rss/content/story/feeds/0.xml", forceCategory: "Sports", itemsPerFeed: 10 },
+  { id: "rss-toi-sports", name: "Times of India Sports", url: "https://timesofindia.indiatimes.com/rssfeeds/4719148.cms", forceCategory: "Sports", itemsPerFeed: 10 },
 ];
 const RSS_ITEMS_PER_FEED = 15;
-const MAX_CANDIDATE_POOL = 180;
+const MAX_CANDIDATE_POOL = 320;
 
 function decodeXmlEntities(text) {
   return String(text || "")
@@ -185,7 +202,7 @@ export function parseRssFeed(xml, feed) {
   const text = String(xml || "").replace(/^\uFEFF/, "");
   const blocks = text.match(/<item\b[\s\S]*?<\/item>/gi) ||
     text.match(/<entry\b[\s\S]*?<\/entry>/gi) || [];
-  return blocks.slice(0, RSS_ITEMS_PER_FEED)
+  return blocks.slice(0, feed.itemsPerFeed || RSS_ITEMS_PER_FEED)
     .map((block) => {
       const title = xmlTag(block, "title");
       const url = xmlLink(block);
@@ -198,7 +215,8 @@ export function parseRssFeed(xml, feed) {
         url,
         sourceName: feed.name,
         publishedAt: Number.isFinite(parsed) ? new Date(parsed).toISOString() : null,
-        categoryHint: feed.categoryHint || null,
+        categoryHint: feed.forceCategory || feed.categoryHint || null,
+        forceCategory: feed.forceCategory || null,
       };
     })
     .filter((it) => it.title && /^https?:\/\//.test(it.url))
@@ -279,9 +297,12 @@ export function clusterItems(items) {
       ? c.lead.categoryHint[0].toUpperCase() + c.lead.categoryHint.slice(1).toLowerCase()
       : "India";
     const mpHits = MP_KEYWORDS.filter((k) => text.toLowerCase().includes(k)).length;
-    const category = mpHits
-      ? "Madhya Pradesh"
-      : guessCategory(text, CATEGORIES.includes(hint) ? hint : "India");
+    const forced = c.items.find((i) => i.forceCategory)?.forceCategory;
+    const category = forced && CATEGORIES.includes(forced)
+      ? forced
+      : mpHits
+        ? "Madhya Pradesh"
+        : guessCategory(text, CATEGORIES.includes(hint) ? hint : "India");
     const indiaHits = INDIA_KEYWORDS.filter((k) => text.toLowerCase().includes(k)).length;
     const base = scoreStory({
       publishedAt: c.lead.publishedAt,
@@ -289,7 +310,8 @@ export function clusterItems(items) {
       text,
     });
     const score = Math.max(0, Math.min(100,
-      base + Math.min(15, indiaHits * 5) + Math.min(15, mpHits * 8)));
+      base + Math.min(15, indiaHits * 5) + Math.min(15, mpHits * 8) +
+      (forced ? 10 : 0)));
     return {
       lead: c.lead,
       items: c.items,
@@ -396,6 +418,7 @@ Strict rules:
 - Never copy sentences or phrasing from the supplied material; write entirely in your own words.
 - Never invent facts, quotes, numbers, names, dates or outcomes. If the facts are thin or uncertain, say what is not yet known and attribute claims ("according to reports", naming the outlet where given).
 - Neutral, serious newspaper tone. No sensationalism, no clickbait.
+- Source headlines may be in Hindi (e.g. Madhya Pradesh local feeds): translate the facts faithfully and write the article in English. Use the supplied category_hint as the category.
 - Write a FULL news article: 6-8 substantial body paragraphs (at least 1200 characters of body text in total), structured as: (1) lead paragraph with the key development, (2-3) the reported details with attribution, (4) background/context from the supplied facts, (5) reactions, significance or what it means, (6) what happens next / what is not yet known. Never submit a 2-3 line summary as the body. Where facts are thin, expand with attributed context and clearly flagged uncertainty — never invented detail.
 - The final paragraph must note that the report is based on the linked sources and is pending editor verification against the originals.
 - image_prompt: an editorial ILLUSTRATION concept only, no real people, no recognisable faces, no text, never a fake photograph of a real event.

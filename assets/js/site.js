@@ -55,6 +55,7 @@
   }
 
   function render(all, fresh) {
+    if (TR.beginPhotoRender) TR.beginPhotoRender();
     all = TR.dedupeStories ? TR.dedupeStories(all) : all;
     var used = {};
     function take(list) {

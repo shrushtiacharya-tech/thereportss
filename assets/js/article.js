@@ -64,6 +64,7 @@
   }
 
   function render(story, pool) {
+    if (TR.beginPhotoRender) TR.beginPhotoRender();
     var canonical = "https://www.thereports.co.in/article.html?id=" +
       encodeURIComponent(story.slug || story.id);
     var description = story.metaDescription || story.summary || "";

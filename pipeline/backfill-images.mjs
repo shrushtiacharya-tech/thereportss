@@ -20,7 +20,7 @@ const limit = Number(process.argv.find((a) => a.startsWith("--limit="))?.split("
 
 const headers = { apikey: PUBLISHABLE_KEY, Accept: "application/json" };
 const res = await fetch(
-  `${SUPABASE_URL}/rest/v1/stories?select=id,slug,headline,tags,image_url` +
+  `${SUPABASE_URL}/rest/v1/stories?select=id,slug,headline,summary,body,category,tags,image_url` +
   `&image_url=is.null&order=published_at.desc&limit=${limit}`,
   { headers });
 if (!res.ok) throw new Error(`stories read failed: HTTP ${res.status}`);
@@ -28,8 +28,15 @@ const stories = await res.json();
 console.log(`${stories.length} published stories without an image (limit ${limit})`);
 
 let attached = 0;
+const usedImageUrls = new Set(); // every story gets a different photo
 for (const story of stories) {
-  const photo = await findCommonsImage(story.headline, story.tags || []);
+  const body = (Array.isArray(story.body) ? story.body : [])
+    .map((b) => (b && typeof b === "object" ? (b.p || b.h || "") : String(b || "")));
+  const photo = await findCommonsImage(story.headline, story.tags || [], {
+    summary: story.summary, body, category: story.category,
+    excludeUrls: [...usedImageUrls],
+  });
+  if (photo) usedImageUrls.add(photo.image_url);
   if (!photo) { console.log(`- no licensed photo: ${story.slug}`); continue; }
   console.log(`${apply ? "attach" : "would attach"}: ${story.slug} <- ${photo.image_url}`);
   if (!apply) { attached++; continue; }

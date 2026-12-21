@@ -429,12 +429,17 @@
   /* Published stories from the database, newest first.
      Resolves to [] on any failure so callers fall back to static stories. */
 
-  /* Licensed file-photo fallback for DB stories with no image.
-     Donor choice is keyword-scored against the story headline/summary/
-     tags so a story never gets a wrong-subject photo (e.g. a coal mine
-     illustrating an animal-centre story). With no keyword match, a
-     neutral section photo is used where one exists; otherwise the
-     story keeps the honest placeholder. */
+  /* Licensed file-photo fallback for stories with no image of their own.
+     Editor decision 2026-12-21: a DIFFERENT, relevant photo for every
+     story. Keywords are extracted from the headline (weighted most),
+     tags, summary and body, then scored against a large pool of
+     free-licensed Wikimedia Commons file photos (subject keywords per
+     photo) plus the static stories' licensed photos. Selection is
+     deterministic per story (slug hash breaks ties, so similar stories
+     spread across the pool instead of all landing on one image), and a
+     per-render registry (beginPhotoRender) guarantees no image repeats
+     within one page render when an alternative exists. Captions always
+     credit the photographer/licence and label the photo representative. */
   var DONOR_KEYWORDS = {
     "chinakuri-mine-blast-42-bodies-located": ["mine", "mining", "coal", "colliery", "chinakuri", "asansol"],
     "umar-khalid-four-day-interim-bail": ["court", "bail", "khalid", "judge", "trial", "supreme"],
@@ -448,82 +453,121 @@
     "china-dune-part-three-screenings-cancelled": ["film", "cinema", "movie", "dune", "screening", "premiere"],
     "editorial-chinakuri-mine-safety": ["mine", "mining", "coal", "editorial"]
   };
-  var NEUTRAL_DONORS = {
-    India: {
-      imageUrl: "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/India_Gate_in_New_Delhi_03-2016.jpg/1280px-India_Gate_in_New_Delhi_03-2016.jpg",
-      imageCredit: "A.Savin / Wikimedia Commons (FAL)",
-      imageSourceUrl: "https://commons.wikimedia.org/wiki/File:India_Gate_in_New_Delhi_03-2016.jpg",
-      subject: "India Gate, New Delhi"
-    },
-    Business: { slug: "sensex-nifty-close-december-18", subject: "The Bombay Stock Exchange building in Mumbai" },
-    Technology: { slug: "neel-nanda-deepmind-resignation-ai-safety", subject: "Google DeepMind headquarters in London" },
-    Sports: { slug: "india-sri-lanka-odi-decider-gill-century", subject: "A cricket stadium" },
-    Entertainment: { slug: "china-dune-part-three-screenings-cancelled", subject: "A cinema auditorium" },
-    Politics: { slug: "umar-khalid-four-day-interim-bail", subject: "The Supreme Court of India in New Delhi" },
-    "Madhya Pradesh": {
-      imageUrl: "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/India_Gate_in_New_Delhi_03-2016.jpg/1280px-India_Gate_in_New_Delhi_03-2016.jpg",
-      imageCredit: "A.Savin / Wikimedia Commons (FAL)",
-      imageSourceUrl: "https://commons.wikimedia.org/wiki/File:India_Gate_in_New_Delhi_03-2016.jpg",
-      subject: "India Gate, New Delhi"
-    },
-    World: { slug: "canada-250-billion-fdi-india-cepa", subject: "The Parliament of Canada in Ottawa" },
-    Opinion: { slug: "editorial-chinakuri-mine-safety", subject: "A coal mine in Dhanbad, India" }
-  };
+  /* Distinct licensed file photos by subject; keywords drive matching,
+     sections are a weak prior only. Generated from Wikimedia Commons
+     (CC/CC0/public-domain/GODL licences verified, credit per photo). */
+  var PHOTO_POOL = [{"subject":"Airport india","keywords":["aircraft","airline","airport","aviation","flight","india"],"sections":["India"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/Indira_Gandhi_AIRPORT_DELHI_INDIA_FEB_2013_%288561442655%29.jpg/1280px-Indira_Gandhi_AIRPORT_DELHI_INDIA_FEB_2013_%288561442655%29.jpg","imageCredit":"calflier001 / Wikimedia Commons (CC BY-SA 2.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Indira_Gandhi_AIRPORT_DELHI_INDIA_FEB_2013_(8561442655).jpg"},{"subject":"Delhi metro","keywords":["delhi","metro","train","transport"],"sections":["India"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/DelhiMetroYellowLine.JPG/1280px-DelhiMetroYellowLine.JPG","imageCredit":"WillaMissionary / Wikimedia Commons (CC0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:DelhiMetroYellowLine.JPG"},{"subject":"Election voting india","keywords":["election","india","polling","vote","voters","voting"],"sections":["India"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e9/Polling_officials_standing_in_a_queue_to_receive_the_Electronic_Voting_Machines_and_election_material_for_State_Assembly_Elections_at_Serampore_Textile_College%2C_Hooghly_West_Bengal_on_April_21%2C2006.jpg/1280px-thumbnail.jpg","imageCredit":"Election Commission of India / Wikimedia Commons (GODL-India)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Polling_officials_standing_in_a_queue_to_receive_the_Electronic_Voting_Machines_and_election_material_for_State_Assembly_Elections_at_Serampore_Textile_College,_Hooghly_West_Bengal_on_April_21,2006.jpg"},{"subject":"Farmer india field","keywords":["agriculture","crop","farm","farmer","field","india","kisan"],"sections":["India"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/Paddy_Field_at_Eravathour_Thrissur.jpg/1280px-Paddy_Field_at_Eravathour_Thrissur.jpg","imageCredit":"Augustus Binu : flickr : Instagram / Wikimedia Commons (CC BY-SA 3.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Paddy_Field_at_Eravathour_Thrissur.jpg"},{"subject":"Flood india","keywords":["flood","india"],"sections":["India"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7d/Angamaly_flood_2019%2C_Kerala%2C_india_IMG_20190809_091640.jpg/1280px-Angamaly_flood_2019%2C_Kerala%2C_india_IMG_20190809_091640.jpg","imageCredit":"SijiR / Wikimedia Commons (CC BY-SA 4.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Angamaly_flood_2019,_Kerala,_india_IMG_20190809_091640.jpg"},{"subject":"Ganga river varanasi","keywords":["ganga","river","varanasi"],"sections":["India"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/Havana_being_performed_by_Saint_on_the_Bank_of_the_Ganga_river_near_KASHI_VISWANATH_TEMPLE_in_VARANASI%2C_UTTAR_PRADESH%2C_INDIA.jpg/1280px-Havana_being_performed_by_Saint_on_the_Bank_of_the_Ganga_river_near_KASHI_VISWANATH_TEMPLE_in_VARANASI%2C_UTTAR_PRADESH%2C_INDIA.jpg","imageCredit":"Saurabhkumargupta58114 / Wikimedia Commons (CC BY-SA 4.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Havana_being_performed_by_Saint_on_the_Bank_of_the_Ganga_river_near_KASHI_VISWANATH_TEMPLE_in_VARANASI,_UTTAR_PRADESH,_INDIA.jpg"},{"subject":"India gate delhi","keywords":["delhi","gate","india"],"sections":["India"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/5/50/India_Gate_-_Delhi_%2837282946605%29.jpg/1280px-India_Gate_-_Delhi_%2837282946605%29.jpg","imageCredit":"Mike_fleming from London, England / Wikimedia Commons (CC BY-SA 2.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:India_Gate_-_Delhi_(37282946605).jpg"},{"subject":"Indian police","keywords":["accident","arrest","crime","indian","murder","police","theft"],"sections":["India"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/The_President%2C_Shri_Ram_Nath_Kovind_with_the_Probationers_of_70_RR_%282017_Batch%29_of_the_Indian_Police_Service_from_Sardar_Vallabhbhai_Patel_National_Police_Academy%2C_at_Rashtrapati_Bhavan%2C_in_New_Delhi_on_October_12%2C_2018_%281%29.JPG/1280px-thumbnail.jpg","imageCredit":"President's Secretariat / Wikimedia Commons (GODL-India)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:The_President,_Shri_Ram_Nath_Kovind_with_the_Probationers_of_70_RR_(2017_Batch)_of_the_Indian_Police_Service_from_Sardar_Vallabhbhai_Patel_National_Police_Academy,_at_Rashtrapati_Bhavan,_in_New_Delhi_on_October_12,_2018_(1).JPG"},{"subject":"Indian railway train","keywords":["indian","rail","railway","station","train"],"sections":["India"],"imageUrl":"https://upload.wikimedia.org/wikipedia/commons/5/5a/Vande_Bharat_Express_around_Mumbai.jpg","imageCredit":"Harshul12345 / Wikimedia Commons (CC BY-SA 4.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Vande_Bharat_Express_around_Mumbai.jpg"},{"subject":"Monsoon rain india","keywords":["cold","cyclone","flood","india","monsoon","rain","storm","wave","weather"],"sections":["India"],"imageUrl":"https://upload.wikimedia.org/wikipedia/commons/2/2d/Monsoon_clouds_near_Nagercoil.jpg","imageCredit":"w:user:PlaneMad / Wikimedia Commons (CC BY-SA 3.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Monsoon_clouds_near_Nagercoil.jpg"},{"subject":"Mumbai skyline","keywords":["city","mumbai","skyline"],"sections":["India"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/Mumbai_Skyline_at_Night.jpg/1280px-Mumbai_Skyline_at_Night.jpg","imageCredit":"Cididity Hat / Wikimedia Commons (CC BY-SA 3.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Mumbai_Skyline_at_Night.jpg"},{"subject":"Parliament india","keywords":["bill","india","lok","minister","mp","parliament","rajya","sabha","sansad"],"sections":["India"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/Parliament_of_India_in_New_Delhi_08.jpg/1280px-Parliament_of_India_in_New_Delhi_08.jpg","imageCredit":"Pinakpani / Wikimedia Commons (CC BY-SA 4.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Parliament_of_India_in_New_Delhi_08.jpg"},{"subject":"Supreme court india","keywords":["bail","court","india","judge","supreme","trial","verdict"],"sections":["India"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/Supreme_Court_of_India_01.jpg/1280px-Supreme_Court_of_India_01.jpg","imageCredit":"Subhashish Panigrahi / Wikimedia Commons (CC BY-SA 4.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Supreme_Court_of_India_01.jpg"},{"subject":"Temple india","keywords":["india","mahakaleshwar","mandir","temple","ujjain"],"sections":["India"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/Brihadisvara_Temple_during_Maha_Shivaratri-WUS03611_%28edit%29.jpg/1280px-Brihadisvara_Temple_during_Maha_Shivaratri-WUS03611_%28edit%29.jpg","imageCredit":"Original: Rainer Halama Derivative work: UnpetitproleX / Wikimedia Commons (CC BY-SA 4.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Brihadisvara_Temple_during_Maha_Shivaratri-WUS03611_(edit).jpg"},{"subject":"Bhopal lake","keywords":["bhopal","lake"],"sections":["Madhya Pradesh"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ca/Upper_Lake%2C_Bhopal%2C_M.P.jpg/1280px-Upper_Lake%2C_Bhopal%2C_M.P.jpg","imageCredit":"Sgbot321 / Wikimedia Commons (CC BY-SA 4.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Upper_Lake,_Bhopal,_M.P.jpg"},{"subject":"Gwalior fort","keywords":["fort","gwalior"],"sections":["Madhya Pradesh"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/1/15/Gwalior_Fort_front.jpg/1280px-Gwalior_Fort_front.jpg","imageCredit":"Anuppyr007 / Wikimedia Commons (CC BY-SA 4.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Gwalior_Fort_front.jpg"},{"subject":"Indore rajwada","keywords":["indore","rajwada"],"sections":["Madhya Pradesh"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/5/52/Rajwada_Palace%2C_Indore.jpg/1280px-Rajwada_Palace%2C_Indore.jpg","imageCredit":"Bernard Gagnon / Wikimedia Commons (CC BY-SA 3.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Rajwada_Palace,_Indore.jpg"},{"subject":"Jabalpur marble rocks","keywords":["jabalpur","marble","rocks"],"sections":["Madhya Pradesh"],"imageUrl":"https://upload.wikimedia.org/wikipedia/commons/9/9b/Marble_Rocks_Bhedaghat_%2C_Jabalpur.jpg","imageCredit":"Archies2804 / Wikimedia Commons (CC BY-SA 4.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Marble_Rocks_Bhedaghat_,_Jabalpur.jpg"},{"subject":"Khajuraho temple","keywords":["khajuraho","mahakaleshwar","mandir","temple","ujjain"],"sections":["Madhya Pradesh"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e7/1_Khajuraho.jpg/1280px-1_Khajuraho.jpg","imageCredit":"PLBechly / Wikimedia Commons (CC BY-SA 4.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:1_Khajuraho.jpg"},{"subject":"Madhya pradesh forest tiger","keywords":["elephant","forest","madhya","pradesh","tiger","wildlife"],"sections":["Madhya Pradesh"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/86/Tigress_in_Bandhavgarh_NP.jpg/1280px-Tigress_in_Bandhavgarh_NP.jpg","imageCredit":"This Image was created by User:Archith . If you would like to use the image plea / Wikimedia Commons (CC BY-SA 3.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Tigress_in_Bandhavgarh_NP.jpg"},{"subject":"Ujjain mahakaleshwar temple","keywords":["mahakaleshwar","mandir","temple","ujjain"],"sections":["Madhya Pradesh"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/7/75/Mahakaleshwar_Temple%2C_Ujjain.jpg/1280px-Mahakaleshwar_Temple%2C_Ujjain.jpg","imageCredit":"Ashverse / Wikimedia Commons (CC BY-SA 4.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Mahakaleshwar_Temple,_Ujjain.jpg"},{"subject":"Chief minister india office","keywords":["chief","india","minister","office"],"sections":["Politics"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/Delhi_India_Government.jpg/1280px-Delhi_India_Government.jpg","imageCredit":"Laurie Jones aka ljonesimages on Flickr / Wikimedia Commons (CC BY-SA 2.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Delhi_India_Government.jpg"},{"subject":"Lok sabha chamber","keywords":["chamber","lok","sabha"],"sections":["Politics"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/d/db/View_of_Lok_Sabha_chamber_in_the_New_Parliament_building%2C_New_Delhi.jpg/1280px-View_of_Lok_Sabha_chamber_in_the_New_Parliament_building%2C_New_Delhi.jpg","imageCredit":"Ministry of Parliamentary Affairs / Wikimedia Commons (GODL-India)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:View_of_Lok_Sabha_chamber_in_the_New_Parliament_building,_New_Delhi.jpg"},{"subject":"Rajya sabha","keywords":["rajya","sabha"],"sections":["Politics"],"imageUrl":"https://upload.wikimedia.org/wikipedia/commons/8/8c/New_Rajya_Sabha_chamber_in_the_New_Parliament_building.jpg","imageCredit":"Ministry of Parliamentary Affairs / Wikimedia Commons (GODL-India)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:New_Rajya_Sabha_chamber_in_the_New_Parliament_building.jpg"},{"subject":"Voting booth india","keywords":["booth","india","voting"],"sections":["Politics"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/Privacy_Shields_-_Voting_Booth_used_in_India_01.jpg/1280px-Privacy_Shields_-_Voting_Booth_used_in_India_01.jpg","imageCredit":"Suyash Dwivedi / Wikimedia Commons (CC BY-SA 4.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Privacy_Shields_-_Voting_Booth_used_in_India_01.jpg"},{"subject":"Australia sydney","keywords":["australia","sydney"],"sections":["World"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/5/53/Sydney_Opera_House_and_Harbour_Bridge_Dusk_%282%29_2019-06-21.jpg/1280px-Sydney_Opera_House_and_Harbour_Bridge_Dusk_%282%29_2019-06-21.jpg","imageCredit":"Benh LIEU SONG ( Flickr ) / Wikimedia Commons (CC BY-SA 4.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Sydney_Opera_House_and_Harbour_Bridge_Dusk_(2)_2019-06-21.jpg"},{"subject":"China beijing","keywords":["beijing","china"],"sections":["World"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/Skyline_of_Beijing_CBD_with_B-5906_approaching_%2820211016171955%29_%281%29.jpg/1280px-Skyline_of_Beijing_CBD_with_B-5906_approaching_%2820211016171955%29_%281%29.jpg","imageCredit":"N509FZ / Wikimedia Commons (CC BY 4.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Skyline_of_Beijing_CBD_with_B-5906_approaching_(20211016171955)_(1).jpg"},{"subject":"European union brussels","keywords":["brussels","european","union"],"sections":["World"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d2/Belgique_-_Bruxelles_-_Schuman_-_Berlaymont_-_01.jpg/1280px-Belgique_-_Bruxelles_-_Schuman_-_Berlaymont_-_01.jpg","imageCredit":"EmDee / Wikimedia Commons (CC BY-SA 4.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Belgique_-_Bruxelles_-_Schuman_-_Berlaymont_-_01.jpg"},{"subject":"Israel jerusalem","keywords":["israel","jerusalem"],"sections":["World"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/86/Dome_of_the_Rock_seen_from_the_Mount_of_Olives_%2812395649153%29_%28cropped%29.jpg/1280px-Dome_of_the_Rock_seen_from_the_Mount_of_Olives_%2812395649153%29_%28cropped%29.jpg","imageCredit":"askii / Wikimedia Commons (CC BY-SA 2.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Dome_of_the_Rock_seen_from_the_Mount_of_Olives_(12395649153)_(cropped).jpg"},{"subject":"Japan tokyo","keywords":["japan","tokyo"],"sections":["World"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/3/35/Minato_City%2C_Tokyo%2C_Japan.jpg/1280px-Minato_City%2C_Tokyo%2C_Japan.jpg","imageCredit":"David Kernan / Wikimedia Commons (CC BY 4.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Minato_City,_Tokyo,_Japan.jpg"},{"subject":"London parliament","keywords":["bill","lok","london","minister","mp","parliament","rajya","sabha","sansad"],"sections":["World"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/d/db/Palace_of_Westminster_as_seen_from_Westminster_Bridge.jpg/1280px-Palace_of_Westminster_as_seen_from_Westminster_Bridge.jpg","imageCredit":"ThatsTheBoss / Wikimedia Commons (CC0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Palace_of_Westminster_as_seen_from_Westminster_Bridge.jpg"},{"subject":"Russia moscow kremlin","keywords":["kremlin","moscow","russia"],"sections":["World"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b4/Russia-2007-Moscow-Kremlin_Senate_at_night.jpg/1280px-Russia-2007-Moscow-Kremlin_Senate_at_night.jpg","imageCredit":"Godot13 / Wikimedia Commons (CC BY-SA 4.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Russia-2007-Moscow-Kremlin_Senate_at_night.jpg"},{"subject":"Ukraine kyiv","keywords":["kyiv","ukraine"],"sections":["World"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/Venetian_channel_and_beach._View_from_the_Venetian_bridge._Kyiv%2C_Ukraine.jpg/1280px-Venetian_channel_and_beach._View_from_the_Venetian_bridge._Kyiv%2C_Ukraine.jpg","imageCredit":"Ввласенко / Wikimedia Commons (CC BY-SA 3.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Venetian_channel_and_beach._View_from_the_Venetian_bridge._Kyiv,_Ukraine.jpg"},{"subject":"United nations headquarters","keywords":["headquarters","nations","united"],"sections":["World"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/Shore_of_the_East_River_with_Headquarters_of_the_United_Nations%2C_New_York_City%2C_20231005_1132_2230.jpg/1280px-Shore_of_the_East_River_with_Headquarters_of_the_United_Nations%2C_New_York_City%2C_20231005_1132_2230.jpg","imageCredit":"Jakub Hałun / Wikimedia Commons (CC BY 4.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Shore_of_the_East_River_with_Headquarters_of_the_United_Nations,_New_York_City,_20231005_1132_2230.jpg"},{"subject":"White house washington","keywords":["house","washington","white"],"sections":["World"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/2026-10-12_White_House_from_the_Washington_Monument_11-26-22.jpg/1280px-2026-10-12_White_House_from_the_Washington_Monument_11-26-22.jpg","imageCredit":"G. Edward Johnson / Wikimedia Commons (CC BY 4.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:2026-10-12_White_House_from_the_Washington_Monument_11-26-22.jpg"},{"subject":"Bombay stock exchange","keywords":["bombay","bse","exchange","investors","market","nifty","sensex","shares","stock"],"sections":["Business"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/0/04/BSE_-_Bombay_Stock_Exchange_Building.jpg/1280px-BSE_-_Bombay_Stock_Exchange_Building.jpg","imageCredit":"Niyantha Shekhar / Wikimedia Commons (CC BY 2.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:BSE_-_Bombay_Stock_Exchange_Building.jpg"},{"subject":"Gold bars","keywords":["bars","bullion","gold","silver"],"sections":["Business"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/Gold_bars_from_Spanish_treasure_ships_on_display_at_the_Mel_Fisher_Museum%2C_Key_West%2C_Florida.jpg/1280px-Gold_bars_from_Spanish_treasure_ships_on_display_at_the_Mel_Fisher_Museum%2C_Key_West%2C_Florida.jpg","imageCredit":"OKJaguar / Wikimedia Commons (CC BY 4.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Gold_bars_from_Spanish_treasure_ships_on_display_at_the_Mel_Fisher_Museum,_Key_West,_Florida.jpg"},{"subject":"Indian rupee currency","keywords":["currency","indian","inflation","rbi","rupee"],"sections":["Business"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/Banknote_of_india.png/1280px-Banknote_of_india.png","imageCredit":"Reserve Bank of India / Wikimedia Commons (GODL-India)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Banknote_of_india.png"},{"subject":"Oil refinery","keywords":["crude","diesel","oil","petrol","refinery"],"sections":["Business"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f2/Altona_oil_refinery_2.jpg/1280px-Altona_oil_refinery_2.jpg","imageCredit":"Sgroey / Wikimedia Commons (CC BY-SA 4.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Altona_oil_refinery_2.jpg"},{"subject":"Solar power plant india","keywords":["energy","india","plant","power","renewable","solar"],"sections":["Business"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4a/Solar_power_plant_at_Dhanas_Lake%2C_Chandigarh%2C_India_08.jpg/1280px-Solar_power_plant_at_Dhanas_Lake%2C_Chandigarh%2C_India_08.jpg","imageCredit":"Harvinder Chandigarh / Wikimedia Commons (CC BY-SA 4.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Solar_power_plant_at_Dhanas_Lake,_Chandigarh,_India_08.jpg"},{"subject":"Startup office india","keywords":["business","company","india","office","startup"],"sections":["Business"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/UB_City_towers%2C_Bangalore_%282025%29.jpg/1280px-UB_City_towers%2C_Bangalore_%282025%29.jpg","imageCredit":"Gpkp / Wikimedia Commons (CC BY-SA 4.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:UB_City_towers,_Bangalore_(2025).jpg"},{"subject":"Artificial intelligence robot","keywords":["ai","artificial","chatbot","intelligence","robot"],"sections":["Technology"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/3/34/Valkyrie-robot-3.jpg/1280px-Valkyrie-robot-3.jpg","imageCredit":"NASA/Bill Stafford, James Blair, Regan Geeseman / Wikimedia Commons (Public domain)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Valkyrie-robot-3.jpg"},{"subject":"Computer chip semiconductor","keywords":["chip","computer","semiconductor"],"sections":["Technology"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/EPROM_Microchip_SuperMacro.jpg/1280px-EPROM_Microchip_SuperMacro.jpg","imageCredit":"Zephyris / Wikimedia Commons (CC BY-SA 3.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:EPROM_Microchip_SuperMacro.jpg"},{"subject":"Data center servers","keywords":["center","cyber","data","hacking","servers"],"sections":["Technology"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5d/BalticServers_data_center.jpg/1280px-BalticServers_data_center.jpg","imageCredit":"BalticServers.com / Wikimedia Commons (CC BY-SA 3.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:BalticServers_data_center.jpg"},{"subject":"Electric vehicle charging","keywords":["automobile","car","charging","electric","ev","vehicle"],"sections":["Technology"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/Wittenburg_-_Supercharger_-_2021.jpg/1280px-Wittenburg_-_Supercharger_-_2021.jpg","imageCredit":"Avda / Wikimedia Commons (CC BY-SA 3.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Wittenburg_-_Supercharger_-_2021.jpg"},{"subject":"Satellite","keywords":["satellite"],"sections":["Technology"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7e/Iridium_satellite.jpg/1280px-Iridium_satellite.jpg","imageCredit":"Flickr user ideonexus / Wikimedia Commons (CC BY-SA 2.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Iridium_satellite.jpg"},{"subject":"Smartphone","keywords":["app","mobile","phone","smartphone"],"sections":["Technology"],"imageUrl":"https://upload.wikimedia.org/wikipedia/commons/5/57/Smartphone_Use.jpg","imageCredit":"Océanos y dados / Wikimedia Commons (CC0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Smartphone_Use.jpg"},{"subject":"Badminton","keywords":["badminton"],"sections":["Sports"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fd/Olympics_2012_Mixed_Doubles_Final.jpg/1280px-Olympics_2012_Mixed_Doubles_Final.jpg","imageCredit":"Peter / Wikimedia Commons (CC BY-SA 2.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Olympics_2012_Mixed_Doubles_Final.jpg"},{"subject":"Cricket bat ball","keywords":["ball","bat","batsman","century","cricket","ipl","odi","wicket"],"sections":["Sports"],"imageUrl":"https://upload.wikimedia.org/wikipedia/commons/7/7a/Pollock_to_Hussey.jpg","imageCredit":"Prescott Pym on Flickr / Wikimedia Commons (CC BY 2.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Pollock_to_Hussey.jpg"},{"subject":"Cricket stadium india","keywords":["batsman","century","cricket","india","ipl","odi","stadium","wicket"],"sections":["Sports"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cb/Narendra_Modi_Stadium_view_from_the_gallery.jpg/1280px-Narendra_Modi_Stadium_view_from_the_gallery.jpg","imageCredit":"A Cricket Premi / Wikimedia Commons (CC BY-SA 4.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Narendra_Modi_Stadium_view_from_the_gallery.jpg"},{"subject":"Football stadium","keywords":["fifa","football","soccer","stadium"],"sections":["Sports"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d2/London_Wembley.jpg/1280px-London_Wembley.jpg","imageCredit":"Arne Müseler / Wikimedia Commons (CC BY-SA 3.0 de)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:London_Wembley.jpg"},{"subject":"Kabaddi","keywords":["kabaddi"],"sections":["Sports"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/Kabaddi_match.jpg/1280px-Kabaddi_match.jpg","imageCredit":"Sumathiraju / Wikimedia Commons (CC BY-SA 4.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Kabaddi_match.jpg"},{"subject":"Olympic athletics track","keywords":["athletics","olympic","track"],"sections":["Sports"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5e/Beijing_Birds_Nest_Olympics_track_.jpg/1280px-Beijing_Birds_Nest_Olympics_track_.jpg","imageCredit":"Tom Nguyen / Wikimedia Commons (CC BY 2.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Beijing_Birds_Nest_Olympics_track_.jpg"},{"subject":"Tennis court","keywords":["bail","court","judge","tennis","trial","verdict"],"sections":["Sports"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/P%C3%B6rtschach_Johannes-Brahms-Promenade_Werzer-Tennis-Arena_27052017_8932.jpg/1280px-P%C3%B6rtschach_Johannes-Brahms-Promenade_Werzer-Tennis-Arena_27052017_8932.jpg","imageCredit":"Johann Jaritz / Wikimedia Commons (CC BY-SA 4.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:P%C3%B6rtschach_Johannes-Brahms-Promenade_Werzer-Tennis-Arena_27052017_8932.jpg"},{"subject":"Bollywood mumbai film city","keywords":["actor","actress","bollywood","cinema","city","film","movie","mumbai","screening"],"sections":["Entertainment"],"imageUrl":"https://upload.wikimedia.org/wikipedia/commons/e/e1/Film_City.jpg","imageCredit":"That Girl Over There / Wikimedia Commons (CC BY-SA 2.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Film_City.jpg"},{"subject":"Concert stage singer","keywords":["concert","music","singer","stage"],"sections":["Entertainment"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/JP_Okinawa_%E5%90%8D%E8%AD%B7_%E6%AB%BB%E8%8A%B1%E7%A5%AD_stage_concert_song_male_singer_February_2026_N13P_01.jpg/1280px-JP_Okinawa_%E5%90%8D%E8%AD%B7_%E6%AB%BB%E8%8A%B1%E7%A5%AD_stage_concert_song_male_singer_February_2026_N13P_01.jpg","imageCredit":"NORTLAUKAU 26088 JP / Wikimedia Commons (CC0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:JP_Okinawa_%E5%90%8D%E8%AD%B7_%E6%AB%BB%E8%8A%B1%E7%A5%AD_stage_concert_song_male_singer_February_2026_N13P_01.jpg"},{"subject":"Film camera shooting","keywords":["actor","actress","bollywood","camera","cinema","film","movie","screening","shooting"],"sections":["Entertainment"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/IMAX_camera_1.jpg/1280px-IMAX_camera_1.jpg","imageCredit":"Unknown author / Wikimedia Commons (CC BY 2.5)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:IMAX_camera_1.jpg"},{"subject":"Television studio","keywords":["show","studio","television","tv"],"sections":["Entertainment"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Dornbirn-ORF_Vorarlberg-Television_studio-recording_studio-13ASD.jpg/1280px-Dornbirn-ORF_Vorarlberg-Television_studio-recording_studio-13ASD.jpg","imageCredit":"Asurnipal / Wikimedia Commons (CC BY-SA 4.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Dornbirn-ORF_Vorarlberg-Television_studio-recording_studio-13ASD.jpg"},{"subject":"Public debate microphone","keywords":["debate","microphone","public","rally","speech"],"sections":["Opinion"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/Shure_mikrofon_55S.jpg/1280px-Shure_mikrofon_55S.jpg","imageCredit":"Holger.Ellgaard / Wikimedia Commons (CC BY-SA 3.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:Shure_mikrofon_55S.jpg"},{"subject":"Typewriter writing","keywords":["typewriter","writing"],"sections":["Opinion"],"imageUrl":"https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/MEK_II-371.jpg/1280px-MEK_II-371.jpg","imageCredit":"GodeNehler / Wikimedia Commons (CC BY-SA 4.0)","imageSourceUrl":"https://commons.wikimedia.org/wiki/File:MEK_II-371.jpg"}];
 
-  function storyTokens(story) {
-    var text = [story.headline, story.summary, story.slug,
-      (story.tags || []).join(" ")].join(" ").toLowerCase();
-    return " " + text.replace(/[^a-z0-9]+/g, " ") + " ";
+  var PHOTO_STOP = {};
+  ("the a an and or of to in on for with as at by from after over under " +
+   "is are was were be been it its this that will would says said say " +
+   "new latest live updates update report reports india indian").split(" ")
+    .forEach(function (w) { PHOTO_STOP[w] = true; });
+
+  function photoKeywords(story) {
+    // Weighted keyword map: headline 4, tags 4, summary 2, body 1.
+    var weights = {};
+    function add(text, weight) {
+      String(text || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ")
+        .split(/\s+/).forEach(function (w) {
+          if (w.length < 3 || PHOTO_STOP[w] || /^\d+$/.test(w)) return;
+          weights[w] = Math.max(weights[w] || 0, weight);
+        });
+    }
+    add(story.headline, 4);
+    add((story.tags || []).join(" "), 4);
+    add(story.summary, 2);
+    add(normalizeBody(story.body).map(function (i) {
+      return i.h != null ? i.h : (i.p || "");
+    }).join(" ").slice(0, 4000), 1);
+    // Proper-name phrases from the headline match multi-word subjects.
+    var phrases = String(story.headline || "")
+      .match(/\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,3}\b/g) || [];
+    return { weights: weights,
+      phrases: phrases.map(function (p) { return p.toLowerCase(); }) };
+  }
+
+  function slugHash(s) {
+    var h = 0, str = String(s || "");
+    for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+    return h;
+  }
+
+  function photoCandidates() {
+    var pool = PHOTO_POOL.slice();
+    stories.forEach(function (donor) {
+      if (!donor.imageUrl) return;
+      pool.push({
+        subject: (donor.imageCaption || donor.headline || "").replace(/^File photo:\s*/i, "").split(". Representative")[0],
+        keywords: DONOR_KEYWORDS[donor.slug] || [],
+        sections: [donor.category],
+        imageUrl: donor.imageUrl,
+        imageCredit: donor.imageCredit || "Wikimedia Commons",
+        imageSourceUrl: donor.imageSourceUrl || ""
+      });
+    });
+    return pool;
+  }
+
+  /* Per-render registry: beginPhotoRender() is called by each page
+     renderer before painting, so one page never shows the same fallback
+     image twice while alternatives remain. bySlug keeps the photo and
+     its caption consistent across repeated calls for one story. */
+  var photoSession = { used: {}, bySlug: {} };
+  function beginPhotoRender() { photoSession = { used: {}, bySlug: {} }; }
+
+  function pickFallbackPhoto(story) {
+    var kw = photoKeywords(story);
+    var hash = slugHash(story.slug || story.headline);
+    var scored = photoCandidates().map(function (photo, idx) {
+      var score = 0;
+      (photo.keywords || []).forEach(function (k) {
+        var phrase = String(k).toLowerCase();
+        if (kw.phrases.indexOf(phrase) !== -1) score += 12;
+        phrase.split(/\s+/).forEach(function (w) {
+          if (kw.weights[w]) score += kw.weights[w];
+        });
+      });
+      if ((photo.sections || []).indexOf(story.category) !== -1) score += 1.5;
+      // Deterministic per-story jitter (<1) spreads equal-scoring
+      // stories across different photos instead of one repeat winner.
+      score += ((hash + idx * 2654435761) % 1000) / 1000;
+      return { photo: photo, score: score };
+    }).sort(function (a, b) { return b.score - a.score; });
+    for (var i = 0; i < scored.length; i++) {
+      if (!photoSession.used[scored[i].photo.imageUrl]) return scored[i].photo;
+    }
+    return scored.length ? scored[0].photo : null;
   }
 
   function withPhotoFallback(story) {
-    if (!story || story.imageUrl) return story;
-    var own = stories.filter(function (x) { return x.slug === story.slug; })[0];
-    if (own && own.imageUrl) {
-      return Object.assign({}, story, { imageUrl: own.imageUrl,
-        imageCaption: own.imageCaption, imageCredit: own.imageCredit,
-        imageSourceUrl: own.imageSourceUrl });
-    }
-    var haystack = storyTokens(story);
-    var best = null, bestScore = 0;
-    stories.forEach(function (donor) {
-      if (!donor.imageUrl || donor.slug === story.slug) return;
-      var score = 0;
-      (DONOR_KEYWORDS[donor.slug] || []).forEach(function (kw) {
-        if (haystack.indexOf(" " + kw + " ") !== -1 ||
-            haystack.indexOf(" " + kw + "s ") !== -1) score++;
-      });
-      if (donor.category === story.category) score += 0.5;
-      if (score > bestScore) { bestScore = score; best = donor; }
-    });
-    if (best && bestScore >= 1.5) {
-      return Object.assign({}, story, {
-        imageUrl: best.imageUrl,
-        imageCaption: "File photo: representative image, not from the event reported. Credit: " +
-          (best.imageCredit || "Wikimedia Commons"),
-        imageCredit: best.imageCredit,
-        imageSourceUrl: best.imageSourceUrl
-      });
-    }
-    var neutral = NEUTRAL_DONORS[story.category];
-    if (neutral) {
-      var donorStory = neutral.slug ? stories.filter(function (x) {
-        return x.slug === neutral.slug;
-      })[0] : null;
-      var img = neutral.imageUrl || (donorStory && donorStory.imageUrl);
-      if (img) {
-        var credit = neutral.imageCredit || (donorStory && donorStory.imageCredit) || "Wikimedia Commons";
-        return Object.assign({}, story, {
-          imageUrl: img,
-          imageCaption: "File photo: " + neutral.subject +
-            ". Representative image, not from the event reported. Credit: " + credit,
-          imageCredit: credit,
-          imageSourceUrl: neutral.imageSourceUrl ||
-            (donorStory && donorStory.imageSourceUrl) || ""
-        });
+    if (!story) return story;
+    var key = story.slug || story.id || story.headline;
+    if (key && photoSession.bySlug[key]) return photoSession.bySlug[key];
+    var resolved;
+    if (story.imageUrl) {
+      resolved = story;
+    } else {
+      var own = stories.filter(function (x) { return x.slug === story.slug; })[0];
+      if (own && own.imageUrl && !photoSession.used[own.imageUrl]) {
+        resolved = Object.assign({}, story, { imageUrl: own.imageUrl,
+          imageCaption: own.imageCaption, imageCredit: own.imageCredit,
+          imageSourceUrl: own.imageSourceUrl });
+      } else {
+        var photo = pickFallbackPhoto(story);
+        resolved = photo ? Object.assign({}, story, {
+          imageUrl: photo.imageUrl,
+          imageCaption: "File photo: " + photo.subject +
+            ". Representative image, not from the event reported. Credit: " +
+            (photo.imageCredit || "Wikimedia Commons"),
+          imageCredit: photo.imageCredit,
+          imageSourceUrl: photo.imageSourceUrl || ""
+        }) : story;
       }
     }
-    return story;
+    if (resolved.imageUrl) photoSession.used[resolved.imageUrl] = true;
+    if (key) photoSession.bySlug[key] = resolved;
+    return resolved;
   }
 
   /* Story photo (editor decision 2026-12-21): render the story's image
@@ -753,6 +797,8 @@
     dedupeStories: dedupeStories,
     findStaticStory: findStaticStory,
     withPhotoFallback: withPhotoFallback,
+    beginPhotoRender: beginPhotoRender,
+    photoPoolSize: PHOTO_POOL.length,
     dbPhoto: dbPhoto,
     storyPhoto: storyPhoto,
     storyPhotoCaption: storyPhotoCaption,

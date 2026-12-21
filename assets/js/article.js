@@ -79,6 +79,11 @@
     setMeta('meta[property="og:url"]', canonical);
     setMeta('meta[name="twitter:title"]', story.headline);
     setMeta('meta[name="twitter:description"]', description);
+    var uploaded = TR.storyPhoto ? TR.storyPhoto(story) : "";
+    if (uploaded) {
+      setMeta('meta[property="og:image"]', uploaded);
+      setMeta('meta[name="twitter:image"]', uploaded);
+    }
     var canonEl = document.querySelector('link[rel="canonical"]');
     if (canonEl) canonEl.setAttribute("href", canonical);
 
@@ -104,6 +109,7 @@
       "keywords": tags.join(", "),
       "isAccessibleForFree": true
     };
+    if (uploaded) ld.image = [uploaded];
     var ldEl = document.getElementById("newsarticle-jsonld");
     if (ldEl) ldEl.textContent = JSON.stringify(ld, null, 2);
 
@@ -131,6 +137,7 @@
       '<div class="meta"><span>By <strong>' + esc(story.author || "The Reports Desk") + "</strong></span>" +
         "<span>Published: " + esc(fmt(publishedAt)) + "</span>" +
         "<span>Updated: " + esc(fmt(updatedAt)) + "</span></div>" + shareRow(story) +
+      TR.photoFigure(story, "hero-photo", true) +
       '<div class="body">' + body + "</div>" +
       '<div class="disclosure"><strong>How this story was produced:</strong> This report was drafted with AI assistance ' +
         "from attributed news sources, cross-checked where required, and reviewed and approved by the editor, Shrushti Acharya (editor@thereports.co.in), before " +
@@ -149,7 +156,7 @@
     var relHead = document.getElementById("related-heading");
     if (relHead) relHead.textContent = sameSection.length ? "Related Stories" : "More Stories";
     document.getElementById("related-cards").innerHTML = related.map(function (s) {
-      return '<article class="card">' +
+      return '<article class="card">' + TR.photoFigure(s, "card-photo") +
         '<p class="eyebrow">' + esc(s.category) + "</p>" +
         '<h3><a href="article.html?id=' + encodeURIComponent(s.slug || s.id) + '">' + esc(s.headline) + "</a></h3>" +
         "<p>" + esc(s.summary || "") + "</p>" + stamp(s) + "</article>";

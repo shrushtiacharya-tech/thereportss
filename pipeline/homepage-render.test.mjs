@@ -1,5 +1,6 @@
-/* Text-only tests (editor decision 2026-12-21): no story photos render
-   anywhere, even if image_url exists. Admin upload code is kept. */
+/* Editor-uploaded photos only (2026-12-21): a Supabase story-images
+   photo uploaded by Rashi in admin renders with the news; pipeline /
+   file / static / fallback photos never render. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -43,24 +44,34 @@ const vantaraRow = {
   tags: ["Vantara", "wildlife"], image_url: "https://example.com/x.jpg", image_caption: "cap",
 };
 
-test("homepage is text-only: no photos render even with image_url", async () => {
-  const { elements, sandbox } = loadPortal([vantaraRow]);
+test("only editor-uploaded story-images photos render, with caption", async () => {
+  const uploaded = "https://avmyhdzoemnpnmrrtfov.supabase.co/storage/v1/object/public/story-images/vantara/123-photo.jpg";
+  const row = { ...vantaraRow, image_url: uploaded, image_caption: "Vantara centre. Photo: Editor" };
+  const { elements, sandbox } = loadPortal([row]);
   await new Promise((r) => setTimeout(r, 20));
   const html = Object.values(elements).map((e) => e.innerHTML).join("");
-  assert.ok(html.includes("Vantara animal centre"), "fresh story renders");
-  assert.ok(!html.includes("<img"), "no images on homepage");
-  assert.ok(!html.includes("example.com/x.jpg"), "DB image_url not rendered");
+  assert.ok(html.includes(uploaded), "uploaded photo renders on homepage");
+  assert.ok(html.includes("<figcaption>Vantara centre. Photo: Editor</figcaption>"), "caption renders");
   assert.ok(!html.includes("wikimedia.org"), "no file photos");
-  assert.ok(!html.includes("<figcaption"), "no captions");
   const TR = sandbox.window.TheReports;
-  assert.equal(TR.storyPhoto({ imageUrl: "https://upload.wikimedia.org/x.jpg" }), "");
-  assert.equal(TR.storyPhoto(TR.stories[0]), "");
+  assert.equal(TR.storyPhoto({ imageUrl: uploaded }), uploaded);
+  assert.equal(TR.storyPhoto({ image_url: uploaded }), uploaded);
+  assert.equal(TR.storyPhotoCaption({ imageUrl: uploaded, imageCaption: "cap" }), "cap");
+  for (const bad of ["https://example.com/x.jpg", "https://upload.wikimedia.org/x.jpg",
+                     "assets/img/stories/x.jpg", "http://x.supabase.co/storage/v1/object/public/story-images/a.jpg",
+                     "https://x.supabase.co/storage/v1/object/public/other/a.jpg", ""])
+    assert.equal(TR.storyPhoto({ imageUrl: bad }), "", bad + " must not render");
+  assert.equal(TR.storyPhoto(TR.stories[0]), "", "static stories have no photo");
   assert.equal(TR.photoPoolSize, 0);
   for (const f of ["assets/js/site.js","assets/js/browse.js","assets/js/article.js"])
-    assert.ok(!read(f).includes("<img"), f + " renders no img");
+    assert.ok(read(f).includes("photoFigure"), f + " renders uploaded photo");
   const poll = read("api/poll-news.js");
   assert.ok(!poll.includes("findCommonsImage"), "pipeline attaches no Commons photo");
   assert.ok(poll.includes("image_url: null"), "drafts inserted without photo");
+  const admin = read("assets/js/admin.js");
+  assert.ok(admin.includes("/storage\\/v1\\/object\\/public\\/story-images\\/"), "admin keeps only uploaded photos");
+  assert.ok(admin.includes("image_url: uploadedPhotoUrl(d.image_url) || null"), "approve preserves uploaded photo");
+  assert.ok(admin.includes("image_url: photo.image_url"), "edit saves uploaded photo");
 });
 
 test("admin photo upload replaces URL field", () => {
@@ -97,12 +108,12 @@ test("sources normalise from strings and variant objects", () => {
   );
 });
 
-test("all pages cache-bust local assets at v19", () => {
+test("all pages cache-bust local assets at v20", () => {
   for (const page of ["index.html", "article.html", "admin.html", "about.html",
                       "contact.html", "corrections.html", "privacy.html", "search.html", "section.html"]) {
     const refs = read(page).match(/assets\/(?:css|js)\/[A-Za-z0-9_.-]+\.(?:css|js)(?:\?v=\d+)?/g) || [];
     assert.ok(refs.length, page + " has local assets");
-    for (const ref of refs) assert.ok(ref.endsWith("?v=19"), page + ": " + ref);
+    for (const ref of refs) assert.ok(ref.endsWith("?v=20"), page + ": " + ref);
   }
 });
 

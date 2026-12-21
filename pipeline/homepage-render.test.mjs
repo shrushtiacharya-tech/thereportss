@@ -108,12 +108,12 @@ test("sources normalise from strings and variant objects", () => {
   );
 });
 
-test("all pages cache-bust local assets at v24", () => {
+test("all pages cache-bust local assets at v25", () => {
   for (const page of ["index.html", "article.html", "admin.html", "about.html",
                       "contact.html", "corrections.html", "privacy.html", "search.html", "section.html"]) {
     const refs = read(page).match(/assets\/(?:css|js)\/[A-Za-z0-9_.-]+\.(?:css|js)(?:\?v=\d+)?/g) || [];
     assert.ok(refs.length, page + " has local assets");
-    for (const ref of refs) assert.ok(ref.endsWith("?v=24"), page + ": " + ref);
+    for (const ref of refs) assert.ok(ref.endsWith("?v=25"), page + ": " + ref);
   }
 });
 
@@ -400,4 +400,15 @@ test("section and search show one IST day per page, Previous/Next day", () => {
   assert.equal(groups[1].label, "21 December 2026");
   assert.equal(JSON.stringify(groups[1].stories.map((x) => x.slug)),
     JSON.stringify(["evening", "morning"]));
+});
+
+test("no visible AI branding on public pages; Editorial Policy naming", () => {
+  for (const page of ["index.html","article.html","about.html","contact.html",
+                      "corrections.html","privacy.html","search.html","section.html","admin.html"]) {
+    const html = read(page);
+    assert.ok(!/ai-policy|AI-assisted|AI-generated|AI policy|AI-drafted|automated/i.test(html), page + " no AI branding");
+    assert.ok(html.includes("Editorial Policy"), page + " Editorial Policy link");
+  }
+  assert.ok(read("about.html").includes('id="editorial-policy"'), "editorial policy anchor");
+  assert.ok(read("about.html").includes("Shrushti Acharya"), "human editor named");
 });

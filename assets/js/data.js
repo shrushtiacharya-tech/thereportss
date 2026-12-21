@@ -295,6 +295,7 @@
      of objects; static stories and newer drafts use plain strings; some
      rows may hold one long string. Rendering any of those raw produced
      "[object Object]" on article pages, so every path goes through here. */
+  var DISCLOSURE_RE = /(pending (editor|formal editor) verification|based on the linked sources|compiled (directly )?from external media sources|drafted with AI assistance|AI-assisted draft)/i;
   function normalizeBody(body) {
     var items = [];
     if (typeof body === "string") items = body.split(/\n\s*\n/);
@@ -306,7 +307,7 @@
       if (typeof item === "string") {
         item.split(/\n\s*\n/).forEach(function (para) {
           para = para.trim();
-          if (para) out.push({ p: para });
+          if (para && !DISCLOSURE_RE.test(para)) out.push({ p: para });
         });
         return;
       }
@@ -319,7 +320,7 @@
         } else if (para != null && String(para).trim()) {
           String(para).split(/\n\s*\n/).forEach(function (chunk) {
             chunk = chunk.trim();
-            if (chunk) out.push({ p: chunk });
+            if (chunk && !DISCLOSURE_RE.test(chunk)) out.push({ p: chunk });
           });
         }
       }

@@ -635,7 +635,7 @@ Strict rules:
 - Neutral, serious newspaper tone. No sensationalism, no clickbait.
 - Source headlines may be in Hindi (e.g. Madhya Pradesh local feeds): translate the facts faithfully and write the article in English. Use the supplied category_hint as the category.
 - Write a FULL news article: 5-6 substantial body paragraphs (at least 1000 characters of body text in total), structured as: (1) lead paragraph with the key development, (2-3) the reported details with attribution, (4) background/context from the supplied facts, (5) reactions, significance or what happens next / what is not yet known. Never submit a 2-3 line summary as the body. Where facts are thin, expand with attributed context and clearly flagged uncertainty — never invented detail.
-- The final paragraph must note that the report is based on the linked sources and is pending editor verification against the originals.
+- Do NOT add any note about verification status, drafting process or sources at the end; end with the news itself.
 - image_prompt: an editorial ILLUSTRATION concept only, no real people, no recognisable faces, no text, never a fake photograph of a real event.
 Reply with ONLY valid JSON in exactly this shape:
 {"headline":"...","summary":"2-3 sentences","body":["para1","para2","para3","para4","para5","para6"],"category":"India|Madhya Pradesh|Politics|World|Business|Technology|Sports|Entertainment|Opinion","slug":"kebab-case","meta_title":"<=60 chars","meta_description":"<=155 chars","tags":["..."],"image_prompt":"..."}`;
@@ -647,7 +647,9 @@ export function validateDraft(raw, cluster) {
   const rawBody = typeof raw.body === "string" ? raw.body.split(/\n\s*\n/) : (Array.isArray(raw.body) ? raw.body : []);
   const body = rawBody
     .map((p) => String((p && typeof p === "object" ? (p.p ?? p.text ?? "") : p) || "").trim())
-    .filter(Boolean).slice(0, 8);
+    .filter(Boolean)
+    .filter((p) => !/(pending (editor|formal editor) verification|based on the linked sources|compiled (directly )?from external media sources|drafted with AI assistance)/i.test(p))
+    .slice(0, 8);
   if (!headline || !summary || !body.length) throw new Error("Gemini draft missing headline/summary/body");
   const bodyChars = body.reduce((n, p) => n + p.length, 0);
   if (body.length < 5 || bodyChars < 1000) {

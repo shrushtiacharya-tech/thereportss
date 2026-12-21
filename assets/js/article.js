@@ -139,9 +139,7 @@
         "<span>Updated: " + esc(fmt(updatedAt)) + "</span></div>" + shareRow(story) +
       TR.photoFigure(story, "hero-photo", true) +
       '<div class="body">' + body + "</div>" +
-      '<div class="disclosure"><strong>How this story was produced:</strong> This report was drafted with AI assistance ' +
-        "from attributed news sources, cross-checked where required, and reviewed and approved by the editor, Shrushti Acharya (editor@thereports.co.in), before " +
-        "publication. " +
+      '<div class="disclosure">Edited by <strong>Shrushti Acharya</strong> (editor@thereports.co.in). ' +
         'Errors can be reported via our <a href="corrections.html">Corrections</a> page.</div>' +
       '<p class="source-credit"><strong>Sources:</strong> ' + (sourceLinks || "The Reports Desk") + "</p>" +
       '<nav class="tags" aria-label="Tags">' + tags.map(function (t) {

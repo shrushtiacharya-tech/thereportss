@@ -108,12 +108,12 @@ test("sources normalise from strings and variant objects", () => {
   );
 });
 
-test("all pages cache-bust local assets at v22", () => {
+test("all pages cache-bust local assets at v24", () => {
   for (const page of ["index.html", "article.html", "admin.html", "about.html",
                       "contact.html", "corrections.html", "privacy.html", "search.html", "section.html"]) {
     const refs = read(page).match(/assets\/(?:css|js)\/[A-Za-z0-9_.-]+\.(?:css|js)(?:\?v=\d+)?/g) || [];
     assert.ok(refs.length, page + " has local assets");
-    for (const ref of refs) assert.ok(ref.endsWith("?v=22"), page + ": " + ref);
+    for (const ref of refs) assert.ok(ref.endsWith("?v=24"), page + ": " + ref);
   }
 });
 
@@ -366,4 +366,38 @@ test("admin shows photo status, filter and 10-per-page pagination", () => {
   assert.ok(admin.includes("paginate(pubRows, publishedPage)"), "published paginated");
   assert.ok(html.includes('id="pending-head"') && html.includes('id="published-head"'));
   assert.ok(css.includes(".photo-status") && css.includes(".admin-pagination"));
+});
+
+test("section and search show one IST day per page, Previous/Next day", () => {
+  const browse = read("assets/js/browse.js");
+  const data = read("assets/js/data.js");
+  assert.ok(!browse.includes("PAGE_SIZE = 5"), "no 5-per-page pagination");
+  assert.ok(browse.includes("dayPage(hits)"), "search day page");
+  assert.ok(browse.includes("dayPage(list)"), "section day page");
+  assert.ok(browse.includes("Previous") && browse.includes("Next"), "prev/next day buttons");
+  assert.ok(browse.includes("dayHeading(pg.group)"), "clear date heading");
+  assert.ok(browse.includes('searchParams.set("day", day)'), "day in URL");
+  assert.ok(data.includes("groupStoriesByDay"), "day grouping helper");
+  assert.ok(data.includes('timeZone: "Asia/Kolkata"'), "IST grouping");
+  for (const page of ["section.html", "search.html"]) {
+    assert.ok(read(page).includes('id="browse-pagination"'), page + " day pager container");
+    assert.ok(read(page).includes('aria-label="Day pages"'), page + " day pager label");
+  }
+  const css = read("assets/css/styles.css");
+  assert.ok(css.includes(".day-head") && css.includes(".browse-pagination"), "day css");
+
+  // Behaviour: IST day boundary + newest day/story first.
+  const { sandbox } = loadPortal([]);
+  const TR = sandbox.window.TheReports;
+  const groups = TR.groupStoriesByDay([
+    { slug: "old", publishedAt: "2026-12-20T10:00:00+05:30" },
+    { slug: "late-ist", publishedAt: "2026-12-21T19:00:00Z" }, // 22 Dec 00:30 IST
+    { slug: "morning", publishedAt: "2026-12-21T09:00:00+05:30" },
+    { slug: "evening", publishedAt: "2026-12-21T18:00:00+05:30" },
+  ]);
+  assert.equal(JSON.stringify(groups.map((g) => g.key)),
+    JSON.stringify(["2026-12-22", "2026-12-21", "2026-12-20"]));
+  assert.equal(groups[1].label, "21 December 2026");
+  assert.equal(JSON.stringify(groups[1].stories.map((x) => x.slug)),
+    JSON.stringify(["evening", "morning"]));
 });

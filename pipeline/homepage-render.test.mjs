@@ -108,12 +108,12 @@ test("sources normalise from strings and variant objects", () => {
   );
 });
 
-test("all pages cache-bust local assets at v25", () => {
+test("all pages cache-bust local assets at v26", () => {
   for (const page of ["index.html", "article.html", "admin.html", "about.html",
                       "contact.html", "corrections.html", "privacy.html", "search.html", "section.html"]) {
     const refs = read(page).match(/assets\/(?:css|js)\/[A-Za-z0-9_.-]+\.(?:css|js)(?:\?v=\d+)?/g) || [];
     assert.ok(refs.length, page + " has local assets");
-    for (const ref of refs) assert.ok(ref.endsWith("?v=25"), page + ": " + ref);
+    for (const ref of refs) assert.ok(ref.endsWith("?v=26"), page + ": " + ref);
   }
 });
 
@@ -385,6 +385,16 @@ test("section and search show one IST day per page, Previous/Next day", () => {
   }
   const css = read("assets/css/styles.css");
   assert.ok(css.includes(".day-head") && css.includes(".browse-pagination"), "day css");
+  // Jump straight to a date: picker + Go + available-dates dropdown.
+  assert.ok(browse.includes('type="date"') && browse.includes("Jump to date"), "date picker");
+  assert.ok(browse.includes("date-jump-go") && browse.includes(">Go</button>"), "Go button");
+  assert.ok(browse.includes("Available dates") && browse.includes("date-jump-select"), "available dates dropdown");
+  assert.ok(browse.includes("No news on ") && browse.includes("nearest available date"), "no-news nearest message");
+  assert.ok(browse.includes("goToDay(day)") && browse.includes("data-nearest"), "jump + nearest navigation");
+  for (const page of ["section.html", "search.html"]) {
+    assert.ok(read(page).includes('id="browse-date-jump"'), page + " date jump container");
+  }
+  assert.ok(css.includes(".date-jump-form") && css.includes(".date-jump-msg"), "date jump css");
 
   // Behaviour: IST day boundary + newest day/story first.
   const { sandbox } = loadPortal([]);

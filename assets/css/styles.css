@@ -264,3 +264,14 @@ footer .editor-login{font-size:12.5px;color:var(--muted)}
 .pager-day{display:block;font-size:11.5px;font-weight:600;color:var(--muted);margin-top:2px}
 .pager-btn:not(:disabled) .pager-day{color:inherit;opacity:.75}
 @media(max-width:720px){.browse-pagination{gap:8px}.browse-pagination .page-info{order:-1;flex:1 1 100%;text-align:center}.browse-pagination .pager-btn{flex:1 1 0}}
+
+/* Jump to a date (section + search day pages) */
+.date-jump{margin:4px 0 18px}
+.date-jump:empty{display:none}
+.date-jump-form{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.date-jump-form label{font:800 12px var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.date-jump-form input[type="date"],.date-jump-form select{min-height:44px;padding:9px 12px;font-size:15px;border:1px solid var(--rule-dark);border-radius:4px;font-family:var(--sans);background:var(--paper);color:var(--ink)}
+.date-jump-go{min-height:44px;padding:9px 20px;background:var(--ink);color:#fff;border:0;border-radius:4px;font:700 14px var(--sans);text-transform:uppercase;letter-spacing:.05em;cursor:pointer}
+.date-jump-msg{margin:12px 0 0;padding:12px 14px;background:var(--wash);border-left:4px solid var(--accent);font-size:15px}
+.date-jump-nearest{min-height:36px;margin-left:8px;padding:6px 12px;border:1px solid var(--rule-dark);border-radius:4px;background:var(--paper);font:700 13px var(--sans);color:var(--ink);cursor:pointer}
+@media(max-width:720px){.date-jump-form label{flex:1 1 100%}.date-jump-form input[type="date"],.date-jump-form select{flex:1 1 auto}.date-jump-nearest{display:block;margin:8px 0 0}}

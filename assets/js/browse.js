@@ -12,14 +12,125 @@
      Previous goes back to the newer day. ?day=YYYY-MM-DD selects a day. */
   var selectedDay = params.get("day") || "";
   var lastAll = null;
+  var dbSettled = false;
+  var lastJumpSig = "";
 
+  function isValidDayKey(key) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(key || "")) return false;
+    var d = new Date(key + "T12:00:00Z");
+    return !isNaN(d) && d.toISOString().slice(0, 10) === key;
+  }
+  function dayLabel(key) {
+    if (!isValidDayKey(key)) return key;
+    return new Date(key + "T12:00:00Z").toLocaleDateString("en-IN",
+      { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  }
   function dayPage(list) {
     var groups = TR.groupStoriesByDay(list);
-    var index = 0;
+    var index = -1;
     for (var i = 0; i < groups.length; i++) {
       if (groups[i].key === selectedDay) { index = i; break; }
     }
-    return { groups: groups, index: index, group: groups[index] || null };
+    var missing = false, nearest = null;
+    if (index < 0) {
+      index = 0;
+      /* A chosen date with no news: show the nearest available day
+         (only once database stories have loaded, so a day that exists
+         only in the database is not wrongly reported as empty). */
+      if (selectedDay && groups.length && dbSettled) {
+        missing = true;
+        if (isValidDayKey(selectedDay)) {
+          var target = Date.parse(selectedDay + "T12:00:00Z");
+          var best = Infinity;
+          groups.forEach(function (g, gi) {
+            if (!isValidDayKey(g.key)) return;
+            var diff = Math.abs(Date.parse(g.key + "T12:00:00Z") - target);
+            if (diff < best) { best = diff; index = gi; }
+          });
+        }
+        nearest = groups[index] || null;
+      }
+    }
+    return { groups: groups, index: index, group: groups[index] || null,
+             requested: selectedDay, missing: missing, nearest: nearest };
+  }
+  function goToDay(day) {
+    if (!day) return;
+    selectedDay = day;
+    try {
+      var url = new URL(window.location.href);
+      url.searchParams.set("day", day);
+      url.searchParams.delete("page");
+      window.history.replaceState(null, "", url);
+    } catch (e) {}
+    if (lastAll) render(lastAll);
+    var head = document.getElementById("browse-heading");
+    if (head) head.scrollIntoView({ behavior: "smooth", block: "start" });
+    else window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  /* Jump straight to a date: date picker + Go, plus a dropdown of the
+     dates that actually have news. */
+  function renderDateJump(page) {
+    var el = document.getElementById("browse-date-jump");
+    if (!el) return;
+    if (!page.groups.length) { el.innerHTML = ""; lastJumpSig = ""; return; }
+    var sig = page.groups.map(function (g) { return g.key + ":" + g.stories.length; }).join(",") +
+      "|" + selectedDay + "|" + (page.missing ? "missing" : "") + "|" + (page.group ? page.group.key : "");
+    if (sig === lastJumpSig && el.innerHTML) return;
+    lastJumpSig = sig;
+    var dated = page.groups.filter(function (g) { return isValidDayKey(g.key); });
+    var newest = dated.length ? dated[0].key : "";
+    var inputValue = isValidDayKey(selectedDay) ? selectedDay
+      : (page.group && isValidDayKey(page.group.key) ? page.group.key : newest);
+    var options = page.groups.map(function (g) {
+      return '<option value="' + esc(g.key) + '"' +
+        (page.group && g.key === page.group.key ? " selected" : "") + ">" +
+        esc(g.label) + " (" + g.stories.length +
+        (g.stories.length === 1 ? " story" : " stories") + ")</option>";
+    }).join("");
+    var msg = "";
+    if (page.missing) {
+      msg = '<p class="date-jump-msg" role="status">No news on ' +
+        esc(dayLabel(page.requested)) + ". " +
+        (page.nearest
+          ? 'Showing the nearest available date: <strong>' + esc(page.nearest.label) +
+            '</strong>. <button type="button" class="date-jump-nearest" data-nearest="' +
+            esc(page.nearest.key) + '">Go to ' + esc(page.nearest.label) + "</button>"
+          : "") + "</p>";
+    }
+    el.innerHTML =
+      '<form class="date-jump-form" id="date-jump-form">' +
+      '<label for="date-jump-input">Jump to date</label>' +
+      '<input type="date" id="date-jump-input" value="' + esc(inputValue) + '">' +
+      '<button type="submit" class="date-jump-go">Go</button>' +
+      '<label for="date-jump-select">Available dates</label>' +
+      '<select id="date-jump-select" aria-label="Available dates">' + options + "</select>" +
+      "</form>" + msg;
+    var form = document.getElementById("date-jump-form");
+    form.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var input = document.getElementById("date-jump-input");
+      var day = input ? input.value : "";
+      if (!isValidDayKey(day)) {
+        var note = el.querySelector(".date-jump-msg");
+        if (!note) {
+          note = document.createElement("p");
+          note.className = "date-jump-msg";
+          note.setAttribute("role", "status");
+          el.appendChild(note);
+        }
+        note.textContent = "Please choose a date, then press Go.";
+        if (input) input.focus();
+        return;
+      }
+      goToDay(day);
+    });
+    var select = document.getElementById("date-jump-select");
+    select.addEventListener("change", function () { goToDay(select.value); });
+    var nearestBtn = el.querySelector("button[data-nearest]");
+    if (nearestBtn) nearestBtn.addEventListener("click", function () {
+      goToDay(nearestBtn.getAttribute("data-nearest"));
+    });
   }
   function renderDayPager(page) {
     var el = document.getElementById("browse-pagination");
@@ -40,17 +151,7 @@
       b.addEventListener("click", function () {
         var day = b.getAttribute("data-day");
         if (!day || day === selectedDay) return;
-        selectedDay = day;
-        try {
-          var url = new URL(window.location.href);
-          url.searchParams.set("day", day);
-          url.searchParams.delete("page");
-          window.history.replaceState(null, "", url);
-        } catch (e) {}
-        if (lastAll) render(lastAll);
-        var head = document.getElementById("browse-heading");
-        if (head) head.scrollIntoView({ behavior: "smooth", block: "start" });
-        else window.scrollTo({ top: 0, behavior: "smooth" });
+        goToDay(day);
       });
     });
   }
@@ -94,6 +195,7 @@
       status.textContent = "Search headlines, topics and full reports from The Reports.";
       results.innerHTML = "";
       renderDayPager({ groups: [], index: 0, group: null });
+      renderDateJump({ groups: [], index: 0, group: null });
       return;
     }
     document.title = "Search: " + q + " | The Reports";
@@ -108,6 +210,7 @@
         pg.group.stories.map(card).join("") + "</div>"
       : "";
     renderDayPager(pg);
+    renderDateJump(pg);
   }
 
   function renderSection(all) {
@@ -128,6 +231,7 @@
       head.textContent = "Sections";
       status.textContent = "Choose a section: " + TR.sections.join(", ") + ".";
       leadEl.innerHTML = ""; results.innerHTML = ""; renderDayPager({ groups: [], index: 0, group: null });
+      renderDateJump({ groups: [], index: 0, group: null });
       return;
     }
     var brand = (TR.sectionBrands && TR.sectionBrands[section]) || null;
@@ -160,6 +264,7 @@
       status.textContent = brand ? brand.tagline + ". Stories coming soon — please check back shortly."
         : "No " + section + " stories published yet. Please check back shortly.";
       leadEl.innerHTML = ""; results.innerHTML = ""; renderDayPager({ groups: [], index: 0, group: null });
+      renderDateJump({ groups: [], index: 0, group: null });
       return;
     }
     status.textContent = isMp ? brand.tagline + ". Latest MP news from Indore, Bhopal and across Madhya Pradesh, newest first."
@@ -179,6 +284,7 @@
       results.innerHTML = "";
     }
     renderDayPager(pg);
+    renderDateJump(pg);
   }
 
   function render(all) {
@@ -187,6 +293,8 @@
   }
   render(TR.stories);
   TR.fetchDbStories().then(function (dbStories) {
+    dbSettled = true;
     if (dbStories.length) render(TR.mergeStories(dbStories).all);
+    else if (lastAll) render(lastAll);
   });
 })();

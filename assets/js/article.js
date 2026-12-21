@@ -133,7 +133,7 @@
         "<span>Updated: " + esc(fmt(updatedAt)) + "</span></div>" + shareRow(story) +
       '<div class="body">' + body + "</div>" +
       '<div class="disclosure"><strong>How this story was produced:</strong> This report was drafted with AI assistance ' +
-        "from attributed news sources, cross-checked where required, and reviewed and approved by the editor, Shrushti Acharya, before " +
+        "from attributed news sources, cross-checked where required, and reviewed and approved by the editor, Shrushti Acharya (editor@thereports.co.in), before " +
         "publication. " +
         'Errors can be reported via our <a href="corrections.html">Corrections</a> page.</div>' +
       '<p class="source-credit"><strong>Sources:</strong> ' + (sourceLinks || "The Reports Desk") + "</p>" +

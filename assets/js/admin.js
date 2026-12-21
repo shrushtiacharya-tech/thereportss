@@ -15,6 +15,9 @@
   var busy = false;
   var drafts = [];       // all drafts, newest first
   var published = [];    // stories rows, newest first
+  var PAGE_SIZE = 10;    // editor asked: 10 news per page
+  var queuePage = 1, publishedPage = 1;
+  var queueFilter = "all", publishedFilter = "all"; // all | photo | nophoto
   var editorEmail = null;
 
   function toast(msg) {
@@ -63,6 +66,64 @@
   function uploadedPhotoUrl(url) {
     var u = String(url || "").trim();
     return /^https:\/\/[^\s"']+\/storage\/v1\/object\/public\/story-images\//i.test(u) ? u : "";
+  }
+  function hasPhoto(row) { return !!uploadedPhotoUrl(row && row.image_url); }
+  /* Clear per-story photo status: thumbnail + badge, so the editor can
+     see at a glance which news has her uploaded photo and which not. */
+  function photoStatus(row) {
+    var url = uploadedPhotoUrl(row.image_url);
+    if (url) {
+      return '<div class="photo-status has-photo">' +
+        '<img class="photo-thumb" src="' + esc(url) + '" alt="Uploaded photo for this news" loading="lazy" ' +
+        'onerror="this.style.display=\'none\'">' +
+        '<span class="badge ok photo-badge">\u2713 Photo hai</span>' +
+        (row.image_caption ? '<span class="photo-caption">' + esc(row.image_caption) + "</span>" : "") +
+        "</div>";
+    }
+    return '<div class="photo-status no-photo">' +
+      '<span class="photo-thumb photo-thumb-empty" aria-hidden="true">No photo</span>' +
+      '<span class="badge warn photo-badge">\u2715 Photo nahi hai</span>' +
+      '<span class="photo-caption">Edit karke photo upload karo</span></div>';
+  }
+  function applyPhotoFilter(rows, filter) {
+    if (filter === "photo") return rows.filter(hasPhoto);
+    if (filter === "nophoto") return rows.filter(function (r) { return !hasPhoto(r); });
+    return rows;
+  }
+  function filterBar(rows, filter, kind) {
+    var withPhoto = rows.filter(hasPhoto).length;
+    var opts = [["all", "Sab news", rows.length],
+                ["photo", "Photo hai", withPhoto],
+                ["nophoto", "Photo nahi hai", rows.length - withPhoto]];
+    return '<div class="admin-filter" role="group" aria-label="Photo filter">' +
+      opts.map(function (o) {
+        return '<button type="button" class="btn-ghost filter-btn' +
+          (filter === o[0] ? " active" : "") + '" data-action="' + kind + '-filter" data-filter="' +
+          o[0] + '" aria-pressed="' + (filter === o[0]) + '">' + o[1] + " (" + o[2] + ")</button>";
+      }).join("") + "</div>";
+  }
+  /* Slice one page of 10; clamps page into range. Returns {items,page,pages,total,from,to} */
+  function paginate(rows, page) {
+    var pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+    var p = Math.min(Math.max(1, page), pages);
+    var start = (p - 1) * PAGE_SIZE;
+    return { items: rows.slice(start, start + PAGE_SIZE), page: p, pages: pages,
+             total: rows.length, from: rows.length ? start + 1 : 0,
+             to: Math.min(rows.length, start + PAGE_SIZE) };
+  }
+  function paginationBar(pg, kind) {
+    if (!pg.total) return "";
+    return '<nav class="admin-pagination" aria-label="Pages">' +
+      '<button type="button" class="btn-ghost" data-action="' + kind + '-prev"' +
+        (pg.page <= 1 ? " disabled" : "") + ">\u2190 Previous</button>" +
+      '<span class="page-info">Page ' + pg.page + " of " + pg.pages +
+        " \u00b7 " + pg.from + "\u2013" + pg.to + " of " + pg.total + " news</span>" +
+      '<button type="button" class="btn-ghost" data-action="' + kind + '-next"' +
+        (pg.page >= pg.pages ? " disabled" : "") + ">Next \u2192</button></nav>";
+  }
+  function scrollToSection(id) {
+    var el = document.getElementById(id);
+    if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "start" });
   }
   function photoField(row) {
     var current = uploadedPhotoUrl(row.image_url);
@@ -149,7 +210,7 @@
     }
 
     return '<article class="draft" id="draft-' + esc(d.id) + '">' +
-      '<p class="eyebrow">' + esc(d.category) + "</p>" +
+      '<p class="eyebrow">' + esc(d.category) + "</p>" + photoStatus(d) +
       "<h3>" + esc(d.headline) + "</h3>" +
       '<p class="summary">' + esc(d.summary) + "</p>" +
       "<p>" + cross + ' <span class="badge">Score ' + esc(d.score != null ? d.score : "—") + "</span>" +
@@ -159,7 +220,6 @@
         "<dt>Meta title</dt><dd>" + esc(d.meta_title || "") + "</dd>" +
         "<dt>Meta description</dt><dd>" + esc(d.meta_description || "") + "</dd>" +
         "<dt>Tags</dt><dd>" + esc((d.tags || []).join(", ")) + "</dd>" +
-        "<dt>Photo</dt><dd>" + (uploadedPhotoUrl(d.image_url) ? esc(d.image_caption || "Attached") : "None") + "</dd>" +
       "</dl>" +
       '<p><strong>Sources</strong></p><ul class="sources">' + sources + "</ul>" +
       '<div class="actions">' +
@@ -177,13 +237,23 @@
       pending.filter(function (d) { return !d.cross_checked; }).length;
 
     var queue = document.getElementById("queue");
+    var queueRows = applyPhotoFilter(pending, queueFilter);
+    var queuePg = paginate(queueRows, queuePage);
+    queuePage = queuePg.page;
     queue.innerHTML = pending.length
-      ? pending.map(draftCard).join("")
+      ? filterBar(pending, queueFilter, "queue") +
+        (queuePg.items.length ? queuePg.items.map(draftCard).join("")
+          : '<p class="empty">Is filter mein koi news nahi hai.</p>') +
+        paginationBar(queuePg, "queue")
       : '<p class="empty">Approval queue is empty. New AI drafts will appear here for review.</p>';
 
     var pub = document.getElementById("published-list");
+    var pubRows = applyPhotoFilter(published, publishedFilter);
+    var pubPg = paginate(pubRows, publishedPage);
+    publishedPage = pubPg.page;
     pub.innerHTML = published.length
-      ? published.map(function (s) {
+      ? filterBar(published, publishedFilter, "published") +
+        (pubPg.items.length ? pubPg.items.map(function (s) {
           var editForm = "";
           if (editingPublishedId === s.id) {
             editForm =
@@ -202,7 +272,7 @@
               '<button type="button" class="btn-ghost" data-action="cancel-edit-published" data-id="' +
               esc(s.id) + '">Cancel</button></div></form>';
           }
-          return '<article class="draft"><p class="eyebrow">' + esc(s.category) + "</p>" +
+          return '<article class="draft"><p class="eyebrow">' + esc(s.category) + "</p>" + photoStatus(s) +
             '<h3><a href="article.html?id=' + encodeURIComponent(s.slug) + '">' + esc(s.headline) + "</a></h3>" +
             '<p class="summary">' + esc(s.summary) + "</p>" +
             '<p><span class="badge ok">Published ' + esc(fmt(s.published_at)) + "</span></p>" +
@@ -210,7 +280,8 @@
             '<button class="btn-ghost" data-action="edit-published" data-id="' + esc(s.id) + '">Edit</button>' +
             '<button class="btn-reject" data-action="unpublish" data-id="' + esc(s.id) +
             '">Unpublish</button></div>' + editForm + "</article>";
-        }).join("")
+        }).join("") : '<p class="empty">Is filter mein koi news nahi hai.</p>') +
+        paginationBar(pubPg, "published")
       : '<p class="empty">No stories in the database yet. Approved stories will be listed here and on the homepage.</p>';
   }
 
@@ -354,6 +425,18 @@
     }
     var id = btn.getAttribute("data-id");
     var action = btn.getAttribute("data-action");
+    if (action === "queue-prev" || action === "queue-next") {
+      queuePage += action === "queue-next" ? 1 : -1; render(); scrollToSection("pending-head"); return;
+    }
+    if (action === "published-prev" || action === "published-next") {
+      publishedPage += action === "published-next" ? 1 : -1; render(); scrollToSection("published-head"); return;
+    }
+    if (action === "queue-filter") {
+      queueFilter = btn.getAttribute("data-filter") || "all"; queuePage = 1; render(); return;
+    }
+    if (action === "published-filter") {
+      publishedFilter = btn.getAttribute("data-filter") || "all"; publishedPage = 1; render(); return;
+    }
     if (action === "approve") approve(id);
     else if (action === "reject") reject(id);
     else if (action === "unpublish") unpublish(id);

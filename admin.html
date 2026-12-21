@@ -10,7 +10,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="assets/css/styles.css?v=20">
+<link rel="stylesheet" href="assets/css/styles.css?v=21">
 </head>
 <body>
 <header>
@@ -30,7 +30,7 @@
   <div class="admin-head">
     <h1>Editorial Approval Queue</h1>
     <p>AI-drafted stories wait here. <strong>Nothing is published until you approve it.</strong>
-    Check the sources, edit if needed, then approve or reject.</p>
+    Check the sources, edit if needed, then approve or reject. Har news par <strong>Photo hai / Photo nahi hai</strong> saaf dikhega, aur ek page par sirf 10 news hongi — Next button se agla page khulega.</p>
   </div>
 
   <!-- Signed out: editor login only -->
@@ -87,11 +87,11 @@
       <div class="stat"><b id="stat-published">0</b><span>Published stories</span></div>
     </div>
 
-    <div class="section-head"><h2>Pending Drafts</h2>
+    <div class="section-head" id="pending-head"><h2>Pending Drafts</h2>
       <button class="btn-ghost" id="refresh-queue" type="button">Refresh</button></div>
     <div id="queue" style="margin-top:18px"></div>
 
-    <div class="section-head"><h2>Published stories</h2></div>
+    <div class="section-head" id="published-head"><h2>Published stories</h2></div>
     <div id="published-list" style="margin-top:18px"></div>
   </section>
 
@@ -106,9 +106,9 @@
 </footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="assets/js/config.js?v=20"></script>
-<script src="assets/js/data.js?v=20"></script>
-<script src="assets/js/admin.js?v=20"></script>
+<script src="assets/js/config.js?v=21"></script>
+<script src="assets/js/data.js?v=21"></script>
+<script src="assets/js/admin.js?v=21"></script>
 <script>
   // Last-resort fallback: if the session check never settles (CDN or
   // network hiccup), show the login form instead of hanging forever.

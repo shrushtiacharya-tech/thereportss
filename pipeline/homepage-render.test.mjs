@@ -1,7 +1,5 @@
-/* Photo rendering tests (editor decision 2026-12-21): story images render
-   wherever present — editor upload, pipeline Commons file photo, static
-   licensed photo — with caption/credit; DB stories without an image get a
-   licensed donor/section fallback. Admin exposes photo upload. */
+/* Text-only tests (editor decision 2026-12-21): no story photos render
+   anywhere, even if image_url exists. Admin upload code is kept. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -45,42 +43,24 @@ const vantaraRow = {
   tags: ["Vantara", "wildlife"], image_url: "https://example.com/x.jpg", image_caption: "cap",
 };
 
-test("homepage renders story photos with credit; fallback for imageless DB story", async () => {
-  const { elements } = loadPortal([vantaraRow]);
+test("homepage is text-only: no photos render even with image_url", async () => {
+  const { elements, sandbox } = loadPortal([vantaraRow]);
   await new Promise((r) => setTimeout(r, 20));
   const html = Object.values(elements).map((e) => e.innerHTML).join("");
   assert.ok(html.includes("Vantara animal centre"), "fresh story renders");
-  assert.ok(html.includes("<img"), "images render on homepage");
-  assert.ok(html.includes("example.com/x.jpg"), "DB image_url renders");
-  assert.ok(html.includes("<figcaption>cap</figcaption>"), "caption/credit renders");
-  assert.ok(html.includes('loading="lazy"'), "lazy loading");
-  assert.ok(html.includes("wikimedia.org"), "static licensed photos render");
-  assert.ok(!html.includes('class="ph"'), "no placeholder boxes");
-});
-
-test("uploaded, Commons and static photos all render; unsafe URLs do not", async () => {
-  const uploaded = { ...vantaraRow, slug: "uploaded-story",
-    headline: "Story with editor photo",
-    image_url: "https://avmyhdzoemnpnmrrtfov.supabase.co/storage/v1/object/public/story-images/uploaded-story/1-photo.jpg",
-    image_caption: "Editor caption" };
-  const { elements, sandbox } = loadPortal([uploaded]);
-  await new Promise((r) => setTimeout(r, 20));
-  const html = Object.values(elements).map((e) => e.innerHTML).join("");
-  assert.ok(html.includes("story-images/uploaded-story/1-photo.jpg"), "uploaded photo renders");
-  assert.ok(html.includes("Editor caption"), "caption renders");
+  assert.ok(!html.includes("<img"), "no images on homepage");
+  assert.ok(!html.includes("example.com/x.jpg"), "DB image_url not rendered");
+  assert.ok(!html.includes("wikimedia.org"), "no file photos");
+  assert.ok(!html.includes("<figcaption"), "no captions");
   const TR = sandbox.window.TheReports;
-  assert.ok(TR.storyPhoto({ imageUrl: "https://upload.wikimedia.org/x.jpg" }), "commons renders");
-  assert.ok(TR.storyPhoto(TR.stories[0]), "static licensed renders");
-  assert.equal(TR.storyPhoto({ imageUrl: "javascript:alert(1)", category: "Nope" }), "");
-  assert.ok(TR.storyPhoto({ fromDb: true, category: "Sports", headline: "Cricket final", tags: ["cricket"] }),
-    "imageless DB story gets licensed fallback");
-  const article = read("assets/js/article.js");
-  assert.ok(article.includes("storyPhoto"), "article hero uses storyPhoto");
-  assert.ok(read("assets/js/browse.js").includes("storyPhoto"), "section/search use storyPhoto");
-  const admin = read("assets/js/admin.js");
-  assert.ok(!admin.includes('uploadedPhotoUrl(d.image_url) ? "Uploaded"'), "admin shows attached photo");
+  assert.equal(TR.storyPhoto({ imageUrl: "https://upload.wikimedia.org/x.jpg" }), "");
+  assert.equal(TR.storyPhoto(TR.stories[0]), "");
+  assert.equal(TR.photoPoolSize, 0);
+  for (const f of ["assets/js/site.js","assets/js/browse.js","assets/js/article.js"])
+    assert.ok(!read(f).includes("<img"), f + " renders no img");
   const poll = read("api/poll-news.js");
-  assert.ok(poll.includes("findCommonsImage(draft.headline, draft.tags"), "pipeline attaches Commons photo from draft keywords");
+  assert.ok(!poll.includes("findCommonsImage"), "pipeline attaches no Commons photo");
+  assert.ok(poll.includes("image_url: null"), "drafts inserted without photo");
 });
 
 test("admin photo upload replaces URL field", () => {
@@ -117,12 +97,12 @@ test("sources normalise from strings and variant objects", () => {
   );
 });
 
-test("all pages cache-bust local assets at v18", () => {
+test("all pages cache-bust local assets at v19", () => {
   for (const page of ["index.html", "article.html", "admin.html", "about.html",
                       "contact.html", "corrections.html", "privacy.html", "search.html", "section.html"]) {
     const refs = read(page).match(/assets\/(?:css|js)\/[A-Za-z0-9_.-]+\.(?:css|js)(?:\?v=\d+)?/g) || [];
     assert.ok(refs.length, page + " has local assets");
-    for (const ref of refs) assert.ok(ref.endsWith("?v=18"), page + ": " + ref);
+    for (const ref of refs) assert.ok(ref.endsWith("?v=19"), page + ": " + ref);
   }
 });
 
@@ -357,47 +337,4 @@ test("all sections sub-branded incl. new Political Reports", () => {
   assert.ok(read("sitemap.xml").includes("section.html?section=Politics"), "sitemap Politics");
   assert.ok(read("api/poll-news.js").includes('"Politics"'), "poll category");
   assert.ok(read("pipeline/lib.mjs").includes("Politics:"), "lib politics keywords");
-});
-
-test("every story gets a different, keyword-relevant fallback photo", () => {
-  const { sandbox } = loadPortal([]);
-  const TR = sandbox.window.TheReports;
-  assert.ok(TR.photoPoolSize >= 50, "large distinct photo pool: " + TR.photoPoolSize);
-  const mk = (slug, headline, category, tags = []) => ({
-    slug, id: slug, headline, category, summary: "", body: [{ p: headline }],
-    author: "The Reports Desk", publishedAt: "2026-12-21T10:00:00+05:30", tags, fromDb: true,
-  });
-  const stories = [
-    mk("cricket-final", "India win cricket final with last-over wicket", "Sports", ["cricket"]),
-    mk("court-bail", "Supreme Court grants bail after long trial", "India", ["court", "bail"]),
-    mk("sensex-rally", "Sensex and Nifty rally as investors buy shares", "Business", ["sensex", "nifty"]),
-    mk("indore-rain", "Heavy monsoon rain floods Indore streets", "Madhya Pradesh", ["Indore", "rain"]),
-    mk("film-release", "New Bollywood film opens in cinema halls", "Entertainment", ["film", "cinema"]),
-    mk("ai-launch", "Artificial intelligence chatbot launch shakes tech", "Technology", ["artificial intelligence"]),
-    mk("train-delay", "Indian Railways train delayed by fog", "India", ["railway", "train"]),
-    mk("hospital-open", "New hospital opens, doctors join medical college", "India", ["hospital", "medical"]),
-    mk("election-vote", "Voters queue at polling booths in election", "Politics", ["election", "voting"]),
-    mk("gold-price", "Gold price jumps to record high", "Business", ["gold"]),
-    mk("bhopal-lake", "Bhopal lakefront gets new promenade", "Madhya Pradesh", ["Bhopal"]),
-    mk("parliament-debate", "Parliament debate in Lok Sabha over bill", "Politics", ["parliament", "lok sabha"]),
-  ];
-  TR.beginPhotoRender();
-  const urls = stories.map((s) => TR.storyPhoto(s));
-  assert.ok(urls.every(Boolean), "all stories get a photo");
-  assert.equal(new Set(urls).size, urls.length, "no repeated image in one render: " + urls.join(","));
-  for (const s of stories) {
-    const cap = TR.storyPhotoCaption(s);
-    assert.ok(cap.includes("Credit:"), s.slug + " caption credits: " + cap);
-    assert.ok(cap.includes("Wikimedia Commons"), s.slug + " licence credit");
-  }
-  // Relevance: caption subject should mention the story's topic words.
-  const capOf = (slug) => TR.storyPhotoCaption(stories.find((s) => s.slug === slug)).toLowerCase();
-  assert.match(capOf("cricket-final"), /cricket/);
-  assert.match(capOf("court-bail"), /court/);
-  assert.match(capOf("sensex-rally"), /stock|exchange|sensex|bse/);
-  assert.match(capOf("indore-rain"), /indore|rajwada|rain|monsoon/);
-  assert.match(capOf("gold-price"), /gold/);
-  assert.match(capOf("bhopal-lake"), /bhopal/);
-  // Same story repeated in a render keeps its photo (caption consistency).
-  assert.equal(TR.storyPhoto(stories[0]), urls[0]);
 });

@@ -23,23 +23,14 @@
     }) + " IST";
     return '<p class="timestamp"><time datetime="' + esc(iso) + '">' + esc(text) + "</time></p>";
   }
-  function photo(s) {
-    var url = TR.storyPhoto ? TR.storyPhoto(s) : "";
-    if (!url) return "";
-    var cap = TR.storyPhotoCaption ? TR.storyPhotoCaption(s) : (s.imageCaption || "");
-    return '<figure class="card-photo"><img src="' + esc(url) + '" alt="' +
-      esc(s.headline) + '" loading="lazy" onerror="this.closest(\'figure\').remove()">' +
-      (cap ? "<figcaption>" + esc(cap) + "</figcaption>" : "") + "</figure>";
-  }
   function card(s) {
-    return '<article class="card">' + photo(s) +
+    return '<article class="card">' +
       '<p class="eyebrow">' + esc(s.category) + (s.exclusive ? ' <span class="exclusive-badge">Exclusive</span>' : "") + "</p>" +
       '<h3><a href="' + articleUrl(s) + '">' + esc(s.headline) + "</a></h3>" +
       "<p>" + esc(s.summary || "") + "</p>" + stamp(s) + "</article>";
   }
 
   function renderSearch(all) {
-    if (TR.beginPhotoRender) TR.beginPhotoRender();
     var q = (params.get("q") || "").trim();
     var input = document.getElementById("search-input");
     if (input && document.activeElement !== input) input.value = q;
@@ -62,7 +53,6 @@
   }
 
   function renderSection(all) {
-    if (TR.beginPhotoRender) TR.beginPhotoRender();
     var wanted = (params.get("section") || "").trim();
     var section = TR.sections.filter(function (s) {
       return s.toLowerCase() === wanted.toLowerCase();
@@ -117,7 +107,7 @@
     status.textContent = isMp ? brand.tagline + ". Latest MP news from Indore, Bhopal and across Madhya Pradesh, newest first."
       : brand.tagline + ". Latest " + section + " news today, newest first.";
     var lead = list[0];
-    leadEl.innerHTML = photo(lead) +
+    leadEl.innerHTML =
       '<p class="eyebrow">' + esc(lead.category) + (lead.exclusive ? ' <span class="exclusive-badge">Exclusive</span>' : "") + "</p>" +
       '<h2><a href="' + articleUrl(lead) + '">' + esc(lead.headline) + "</a></h2>" +
       '<p class="standfirst">' + esc(lead.summary || "") + "</p>" +

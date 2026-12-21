@@ -504,38 +504,6 @@ test("Gemini unavailable on every model reports all models tried, inserts nothin
   }
 });
 
-import { findCommonsImage } from "../api/poll-news.js";
-
-test("findCommonsImage returns licensed Commons photo with credit caption", async () => {
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url) => {
-    const u = String(url);
-    if (u.includes("list=search")) return replyJson(200, { query: { search: [{ title: "File:Satellite launch.jpg" }] } });
-    if (u.includes("prop=imageinfo")) return replyJson(200, { query: { pages: { 1: {
-      title: "File:Satellite launch.jpg",
-      imageinfo: [{ mime: "image/jpeg", width: 1600, height: 900,
-        thumburl: "https://upload.wikimedia.org/thumb/Satellite_launch.jpg/1200px-Satellite_launch.jpg",
-        descriptionurl: "https://commons.wikimedia.org/wiki/File:Satellite_launch.jpg",
-        extmetadata: { LicenseShortName: { value: "CC BY-SA 4.0" }, Artist: { value: "Jane Doe" } } }],
-    } } } });
-    throw new Error("unexpected fetch " + u);
-  };
-  try {
-    const photo = await findCommonsImage("India launches satellite mission", ["ISRO"]);
-    assert.ok(photo.image_url.includes("upload.wikimedia.org"));
-    assert.ok(photo.image_caption.includes("File photo"));
-    assert.ok(photo.image_caption.includes("Jane Doe / Wikimedia Commons (CC BY-SA 4.0)"));
-  } finally { globalThis.fetch = originalFetch; }
-});
-
-test("findCommonsImage fail-soft: errors and unlicensed images return null", async () => {
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => { throw new Error("network down"); };
-  try {
-    assert.equal(await findCommonsImage("Any headline here"), null);
-  } finally { globalThis.fetch = originalFetch; }
-});
-
 test("validateDraft rejects stub-length bodies (2-line news)", () => {
   const cluster = clusterItems(dedupeItems(normaliseCurrents(sample)))[0];
   assert.throws(() => validateDraft({
@@ -857,45 +825,3 @@ test("mapWithConcurrency caps parallelism at 5 and settles all", async () => {
   assert.equal(results[9].value, 18); // order preserved
 });
 
-import { extractImageKeywords } from "../api/poll-news.js";
-
-test("extractImageKeywords: proper names, tags, topic hints ranked", () => {
-  const kw = extractImageKeywords(
-    "KL Rahul leads India to cricket win in Mumbai",
-    { summary: "The batsman scored a century at the stadium.",
-      tags: ["KL Rahul", "Cricket"], body: ["Fans celebrated the wicket."],
-      category: "Sports" });
-  assert.ok(kw.names.some((n) => n.includes("Rahul")), "proper name: " + kw.names);
-  assert.ok(kw.topics.includes("cricket"), "topic word");
-  assert.ok(kw.queries[0].includes("Rahul"), "person query first: " + kw.queries);
-  assert.ok(kw.queries.some((q) => /cricket/i.test(q)), "topic hint query");
-  assert.equal(new Set(kw.queries.map((q) => q.toLowerCase())).size, kw.queries.length, "queries deduped");
-});
-
-test("findCommonsImage excludes already-used images and skips generic files", async () => {
-  const originalFetch = globalThis.fetch;
-  const page = (title, url) => ({ title, imageinfo: [{ mime: "image/jpeg",
-    width: 1600, height: 900, thumburl: url, url,
-    descriptionurl: "https://commons.wikimedia.org/wiki/" + title.replace(/ /g, "_"),
-    extmetadata: { LicenseShortName: { value: "CC BY 4.0" }, Artist: { value: "A" } } }] });
-  globalThis.fetch = async (url) => {
-    const u = String(url);
-    if (u.includes("list=search")) return replyJson(200, { query: { search: [
-      { title: "File:Cricket logo.jpg" }, { title: "File:Cricket stadium.jpg" },
-      { title: "File:Cricket bat ball.jpg" }] } });
-    if (u.includes("prop=imageinfo")) return replyJson(200, { query: { pages: {
-      1: page("File:Cricket logo.jpg", "https://upload.wikimedia.org/logo.jpg"),
-      2: page("File:Cricket stadium.jpg", "https://upload.wikimedia.org/stadium.jpg"),
-      3: page("File:Cricket bat ball.jpg", "https://upload.wikimedia.org/bat.jpg"),
-    } } });
-    throw new Error("unexpected fetch " + u);
-  };
-  try {
-    const first = await findCommonsImage("Cricket final thriller", ["Cricket"], { category: "Sports" });
-    assert.ok(!first.image_url.includes("logo"), "generic logo skipped");
-    const second = await findCommonsImage("Cricket final thriller", ["Cricket"],
-      { category: "Sports", excludeUrls: [first.image_url] });
-    assert.ok(second && second.image_url !== first.image_url,
-      "different image when first excluded: " + first.image_url + " vs " + second?.image_url);
-  } finally { globalThis.fetch = originalFetch; }
-});

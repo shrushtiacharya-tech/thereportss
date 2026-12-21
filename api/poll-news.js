@@ -631,9 +631,13 @@ function supabaseRpc(env) {
 // labelled a representative file photo. Fail-soft: any error -> null.
 export async function findCommonsImage(headline, tags = []) {
   try {
+    // Prefer proper-name phrases (person/place) from the headline, then
+    // tags, then headline keywords — relevant subject photos first.
+    const names = String(headline || "").match(
+      /\b[A-Z][a-z]+(?:\s+(?:[A-Z][a-z]+|of|the)){1,3}\b/g) || [];
     const words = String(headline || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ")
       .split(/\s+/).filter((w) => w.length > 3 && !STOPWORDS.has(w)).slice(0, 5);
-    const query = [...words, ...(tags || []).slice(0, 2)].join(" ").trim();
+    const query = (names[0] || [...(tags || []).slice(0, 2), ...words].join(" ")).trim();
     if (!query) return null;
     const base = "https://commons.wikimedia.org/w/api.php";
     const headers = { "User-Agent": "TheReportsBot/1.0 (thereports.co.in)" };
@@ -1061,11 +1065,14 @@ export async function runPoll({ env = process.env, dryRun = false } = {}) {
   const runDeadline = Date.now() + 42000;
   const processCluster = async (cluster) => {
     // Draft first: if Gemini fails we skip without marking the story seen,
-    // so a later run can retry and the queue stays clean.
-    // No Commons photo lookup here: the editor uploads her own photos and
-    // pipeline image URLs never render, so it only burned run time.
-    const draft = await generateDraft(env, cluster, modelState, runDeadline);
-    const photo = null;
+    // so a later run can retry and the queue stays clean. The Commons
+    // file-photo lookup (free licences only, credited; editor decision
+    // 2026-12-21) runs in parallel and is fail-soft — a draft with no
+    // photo is still inserted and renders text-only / section fallback.
+    const [draft, photo] = await Promise.all([
+      generateDraft(env, cluster, modelState, runDeadline),
+      findCommonsImage(cluster.lead.title, []).catch(() => null),
+    ]);
     // Reserve the slug synchronously (no await between check and add) so
     // parallel drafts cannot claim the same slug.
     let slug = draft.slug;

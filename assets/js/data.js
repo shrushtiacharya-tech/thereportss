@@ -458,7 +458,16 @@
     Business: { slug: "sensex-nifty-close-december-18", subject: "The Bombay Stock Exchange building in Mumbai" },
     Technology: { slug: "neel-nanda-deepmind-resignation-ai-safety", subject: "Google DeepMind headquarters in London" },
     Sports: { slug: "india-sri-lanka-odi-decider-gill-century", subject: "A cricket stadium" },
-    Entertainment: { slug: "china-dune-part-three-screenings-cancelled", subject: "A cinema auditorium" }
+    Entertainment: { slug: "china-dune-part-three-screenings-cancelled", subject: "A cinema auditorium" },
+    Politics: { slug: "umar-khalid-four-day-interim-bail", subject: "The Supreme Court of India in New Delhi" },
+    "Madhya Pradesh": {
+      imageUrl: "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/India_Gate_in_New_Delhi_03-2016.jpg/1280px-India_Gate_in_New_Delhi_03-2016.jpg",
+      imageCredit: "A.Savin / Wikimedia Commons (FAL)",
+      imageSourceUrl: "https://commons.wikimedia.org/wiki/File:India_Gate_in_New_Delhi_03-2016.jpg",
+      subject: "India Gate, New Delhi"
+    },
+    World: { slug: "canada-250-billion-fdi-india-cepa", subject: "The Parliament of Canada in Ottawa" },
+    Opinion: { slug: "editorial-chinakuri-mine-safety", subject: "A coal mine in Dhanbad, India" }
   };
 
   function storyTokens(story) {
@@ -514,19 +523,33 @@
         });
       }
     }
-    return Object.assign({}, story, {
-      imageCaption: "No licensed photograph available for this story yet."
-    });
+    return story;
   }
 
-  /* Only a photo the editor herself uploaded (Supabase Storage bucket
-     "story-images") may render. Static licensed imageUrl values and any
-     pipeline-sourced DB image_url stay hidden. */
-  function dbPhoto(story) {
-    if (!story || !story.fromDb || !story.imageUrl) return "";
-    return story.imageUrl.indexOf("/storage/v1/object/public/story-images/") !== -1
-      ? story.imageUrl : "";
+  /* Story photo (editor decision 2026-12-21): render the story's image
+     wherever one exists — the editor's own uploaded photo (Supabase
+     story-images bucket, stored in image_url, so it naturally takes
+     precedence), a pipeline-attached free-licensed Wikimedia Commons
+     file photo (credited in imageCaption), or a static licensed photo.
+     DB stories with no image_url get a keyword-matched licensed donor /
+     neutral section file photo via withPhotoFallback. Only http(s) and
+     site-relative URLs render; anything else stays text-only. */
+  function storyPhoto(story) {
+    if (!story) return "";
+    var s = story.imageUrl ? story : withPhotoFallback(story);
+    var url = String((s && s.imageUrl) || "").trim();
+    if (!/^(https?:\/\/|assets\/)/i.test(url)) return "";
+    return url;
   }
+  function storyPhotoCaption(story) {
+    if (!story) return "";
+    var s = story.imageUrl ? story : withPhotoFallback(story);
+    if (!storyPhoto(s)) return "";
+    return s.imageCaption ||
+      (s.imageCredit ? "Credit: " + s.imageCredit : "");
+  }
+  // Back-compat alias (older callers/tests).
+  function dbPhoto(story) { return storyPhoto(story); }
 
   function fetchDbStories() {
     var sb = supabase();
@@ -731,6 +754,8 @@
     findStaticStory: findStaticStory,
     withPhotoFallback: withPhotoFallback,
     dbPhoto: dbPhoto,
+    storyPhoto: storyPhoto,
+    storyPhotoCaption: storyPhotoCaption,
     normalizeBody: normalizeBody,
     normalizeSources: normalizeSources,
     sections: SECTIONS,

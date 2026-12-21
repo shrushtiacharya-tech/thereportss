@@ -1,6 +1,7 @@
-/* Photo rendering tests: only an editor-uploaded photo (Supabase Storage
-   story-images bucket) may render; static licensed imageUrl values and
-   pipeline DB image_urls stay hidden. Admin exposes photo upload. */
+/* Photo rendering tests (editor decision 2026-12-21): story images render
+   wherever present — editor upload, pipeline Commons file photo, static
+   licensed photo — with caption/credit; DB stories without an image get a
+   licensed donor/section fallback. Admin exposes photo upload. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -44,18 +45,20 @@ const vantaraRow = {
   tags: ["Vantara", "wildlife"], image_url: "https://example.com/x.jpg", image_caption: "cap",
 };
 
-test("homepage hides non-uploaded images: no img, no placeholder", async () => {
+test("homepage renders story photos with credit; fallback for imageless DB story", async () => {
   const { elements } = loadPortal([vantaraRow]);
   await new Promise((r) => setTimeout(r, 20));
   const html = Object.values(elements).map((e) => e.innerHTML).join("");
   assert.ok(html.includes("Vantara animal centre"), "fresh story renders");
-  assert.ok(!html.includes("<img"), "no images on homepage");
+  assert.ok(html.includes("<img"), "images render on homepage");
+  assert.ok(html.includes("example.com/x.jpg"), "DB image_url renders");
+  assert.ok(html.includes("<figcaption>cap</figcaption>"), "caption/credit renders");
+  assert.ok(html.includes('loading="lazy"'), "lazy loading");
+  assert.ok(html.includes("wikimedia.org"), "static licensed photos render");
   assert.ok(!html.includes('class="ph"'), "no placeholder boxes");
-  assert.ok(!html.includes("AI-generated illustration"), "no AI placeholder text");
-  assert.ok(!html.includes("img-credit"), "no image credits");
 });
 
-test("only editor-uploaded bucket photos render", async () => {
+test("uploaded, Commons and static photos all render; unsafe URLs do not", async () => {
   const uploaded = { ...vantaraRow, slug: "uploaded-story",
     headline: "Story with editor photo",
     image_url: "https://avmyhdzoemnpnmrrtfov.supabase.co/storage/v1/object/public/story-images/uploaded-story/1-photo.jpg",
@@ -65,13 +68,19 @@ test("only editor-uploaded bucket photos render", async () => {
   const html = Object.values(elements).map((e) => e.innerHTML).join("");
   assert.ok(html.includes("story-images/uploaded-story/1-photo.jpg"), "uploaded photo renders");
   assert.ok(html.includes("Editor caption"), "caption renders");
-  assert.ok(!html.includes("wikimedia.org"), "static licensed photos never render");
   const TR = sandbox.window.TheReports;
-  assert.equal(TR.dbPhoto({ fromDb: false, imageUrl: uploaded.image_url }), "");
-  assert.equal(TR.dbPhoto({ fromDb: true, imageUrl: "https://example.com/x.jpg" }), "");
+  assert.ok(TR.storyPhoto({ imageUrl: "https://upload.wikimedia.org/x.jpg" }), "commons renders");
+  assert.ok(TR.storyPhoto(TR.stories[0]), "static licensed renders");
+  assert.equal(TR.storyPhoto({ imageUrl: "javascript:alert(1)", category: "Nope" }), "");
+  assert.ok(TR.storyPhoto({ fromDb: true, category: "Sports", headline: "Cricket final", tags: ["cricket"] }),
+    "imageless DB story gets licensed fallback");
   const article = read("assets/js/article.js");
-  assert.ok(article.includes("dbPhoto"), "article hero gated on dbPhoto");
-  assert.ok(!article.includes('class="ph"'), "no placeholders");
+  assert.ok(article.includes("storyPhoto"), "article hero uses storyPhoto");
+  assert.ok(read("assets/js/browse.js").includes("storyPhoto"), "section/search use storyPhoto");
+  const admin = read("assets/js/admin.js");
+  assert.ok(!admin.includes('uploadedPhotoUrl(d.image_url) ? "Uploaded"'), "admin shows attached photo");
+  const poll = read("api/poll-news.js");
+  assert.ok(poll.includes("findCommonsImage(cluster.lead.title"), "pipeline attaches Commons photo");
 });
 
 test("admin photo upload replaces URL field", () => {
@@ -108,12 +117,12 @@ test("sources normalise from strings and variant objects", () => {
   );
 });
 
-test("all pages cache-bust local assets at v16", () => {
+test("all pages cache-bust local assets at v17", () => {
   for (const page of ["index.html", "article.html", "admin.html", "about.html",
                       "contact.html", "corrections.html", "privacy.html", "search.html", "section.html"]) {
     const refs = read(page).match(/assets\/(?:css|js)\/[A-Za-z0-9_.-]+\.(?:css|js)(?:\?v=\d+)?/g) || [];
     assert.ok(refs.length, page + " has local assets");
-    for (const ref of refs) assert.ok(ref.endsWith("?v=16"), page + ": " + ref);
+    for (const ref of refs) assert.ok(ref.endsWith("?v=17"), page + ": " + ref);
   }
 });
 

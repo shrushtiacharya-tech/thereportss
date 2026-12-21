@@ -179,9 +179,10 @@ footer li a{display:inline-block;padding:7px 0}
   .stat{min-width:calc(50% - 7px)}
 }
 
-/* Editor-uploaded story photos (only shown when the editor added one) */
+/* Story photos: editor upload, or credited free-licensed file photo */
 .card-photo,.article-photo{margin:0 0 12px}
-.card-photo img,.article-photo img{display:block;width:100%;height:auto;border-radius:4px}
+.card-photo img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:4px}
+.article-photo img{display:block;width:100%;height:auto;max-height:520px;object-fit:cover;border-radius:4px}
 .card-photo figcaption,.article-photo figcaption{font-size:13px;line-height:1.45;color:#555;margin-top:6px}
 .article-photo{margin:18px 0}
 .photo-field{border:1px solid var(--rule);border-radius:6px;padding:12px;margin:10px 0;display:grid;gap:10px}

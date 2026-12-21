@@ -57,9 +57,12 @@
   }
 
 
-  /* ---------- photo upload (editor's own photos only) ---------- */
+  /* ---------- story photo: editor upload overrides the pipeline's
+     free-licensed Wikimedia file photo; either is preserved on save /
+     approve unless the editor removes it or uploads her own. ---------- */
   function uploadedPhotoUrl(url) {
-    return url && url.indexOf("/storage/v1/object/public/story-images/") !== -1 ? url : "";
+    var u = String(url || "").trim();
+    return /^(https?:\/\/|assets\/)/i.test(u) ? u : "";
   }
   function photoField(row) {
     var current = uploadedPhotoUrl(row.image_url);
@@ -156,7 +159,7 @@
         "<dt>Meta title</dt><dd>" + esc(d.meta_title || "") + "</dd>" +
         "<dt>Meta description</dt><dd>" + esc(d.meta_description || "") + "</dd>" +
         "<dt>Tags</dt><dd>" + esc((d.tags || []).join(", ")) + "</dd>" +
-        "<dt>Photo</dt><dd>" + (uploadedPhotoUrl(d.image_url) ? "Uploaded" : "None") + "</dd>" +
+        "<dt>Photo</dt><dd>" + (uploadedPhotoUrl(d.image_url) ? esc(d.image_caption || "Attached") : "None") + "</dd>" +
       "</dl>" +
       '<p><strong>Sources</strong></p><ul class="sources">' + sources + "</ul>" +
       '<div class="actions">' +

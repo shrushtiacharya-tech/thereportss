@@ -24,11 +24,12 @@
     return '<p class="timestamp"><time datetime="' + esc(iso) + '">' + esc(text) + "</time></p>";
   }
   function photo(s) {
-    var url = TR.dbPhoto ? TR.dbPhoto(s) : "";
+    var url = TR.storyPhoto ? TR.storyPhoto(s) : "";
     if (!url) return "";
+    var cap = TR.storyPhotoCaption ? TR.storyPhotoCaption(s) : (s.imageCaption || "");
     return '<figure class="card-photo"><img src="' + esc(url) + '" alt="' +
-      esc(s.imageCaption || s.headline) + '" loading="lazy">' +
-      (s.imageCaption ? "<figcaption>" + esc(s.imageCaption) + "</figcaption>" : "") + "</figure>";
+      esc(s.headline) + '" loading="lazy" onerror="this.closest(\'figure\').remove()">' +
+      (cap ? "<figcaption>" + esc(cap) + "</figcaption>" : "") + "</figure>";
   }
   function card(s) {
     return '<article class="card">' + photo(s) +

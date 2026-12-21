@@ -629,44 +629,152 @@ function supabaseRpc(env) {
 // Agency/paper news photos are copyrighted; we only attach Commons images
 // whose licence metadata is CC/public-domain, credited in the caption and
 // labelled a representative file photo. Fail-soft: any error -> null.
-export async function findCommonsImage(headline, tags = []) {
+//
+// Editor decision 2026-12-21: every story gets a DIFFERENT, relevant photo.
+// Keywords are extracted from headline + summary + tags + body (proper
+// names of people/places/orgs first, then topic words); several ranked
+// Commons queries are tried and candidates are scored by keyword overlap
+// with the file title/description, so a cricket story gets a cricket photo
+// and a court story a court photo — never a generic repeat. Callers pass
+// excludeUrls (images already used this run) so parallel drafts in one run
+// cannot claim the same photo.
+
+const IMAGE_GENERIC = /\b(logo|icon|map|flag|diagram|chart|graph|screenshot|poster|banner|seal|emblem|coat of arms|locator|montage|collage)\b/i;
+const IMAGE_TOPIC_HINTS = [
+  ["cricket|ipl|wicket|batsman|bowler", "cricket stadium"],
+  ["court|bail|judge|verdict|supreme court|high court", "Supreme Court of India"],
+  ["parliament|lok sabha|rajya sabha|mp[s]?\\b|minister", "Parliament House New Delhi"],
+  ["election|voting|voters|polling", "election voting India"],
+  ["sensex|nifty|stock|shares|market rally|investors", "Bombay Stock Exchange"],
+  ["rupee|currency|inflation|rbi|bank", "Indian rupee bank"],
+  ["gold|silver price", "gold bars"],
+  ["oil|petrol|diesel|refinery", "oil refinery"],
+  ["train|railway|rail", "Indian Railways train"],
+  ["flight|airline|airport|aviation", "airplane airport"],
+  ["hospital|doctor|patient|medical|disease|vaccine", "hospital India"],
+  ["school|students|exam|teachers|university|college", "school students India"],
+  ["farmer|farm|crop|agriculture|monsoon", "farmer field India"],
+  ["rain|flood|storm|cyclone|weather|cold wave", "monsoon rain India"],
+  ["fire|blaze|explosion|blast", "fire brigade"],
+  ["police|arrest|crime|murder|theft", "Indian police"],
+  ["army|military|soldiers|border|defence", "Indian Army soldiers"],
+  ["film|movie|cinema|actor|actress|bollywood", "cinema theatre India"],
+  ["smartphone|mobile phone|app\\b", "smartphone"],
+  ["artificial intelligence|\\bai\\b|chatbot", "artificial intelligence robot"],
+  ["chip|semiconductor", "semiconductor chip"],
+  ["rocket|satellite|isro|space", "rocket launch"],
+  ["electric vehicle|\\bev\\b|car|automobile", "electric vehicle charging"],
+  ["football|fifa", "football stadium"],
+  ["tennis", "tennis court"],
+  ["indore", "Rajwada Indore"],
+  ["bhopal", "Bhopal lake"],
+  ["ujjain", "Mahakaleshwar temple Ujjain"],
+  ["gwalior", "Gwalior fort"],
+  ["delhi", "India Gate New Delhi"],
+  ["mumbai", "Mumbai skyline"],
+  ["temple|mandir", "Hindu temple India"],
+  ["tiger|wildlife|elephant|forest", "tiger forest India"],
+];
+
+export function extractImageKeywords(headline, opts = {}) {
+  const text = [headline, opts.summary, ...(opts.tags || []),
+    ...(Array.isArray(opts.body) ? opts.body.slice(0, 3) : [])]
+    .filter(Boolean).join(" ");
+  const names = [];
+  const seenName = new Set();
+  // Proper-name phrases: "Narendra Modi", "Supreme Court", "Madhya Pradesh".
+  for (const m of String(headline || "").matchAll(
+      /\b(?:[A-Z]{1,3}\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2}|[A-Z][a-z]+(?:\s+(?:[A-Z][a-z]+|of|the|de)){1,3})\b/g)) {
+    const name = m[0].replace(/\s+(of|the)$/i, "").trim();
+    const key = name.toLowerCase();
+    if (!seenName.has(key) && !/^(the|a|an)\b/i.test(name)) {
+      seenName.add(key); names.push(name);
+    }
+  }
+  // Acronyms / orgs: ISRO, BCCI, RBI...
+  for (const m of String(text).matchAll(/\b[A-Z]{2,6}\b/g)) {
+    const key = m[0].toLowerCase();
+    if (!seenName.has(key)) { seenName.add(key); names.push(m[0]); }
+  }
+  const freq = new Map();
+  for (const w of text.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/)) {
+    if (w.length > 3 && !STOPWORDS.has(w) && !/^\d+$/.test(w)) {
+      freq.set(w, (freq.get(w) || 0) + 1);
+    }
+  }
+  const topics = [...freq.entries()]
+    .sort((a, b) => b[1] - a[1] || b[0].length - a[0].length)
+    .map(([w]) => w).slice(0, 10);
+  const lower = text.toLowerCase();
+  const hints = IMAGE_TOPIC_HINTS
+    .filter(([re]) => new RegExp(re, "i").test(lower)).map(([, q]) => q);
+  const queries = [];
+  const pushQ = (q) => {
+    q = String(q || "").trim();
+    if (q && !queries.some((x) => x.toLowerCase() === q.toLowerCase())) queries.push(q);
+  };
+  names.slice(0, 3).forEach(pushQ);                       // person/place/org
+  (opts.tags || []).slice(0, 3).forEach(pushQ);           // editor tags
+  hints.slice(0, 2).forEach(pushQ);                       // topic scene
+  if (topics.length) pushQ(topics.slice(0, 4).join(" ")); // headline words
+  if (opts.category) pushQ(`${opts.category} India`);     // last resort
+  return { names, topics, hints, queries: queries.slice(0, 6) };
+}
+
+export async function findCommonsImage(headline, tags = [], opts = {}) {
   try {
-    // Prefer proper-name phrases (person/place) from the headline, then
-    // tags, then headline keywords — relevant subject photos first.
-    const names = String(headline || "").match(
-      /\b[A-Z][a-z]+(?:\s+(?:[A-Z][a-z]+|of|the)){1,3}\b/g) || [];
-    const words = String(headline || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ")
-      .split(/\s+/).filter((w) => w.length > 3 && !STOPWORDS.has(w)).slice(0, 5);
-    const query = (names[0] || [...(tags || []).slice(0, 2), ...words].join(" ")).trim();
-    if (!query) return null;
+    const { topics, queries } = extractImageKeywords(headline,
+      { ...opts, tags: tags?.length ? tags : opts.tags });
+    if (!queries.length) return null;
+    const exclude = new Set(opts.excludeUrls || []);
     const base = "https://commons.wikimedia.org/w/api.php";
     const headers = { "User-Agent": "TheReportsBot/1.0 (thereports.co.in)" };
-    const search = await fetchJson(
-      `${base}?action=query&format=json&list=search&srnamespace=6&srlimit=8&srsearch=${encodeURIComponent(query)}`,
-      { headers }, 8000);
-    const titles = (search?.query?.search || []).map((x) => x.title).filter(Boolean);
-    if (!titles.length) return null;
-    const info = await fetchJson(
-      `${base}?action=query&format=json&prop=imageinfo&iiprop=url|size|mime|extmetadata&iiurlwidth=1200&titles=${encodeURIComponent(titles.join("|"))}`,
-      { headers }, 8000);
-    const pages = Object.values(info?.query?.pages || {});
-    for (const title of titles) {
-      const page = pages.find((pg) => pg.title === title);
-      const ii = page?.imageinfo?.[0];
-      if (!ii || !["image/jpeg", "image/png"].includes(ii.mime)) continue;
-      if ((ii.width || 0) < 640 || (ii.height || 0) < 360) continue;
-      const em = ii.extmetadata || {};
-      const val = (k) => String(em[k]?.value || "").replace(/<[^>]+>/g, "").trim();
-      const licence = val("LicenseShortName");
-      if (!/^(CC|Public domain|CC0|GODL)/i.test(licence)) continue;
-      const artist = val("Artist").slice(0, 80) || "Wikimedia Commons contributor";
-      const desc = title.replace(/^File:/, "").replace(/\.[a-z]+$/i, "").replace(/_/g, " ");
-      return {
-        image_url: ii.thumburl || ii.url,
-        image_caption: `File photo: ${desc}. Representative image, not from the event reported. Credit: ${artist} / Wikimedia Commons (${licence}). Source: ${ii.descriptionurl}`,
-      };
+    const keywordSet = new Set(topics);
+    let best = null;
+    for (let qi = 0; qi < queries.length; qi++) {
+      const search = await fetchJson(
+        `${base}?action=query&format=json&list=search&srnamespace=6&srlimit=10&srsearch=${encodeURIComponent(queries[qi] + " filetype:bitmap")}`,
+        { headers }, 7000).catch(() => null);
+      const titles = (search?.query?.search || []).map((x) => x.title).filter(Boolean);
+      if (!titles.length) continue;
+      const info = await fetchJson(
+        `${base}?action=query&format=json&prop=imageinfo&iiprop=url|size|mime|extmetadata&iiurlwidth=1280&titles=${encodeURIComponent(titles.join("|"))}`,
+        { headers }, 7000).catch(() => null);
+      const pages = Object.values(info?.query?.pages || {});
+      titles.forEach((title, rank) => {
+        const page = pages.find((pg) => pg.title === title);
+        const ii = page?.imageinfo?.[0];
+        if (!ii || !["image/jpeg", "image/png"].includes(ii.mime)) return;
+        if ((ii.width || 0) < 800 || (ii.height || 0) < 450) return;
+        const url = ii.thumburl || ii.url;
+        if (!url || exclude.has(url) || exclude.has(ii.url)) return;
+        const em = ii.extmetadata || {};
+        const val = (k) => String(em[k]?.value || "").replace(/<[^>]+>/g, "").trim();
+        const licence = val("LicenseShortName");
+        if (!/^(CC|Public domain|CC0|GODL)/i.test(licence)) return;
+        const desc = title.replace(/^File:/, "").replace(/\.[a-z]+$/i, "").replace(/_/g, " ");
+        if (IMAGE_GENERIC.test(desc)) return;
+        // Score: earlier (more specific) query wins, keyword overlap with
+        // the file title/description, Commons search rank, landscape size.
+        const hay = (desc + " " + val("ImageDescription")).toLowerCase();
+        let score = (queries.length - qi) * 10 - rank * 0.5;
+        for (const kw of keywordSet) if (hay.includes(kw)) score += 3;
+        for (const w of queries[qi].toLowerCase().split(/\s+/)) {
+          if (w.length > 3 && hay.includes(w)) score += 4;
+        }
+        if (ii.width >= 1280) score += 2;
+        if (ii.width / Math.max(ii.height, 1) >= 1.3) score += 1;
+        if (!best || score > best.score) {
+          const artist = val("Artist").slice(0, 80) || "Wikimedia Commons contributor";
+          best = { score, image_url: url,
+            image_caption: `File photo: ${desc}. Representative image, not from the event reported. Credit: ${artist} / Wikimedia Commons (${licence}). Source: ${ii.descriptionurl}` };
+        }
+      });
+      // A strong hit from a specific query is enough; don't burn the
+      // function budget querying every fallback.
+      if (best && qi < 2 && best.score >= 30) break;
     }
-    return null;
+    return best ? { image_url: best.image_url, image_caption: best.image_caption } : null;
   } catch {
     return null;
   }
@@ -1059,6 +1167,9 @@ export async function runPoll({ env = process.env, dryRun = false } = {}) {
   // free-tier rate limits. One shared modelState means the first model
   // that works is reused and 404 models are not re-probed.
   const modelState = createModelState();
+  // Images already claimed by drafts in this run: every story must get a
+  // different photo (editor decision 2026-12-21).
+  const usedImageUrls = new Set();
   // Shared drafting deadline: feeds+seen already spent part of the 60s
   // function budget, so all 10 drafts (5 at a time, two waves) must
   // finish drafting within ~42s, leaving room for DB inserts.
@@ -1069,10 +1180,20 @@ export async function runPoll({ env = process.env, dryRun = false } = {}) {
     // file-photo lookup (free licences only, credited; editor decision
     // 2026-12-21) runs in parallel and is fail-soft — a draft with no
     // photo is still inserted and renders text-only / section fallback.
-    const [draft, photo] = await Promise.all([
-      generateDraft(env, cluster, modelState, runDeadline),
-      findCommonsImage(cluster.lead.title, []).catch(() => null),
-    ]);
+    const draft = await generateDraft(env, cluster, modelState, runDeadline);
+    // Photo after drafting so keywords come from the final headline,
+    // summary, tags and body — not just the source headline. Fail-soft.
+    let photo = await findCommonsImage(draft.headline, draft.tags, {
+      summary: draft.summary, body: draft.body, category: draft.category,
+      excludeUrls: [...usedImageUrls],
+    }).catch(() => null);
+    if (photo && usedImageUrls.has(photo.image_url)) {
+      photo = await findCommonsImage(draft.headline, draft.tags, {
+        summary: draft.summary, body: draft.body, category: draft.category,
+        excludeUrls: [...usedImageUrls, photo.image_url],
+      }).catch(() => null);
+    }
+    if (photo) usedImageUrls.add(photo.image_url);
     // Reserve the slug synchronously (no await between check and add) so
     // parallel drafts cannot claim the same slug.
     let slug = draft.slug;

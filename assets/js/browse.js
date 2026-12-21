@@ -39,6 +39,7 @@
   }
 
   function renderSearch(all) {
+    if (TR.beginPhotoRender) TR.beginPhotoRender();
     var q = (params.get("q") || "").trim();
     var input = document.getElementById("search-input");
     if (input && document.activeElement !== input) input.value = q;
@@ -61,6 +62,7 @@
   }
 
   function renderSection(all) {
+    if (TR.beginPhotoRender) TR.beginPhotoRender();
     var wanted = (params.get("section") || "").trim();
     var section = TR.sections.filter(function (s) {
       return s.toLowerCase() === wanted.toLowerCase();

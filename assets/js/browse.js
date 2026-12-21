@@ -24,7 +24,7 @@
     return '<p class="timestamp"><time datetime="' + esc(iso) + '">' + esc(text) + "</time></p>";
   }
   function card(s) {
-    return '<article class="card">' +
+    return '<article class="card">' + TR.photoFigure(s, "card-photo") +
       '<p class="eyebrow">' + esc(s.category) + (s.exclusive ? ' <span class="exclusive-badge">Exclusive</span>' : "") + "</p>" +
       '<h3><a href="' + articleUrl(s) + '">' + esc(s.headline) + "</a></h3>" +
       "<p>" + esc(s.summary || "") + "</p>" + stamp(s) + "</article>";
@@ -107,7 +107,7 @@
     status.textContent = isMp ? brand.tagline + ". Latest MP news from Indore, Bhopal and across Madhya Pradesh, newest first."
       : brand.tagline + ". Latest " + section + " news today, newest first.";
     var lead = list[0];
-    leadEl.innerHTML =
+    leadEl.innerHTML = TR.photoFigure(lead, "lead-photo", true) +
       '<p class="eyebrow">' + esc(lead.category) + (lead.exclusive ? ' <span class="exclusive-badge">Exclusive</span>' : "") + "</p>" +
       '<h2><a href="' + articleUrl(lead) + '">' + esc(lead.headline) + "</a></h2>" +
       '<p class="standfirst">' + esc(lead.summary || "") + "</p>" +

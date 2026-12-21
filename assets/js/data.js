@@ -383,15 +383,29 @@
   /* Published stories from the database, newest first.
      Resolves to [] on any failure so callers fall back to static stories. */
 
-  /* Text-only site (editor decision 2026-12-21): no story photos
-     render anywhere — homepage, section, search or article — including
-     pipeline/file photos and editor uploads. Upload code in admin is
-     kept, but nothing is displayed. */
+  /* Editor-uploaded photos only (2026-12-21): a photo Rashi herself
+     uploaded in admin (Supabase Storage bucket "story-images") renders
+     with the news. Pipeline/file/static/fallback photos never render. */
   function beginPhotoRender() {}
   function withPhotoFallback(story) { return story; }
-  function storyPhoto() { return ""; }
-  function storyPhotoCaption() { return ""; }
-  function dbPhoto() { return ""; }
+  function storyPhoto(story) {
+    var url = String((story && (story.imageUrl || story.image_url)) || "").trim();
+    return /^https:\/\/[^\s"']+\/storage\/v1\/object\/public\/story-images\//i.test(url) ? url : "";
+  }
+  function storyPhotoCaption(story) {
+    return storyPhoto(story) ? String((story && (story.imageCaption || story.image_caption)) || "").trim() : "";
+  }
+  function dbPhoto(story) { return storyPhoto(story); }
+  function photoFigure(story, cls, eager) {
+    var url = storyPhoto(story);
+    if (!url) return "";
+    var caption = storyPhotoCaption(story);
+    return '<figure class="story-photo ' + esc(cls || "") + '">' +
+      '<img src="' + esc(url) + '" alt="' + esc(story.headline || "Story photo") + '"' +
+      (eager ? ' loading="eager"' : ' loading="lazy"') +
+      ' onerror="this.closest(\'figure\').remove()">' +
+      (caption ? "<figcaption>" + esc(caption) + "</figcaption>" : "") + "</figure>";
+  }
 
   function fetchDbStories() {
     var sb = supabase();
@@ -600,6 +614,7 @@
     dbPhoto: dbPhoto,
     storyPhoto: storyPhoto,
     storyPhotoCaption: storyPhotoCaption,
+    photoFigure: photoFigure,
     normalizeBody: normalizeBody,
     normalizeSources: normalizeSources,
     sections: SECTIONS,

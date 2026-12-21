@@ -57,12 +57,12 @@
   }
 
 
-  /* ---------- story photo: editor upload overrides the pipeline's
-     free-licensed Wikimedia file photo; either is preserved on save /
-     approve unless the editor removes it or uploads her own. ---------- */
+  /* ---------- story photo: only a photo the editor herself uploaded
+     to Supabase Storage (story-images) is kept/shown. Any other
+     image_url (pipeline/file/static) is dropped on save/approve. ---- */
   function uploadedPhotoUrl(url) {
     var u = String(url || "").trim();
-    return /^(https?:\/\/|assets\/)/i.test(u) ? u : "";
+    return /^https:\/\/[^\s"']+\/storage\/v1\/object\/public\/story-images\//i.test(u) ? u : "";
   }
   function photoField(row) {
     var current = uploadedPhotoUrl(row.image_url);

@@ -7,6 +7,58 @@
   var esc = TR.esc;
   var params = new URLSearchParams(window.location.search);
   var mode = document.body.getAttribute("data-browse"); // "search" | "section"
+  /* Day-wise pages (2026-12-21): one IST day's news per page.
+     Page 1 is the newest day; Next goes to the next (older) day page,
+     Previous goes back to the newer day. ?day=YYYY-MM-DD selects a day. */
+  var selectedDay = params.get("day") || "";
+  var lastAll = null;
+
+  function dayPage(list) {
+    var groups = TR.groupStoriesByDay(list);
+    var index = 0;
+    for (var i = 0; i < groups.length; i++) {
+      if (groups[i].key === selectedDay) { index = i; break; }
+    }
+    return { groups: groups, index: index, group: groups[index] || null };
+  }
+  function renderDayPager(page) {
+    var el = document.getElementById("browse-pagination");
+    if (!el) return;
+    if (!page.groups.length || page.groups.length < 2) { el.innerHTML = ""; return; }
+    var prev = page.groups[page.index - 1] || null; // newer day
+    var next = page.groups[page.index + 1] || null; // older day
+    el.innerHTML =
+      '<button type="button" class="pager-btn" data-day="' + (prev ? esc(prev.key) : "") + '"' +
+      (prev ? "" : " disabled") + '>\u2190 Previous' +
+      (prev ? '<span class="pager-day">' + esc(prev.label) + "</span>" : "") + "</button>" +
+      '<span class="page-info">' + esc(page.group.label) + " \u00b7 Day " +
+      (page.index + 1) + " of " + page.groups.length + "</span>" +
+      '<button type="button" class="pager-btn" data-day="' + (next ? esc(next.key) : "") + '"' +
+      (next ? "" : " disabled") + '>Next \u2192' +
+      (next ? '<span class="pager-day">' + esc(next.label) + "</span>" : "") + "</button>";
+    el.querySelectorAll("button[data-day]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var day = b.getAttribute("data-day");
+        if (!day || day === selectedDay) return;
+        selectedDay = day;
+        try {
+          var url = new URL(window.location.href);
+          url.searchParams.set("day", day);
+          url.searchParams.delete("page");
+          window.history.replaceState(null, "", url);
+        } catch (e) {}
+        if (lastAll) render(lastAll);
+        var head = document.getElementById("browse-heading");
+        if (head) head.scrollIntoView({ behavior: "smooth", block: "start" });
+        else window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    });
+  }
+  function dayHeading(group) {
+    return '<div class="day-head"><h3>' + esc(group.label) + "</h3>" +
+      '<span class="day-count">' + group.stories.length +
+      (group.stories.length === 1 ? " story" : " stories") + "</span></div>";
+  }
 
   var dateEl = document.getElementById("today-line");
   if (dateEl) dateEl.textContent = new Date().toLocaleDateString("en-IN",
@@ -41,6 +93,7 @@
       head.textContent = "Search";
       status.textContent = "Search headlines, topics and full reports from The Reports.";
       results.innerHTML = "";
+      renderDayPager({ groups: [], index: 0, group: null });
       return;
     }
     document.title = "Search: " + q + " | The Reports";
@@ -49,7 +102,12 @@
     status.textContent = hits.length
       ? hits.length + (hits.length === 1 ? " story" : " stories") + " found."
       : "No stories found for \u201C" + q + "\u201D. Try a name, place or topic — for example \u201CChinakuri\u201D or \u201Ccricket\u201D.";
-    results.innerHTML = hits.map(card).join("");
+    var pg = dayPage(hits);
+    results.innerHTML = pg.group
+      ? dayHeading(pg.group) + '<div class="cards day-cards">' +
+        pg.group.stories.map(card).join("") + "</div>"
+      : "";
+    renderDayPager(pg);
   }
 
   function renderSection(all) {
@@ -69,7 +127,7 @@
     if (!section) {
       head.textContent = "Sections";
       status.textContent = "Choose a section: " + TR.sections.join(", ") + ".";
-      leadEl.innerHTML = ""; results.innerHTML = "";
+      leadEl.innerHTML = ""; results.innerHTML = ""; renderDayPager({ groups: [], index: 0, group: null });
       return;
     }
     var brand = (TR.sectionBrands && TR.sectionBrands[section]) || null;
@@ -101,21 +159,30 @@
     if (!list.length) {
       status.textContent = brand ? brand.tagline + ". Stories coming soon — please check back shortly."
         : "No " + section + " stories published yet. Please check back shortly.";
-      leadEl.innerHTML = ""; results.innerHTML = "";
+      leadEl.innerHTML = ""; results.innerHTML = ""; renderDayPager({ groups: [], index: 0, group: null });
       return;
     }
     status.textContent = isMp ? brand.tagline + ". Latest MP news from Indore, Bhopal and across Madhya Pradesh, newest first."
       : brand.tagline + ". Latest " + section + " news today, newest first.";
-    var lead = list[0];
-    leadEl.innerHTML = TR.photoFigure(lead, "lead-photo", true) +
-      '<p class="eyebrow">' + esc(lead.category) + (lead.exclusive ? ' <span class="exclusive-badge">Exclusive</span>' : "") + "</p>" +
-      '<h2><a href="' + articleUrl(lead) + '">' + esc(lead.headline) + "</a></h2>" +
-      '<p class="standfirst">' + esc(lead.summary || "") + "</p>" +
-      '<p class="byline">' + esc(lead.author || "The Reports Desk") + "</p>" + stamp(lead);
-    results.innerHTML = list.slice(1).map(card).join("");
+    var pg = dayPage(list);
+    var dayStories = pg.group ? pg.group.stories : [];
+    if (dayStories.length) {
+      var lead = dayStories[0];
+      leadEl.innerHTML = dayHeading(pg.group) + TR.photoFigure(lead, "lead-photo", true) +
+        '<p class="eyebrow">' + esc(lead.category) + (lead.exclusive ? ' <span class="exclusive-badge">Exclusive</span>' : "") + "</p>" +
+        '<h2><a href="' + articleUrl(lead) + '">' + esc(lead.headline) + "</a></h2>" +
+        '<p class="standfirst">' + esc(lead.summary || "") + "</p>" +
+        '<p class="byline">' + esc(lead.author || "The Reports Desk") + "</p>" + stamp(lead);
+      results.innerHTML = dayStories.slice(1).map(card).join("");
+    } else {
+      leadEl.innerHTML = "";
+      results.innerHTML = "";
+    }
+    renderDayPager(pg);
   }
 
   function render(all) {
+    lastAll = all;
     if (mode === "search") renderSearch(all); else renderSection(all);
   }
   render(TR.stories);

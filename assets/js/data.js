@@ -583,6 +583,48 @@
       });
   }
 
+
+  /* Group stories by IST calendar day, newest day first and newest
+     story first within each day. Used for day-wise section/search pages:
+     one day per page with Previous/Next day navigation. */
+  function istDayParts(iso) {
+    var d = new Date(iso || "");
+    if (isNaN(d)) return null;
+    var parts = {};
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Kolkata", day: "2-digit", month: "2-digit", year: "numeric"
+    }).formatToParts(d).forEach(function (part) { parts[part.type] = part.value; });
+    if (!parts.year || !parts.month || !parts.day) return null;
+    return {
+      key: parts.year + "-" + parts.month + "-" + parts.day,
+      label: d.toLocaleDateString("en-IN", {
+        day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata"
+      })
+    };
+  }
+  function groupStoriesByDay(list) {
+    var sorted = (list || []).slice().sort(function (a, b) {
+      return (Date.parse(b.publishedAt || b.updatedAt || "") || 0) -
+             (Date.parse(a.publishedAt || a.updatedAt || "") || 0);
+    });
+    var groups = [], byKey = {};
+    sorted.forEach(function (story) {
+      var day = istDayParts(story.publishedAt || story.updatedAt);
+      var key = day ? day.key : "undated";
+      if (!byKey[key]) {
+        byKey[key] = { key: key, label: day ? day.label : "Undated", stories: [] };
+        groups.push(byKey[key]);
+      }
+      byKey[key].stories.push(story);
+    });
+    groups.sort(function (a, b) {
+      if (a.key === "undated") return 1;
+      if (b.key === "undated") return -1;
+      return a.key < b.key ? 1 : (a.key > b.key ? -1 : 0);
+    });
+    return groups;
+  }
+
   function canonicalUrl(story) {
     return "https://www.thereports.co.in/article.html?id=" +
       encodeURIComponent(story.slug || story.id);
@@ -632,6 +674,7 @@
     },
     searchStories: searchStories,
     sectionStories: sectionStories,
+    groupStoriesByDay: groupStoriesByDay,
     canonicalUrl: canonicalUrl,
     shareUrls: shareUrls,
     esc: esc

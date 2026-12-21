@@ -108,12 +108,12 @@ test("sources normalise from strings and variant objects", () => {
   );
 });
 
-test("all pages cache-bust local assets at v20", () => {
+test("all pages cache-bust local assets at v21", () => {
   for (const page of ["index.html", "article.html", "admin.html", "about.html",
                       "contact.html", "corrections.html", "privacy.html", "search.html", "section.html"]) {
     const refs = read(page).match(/assets\/(?:css|js)\/[A-Za-z0-9_.-]+\.(?:css|js)(?:\?v=\d+)?/g) || [];
     assert.ok(refs.length, page + " has local assets");
-    for (const ref of refs) assert.ok(ref.endsWith("?v=20"), page + ": " + ref);
+    for (const ref of refs) assert.ok(ref.endsWith("?v=21"), page + ": " + ref);
   }
 });
 
@@ -348,4 +348,22 @@ test("all sections sub-branded incl. new Political Reports", () => {
   assert.ok(read("sitemap.xml").includes("section.html?section=Politics"), "sitemap Politics");
   assert.ok(read("api/poll-news.js").includes('"Politics"'), "poll category");
   assert.ok(read("pipeline/lib.mjs").includes("Politics:"), "lib politics keywords");
+});
+
+test("admin shows photo status, filter and 10-per-page pagination", () => {
+  const admin = read("assets/js/admin.js");
+  const html = read("admin.html");
+  const css = read("assets/css/styles.css");
+  assert.ok(admin.includes("var PAGE_SIZE = 10"), "10 news per page");
+  assert.ok(admin.includes("Photo hai") && admin.includes("Photo nahi hai"), "clear photo badges");
+  assert.ok(admin.includes("photo-thumb"), "thumbnail preview");
+  assert.ok(admin.includes("photoStatus(d)") && admin.includes("photoStatus(s)"), "drafts + published show status");
+  assert.ok(admin.includes("applyPhotoFilter") && admin.includes("filterBar"), "photo filter");
+  assert.ok(admin.includes("queue-next") && admin.includes("published-next"), "next buttons");
+  assert.ok(admin.includes("queue-prev") && admin.includes("published-prev"), "previous buttons");
+  assert.ok(admin.includes("scrollToSection"), "scroll to section on page change");
+  assert.ok(admin.includes("paginate(queueRows, queuePage)"), "queue paginated");
+  assert.ok(admin.includes("paginate(pubRows, publishedPage)"), "published paginated");
+  assert.ok(html.includes('id="pending-head"') && html.includes('id="published-head"'));
+  assert.ok(css.includes(".photo-status") && css.includes(".admin-pagination"));
 });

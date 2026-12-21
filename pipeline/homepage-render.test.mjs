@@ -183,7 +183,7 @@ test("no editor login in top nav; consistent footer; no placeholder copy", () =>
     assert.ok(!html.includes("will be published here shortly"), page);
     assert.ok(!html.includes("being set up"), page);
   }
-  assert.ok(read("contact.html").includes('href="mailto:tips@thereports.co.in"'));
+  assert.ok(read("contact.html").includes('href="mailto:editor@thereports.co.in"'));
   const admin = read("admin.html"), adminJs = read("assets/js/admin.js");
   assert.ok(!adminJs.includes("loginForm.elements.email.value ="), "email not prefilled");
   assert.ok(admin.indexOf('name="password"') < admin.indexOf("magic-btn"), "password primary");

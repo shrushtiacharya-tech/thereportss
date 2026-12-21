@@ -108,12 +108,12 @@ test("sources normalise from strings and variant objects", () => {
   );
 });
 
-test("all pages cache-bust local assets at v21", () => {
+test("all pages cache-bust local assets at v22", () => {
   for (const page of ["index.html", "article.html", "admin.html", "about.html",
                       "contact.html", "corrections.html", "privacy.html", "search.html", "section.html"]) {
     const refs = read(page).match(/assets\/(?:css|js)\/[A-Za-z0-9_.-]+\.(?:css|js)(?:\?v=\d+)?/g) || [];
     assert.ok(refs.length, page + " has local assets");
-    for (const ref of refs) assert.ok(ref.endsWith("?v=21"), page + ": " + ref);
+    for (const ref of refs) assert.ok(ref.endsWith("?v=22"), page + ": " + ref);
   }
 });
 
@@ -183,7 +183,7 @@ test("no editor login in top nav; consistent footer; no placeholder copy", () =>
     assert.ok(!html.includes("will be published here shortly"), page);
     assert.ok(!html.includes("being set up"), page);
   }
-  assert.ok(read("contact.html").includes('href="mailto:tips@thereports.co.in"'));
+  assert.ok(read("contact.html").includes('href="mailto:editor@thereports.co.in"'));
   const admin = read("admin.html"), adminJs = read("assets/js/admin.js");
   assert.ok(!adminJs.includes("loginForm.elements.email.value ="), "email not prefilled");
   assert.ok(admin.indexOf('name="password"') < admin.indexOf("magic-btn"), "password primary");
@@ -197,7 +197,7 @@ test("editor named Shrushti Acharya on about/contact/corrections/footers/disclos
   assert.ok(read("about.html").includes("Published by The Reports"));
   assert.ok(read("contact.html").includes("mailto:editor@thereports.co.in"));
   assert.ok(read("corrections.html").includes("mailto:editor@thereports.co.in"));
-  assert.ok(read("assets/js/article.js").includes("approved by the editor, Shrushti Acharya"));
+  assert.ok(read("assets/js/article.js").includes("Edited by <strong>Shrushti Acharya</strong>"));
   for (const page of ["index.html","article.html","admin.html","about.html","contact.html","corrections.html","privacy.html","search.html","section.html"])
     assert.ok(!read(page).includes("Rashi Acharya"), page);
 });

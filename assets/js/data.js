@@ -275,6 +275,8 @@
     {
           "id": "best-phones-under-20000-india",
           "category": "Opinion",
+          "author": "The Reports Desk",
+          "publishedAt": "2026-12-22T21:32:00+05:30",
           "headline": "5 Best Phones Under ₹20,000 in India (December 2026)",
           "summary": "Looking for the best phone under ₹20,000 in India? Compare POCO X7, vivo T4x, realme P3, Moto G85 and Samsung Galaxy M17 on camera, battery, display and price.",
           "body": [
@@ -333,6 +335,8 @@
     {
           "id": "best-laptops-under-50000-india",
           "category": "Opinion",
+          "author": "The Reports Desk",
+          "publishedAt": "2026-12-22T21:31:00+05:30",
           "headline": "Best Laptops Under ₹50,000 in India for Students & Office Work (December 2026)",
           "summary": "Compare the best laptops under ₹50,000 in India — Dell 15, Acer Aspire 3, ASUS Vivobook 15 and more — on processor, RAM, SSD, battery and price.",
           "body": [
@@ -391,6 +395,8 @@
     {
           "id": "best-camera-phones-under-30000-india",
           "category": "Opinion",
+          "author": "The Reports Desk",
+          "publishedAt": "2026-12-22T21:30:00+05:30",
           "headline": "Best Camera Phones Under ₹30,000 in India (December 2026)",
           "summary": "The best camera phones under ₹30,000 in India compared — Redmi Note 14 Pro+, Redmi Note 15, Nothing Phone (3a) Pro, POCO X7 Pro and realme 14 Pro.",
           "body": [
@@ -449,6 +455,8 @@
     {
           "id": "best-earbuds-under-2000-india",
           "category": "Opinion",
+          "author": "The Reports Desk",
+          "publishedAt": "2026-12-22T21:29:00+05:30",
           "headline": "Best Earbuds Under ₹2,000 in India (December 2026)",
           "summary": "Compare the best earbuds under ₹2,000 in India — CMF Buds 2a, OnePlus Nord Buds 3r, realme Buds T200x, Noise Buds N2 Pro and boAt Nirvana Ion ANC Pro.",
           "body": [
@@ -507,6 +515,8 @@
     {
           "id": "best-smartwatches-under-5000-india",
           "category": "Opinion",
+          "author": "The Reports Desk",
+          "publishedAt": "2026-12-22T21:28:00+05:30",
           "headline": "Best Smartwatches Under ₹5,000 in India (December 2026)",
           "summary": "Compare the best smartwatches under ₹5,000 in India — realme Watch 5, CMF Watch Pro 2, Redmi Watch 5 Lite, Samsung Galaxy Fit3 and Redmi Watch Move.",
           "body": [

@@ -108,12 +108,12 @@ test("sources normalise from strings and variant objects", () => {
   );
 });
 
-test("all pages cache-bust local assets at v26", () => {
+test("all pages cache-bust local assets at v27", () => {
   for (const page of ["index.html", "article.html", "admin.html", "about.html",
                       "contact.html", "corrections.html", "privacy.html", "search.html", "section.html"]) {
     const refs = read(page).match(/assets\/(?:css|js)\/[A-Za-z0-9_.-]+\.(?:css|js)(?:\?v=\d+)?/g) || [];
     assert.ok(refs.length, page + " has local assets");
-    for (const ref of refs) assert.ok(ref.endsWith("?v=26"), page + ": " + ref);
+    for (const ref of refs) assert.ok(ref.endsWith("?v=27"), page + ": " + ref);
   }
 });
 
@@ -416,7 +416,7 @@ test("no visible AI branding on public pages; Editorial Policy naming", () => {
 test("Hindi/English translate toggle on public pages only", () => {
   for (const page of ["index.html", "article.html", "about.html", "contact.html",
                       "corrections.html", "privacy.html", "search.html", "section.html"]) {
-    assert.ok(read(page).includes("assets/js/translate.js?v=26"), page + " translate toggle");
+    assert.ok(read(page).includes("assets/js/translate.js?v=27"), page + " translate toggle");
   }
   assert.ok(!read("admin.html").includes("translate.js"), "admin excluded from translate");
   const js = read("assets/js/translate.js");

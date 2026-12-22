@@ -31,6 +31,14 @@
   }
 
 
+
+  /* Render [label](https://...) markdown links in body text (used for
+     affiliate links in Opinion buying guides); everything else escaped. */
+  function bodyText(text) {
+    return esc(text).replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g,
+      '<a href="$2" target="_blank" rel="sponsored nofollow noopener">$1</a>');
+  }
+
   function shareRow(story) {
     var links = TR.shareUrls(story);
     return '<div class="share" aria-label="Share this story">' +
@@ -127,7 +135,7 @@
         return "<h2>" + esc(item.h) + "</h2>";
       }
       var text = item && typeof item === "object" ? (item.p != null ? item.p : "") : item;
-      return text ? "<p>" + esc(text) + "</p>" : "";
+      return text ? "<p>" + bodyText(text) + "</p>" : "";
     }).join("");
 
     document.getElementById("article-root").innerHTML =

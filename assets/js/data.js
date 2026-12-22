@@ -271,6 +271,246 @@
       tags: ["Editorial", "Mine safety", "Chinakuri", "Coal"],
       slug: "editorial-chinakuri-mine-safety",
       imagePrompt: "Editorial illustration, a single miner's lamp glowing in darkness, muted ink tones, no text, no real people",
+    },
+    {
+          "id": "best-phones-under-20000-india",
+          "category": "Opinion",
+          "headline": "5 Best Phones Under ₹20,000 in India (December 2026)",
+          "summary": "Looking for the best phone under ₹20,000 in India? Compare POCO X7, vivo T4x, realme P3, Moto G85 and Samsung Galaxy M17 on camera, battery, display and price.",
+          "body": [
+                "Affiliate disclosure: This post contains affiliate links. If you buy through a link on this page, The Reports may earn a small commission at no extra cost to you. Prices were checked in December 2026 and can change; please confirm the final price before paying.",
+                "Phone prices in India rose through 2026, so the under-₹20,000 segment is tighter than it used to be. These five phones still give you a good display, 5G, a usable camera and all-day battery without crossing the budget.",
+                {
+                      "h": "1. POCO X7 5G — Best Overall"
+                },
+                "Price: ₹17,999 approx. (8GB + 128GB) [Check price on Amazon: POCO X7 5G](https://www.amazon.in/s?k=POCO+X7+5G&tag=thereports-21)",
+                "A 1.5K curved AMOLED display, 50MP camera with OIS, Dimensity 7300 Ultra chip, IP69 rating and 45W charging make this the most complete package here. - Pros: Best display in this list; OIS camera; strong performance - Cons: Software has some pre-installed apps; curved screen needs a good case - Who should buy: Anyone who wants one phone that does everything well.",
+                {
+                      "h": "2. vivo T4x 5G — Best Battery Balance"
+                },
+                "Price: ₹16,999 approx. (6GB + 128GB) [Check price on Amazon: vivo T4x 5G](https://www.amazon.in/s?k=vivo+T4x+5G&tag=thereports-21)",
+                "Built for long days: big battery, smooth everyday performance and vivo's reliable service network. - Pros: Excellent battery life; dependable performance; wide service support - Cons: Display is not AMOLED; camera is average in low light - Who should buy: Students and heavy users who charge once and forget.",
+                {
+                      "h": "3. realme P3 5G — Best for Gaming"
+                },
+                "Price: ₹15,999 approx. (6GB + 128GB) [Check price on Amazon: realme P3 5G](https://www.amazon.in/s?k=realme+P3+5G&tag=thereports-21)",
+                "The most gaming performance for the money, with an AMOLED display at the lowest price in this list. - Pros: Strong chip for gaming; AMOLED screen; value pricing - Cons: Software updates are not the longest; design is plain - Who should buy: Gamers on a strict budget.",
+                {
+                      "h": "4. Moto G85 5G — Clean Software Pick"
+                },
+                "Price: ₹15,999 approx. (8GB + 128GB) [Check price on Amazon: Moto G85 5G](https://www.amazon.in/s?k=Moto+G85+5G&tag=thereports-21)",
+                "Curved pOLED display, OIS camera and near-stock Android without bloatware. - Pros: Clean software; premium curved display; OIS camera - Cons: Slower charging than rivals; fewer service centres - Who should buy: People who hate ads and pre-installed apps in the software.",
+                {
+                      "h": "5. Samsung Galaxy M17 5G — Best for Parents & Updates"
+                },
+                "Price: ₹17,999–₹19,999 approx. (check variant) [Check price on Amazon: Samsung Galaxy M17 5G](https://www.amazon.in/s?k=Samsung+Galaxy+M17+5G&tag=thereports-21)",
+                "Super AMOLED display, OIS camera and Samsung's long software-update promise, plus the widest service network in India. - Pros: 6 years of updates promised; Samsung service everywhere; good display - Cons: Base variant has less RAM; price varies by seller - Who should buy: Parents, and anyone keeping the phone for 4–5 years.",
+                {
+                      "h": "Conclusion"
+                },
+                "For most buyers, the POCO X7 5G is the best phone under ₹20,000 right now. Choose the vivo T4x for battery, realme P3 for gaming, Moto G85 for clean software, and Samsung Galaxy M17 for long updates and service support."
+          ],
+          "author": "The Reports Desk",
+          "publishedAt": "2026-12-22T21:30:00+05:30",
+          "updatedAt": "2026-12-22T21:30:00+05:30",
+          "sources": [],
+          "tags": [
+                "Buying guide",
+                "Opinion"
+          ],
+          "slug": "best-phones-under-20000-india"
+    },
+    {
+          "id": "best-laptops-under-50000-india",
+          "category": "Opinion",
+          "headline": "Best Laptops Under ₹50,000 in India for Students & Office Work (December 2026)",
+          "summary": "Compare the best laptops under ₹50,000 in India — Dell 15, Acer Aspire 3, ASUS Vivobook 15 and more — on processor, RAM, SSD, battery and price.",
+          "body": [
+                "Affiliate disclosure: This post contains affiliate links. If you buy through a link on this page, The Reports may earn a small commission at no extra cost to you. Prices were checked in December 2026 and can change; please confirm the final price and configuration before paying.",
+                "Laptop prices rose sharply in 2026 as memory chips became expensive, so under ₹50,000 you must choose carefully. The rule is simple: at least 8GB RAM (16GB if possible), a 512GB SSD, and a Full HD screen. Avoid HD-screen and HDD models even if they look cheaper.",
+                {
+                      "h": "1. Dell 15 (Ryzen 5 7520U) — Best Overall"
+                },
+                "Price: ₹47,899 approx. [Check price on Amazon: Dell 15 Ryzen 5](https://www.amazon.in/s?k=Dell+15+Ryzen+5&tag=thereports-21)",
+                "Ryzen 5 performance with a 120Hz screen — smooth for classes, coding, office work and entertainment. - Pros: Strong processor; 120Hz display; Dell service network - Cons: 8GB RAM on base model; plastic build - Who should buy: Most students and first-job buyers.",
+                {
+                      "h": "2. ASUS Vivobook 15 (Core i5-1334U, 16GB) — Best Performance"
+                },
+                "Price: ₹48,990 approx. [Check price on Amazon: ASUS Vivobook 15 i5 16GB](https://www.amazon.in/s?k=ASUS+Vivobook+15+i5+16GB&tag=thereports-21)",
+                "A 13th Gen Core i5 with 16GB RAM and 512GB SSD is the most future-proof combination in this budget. - Pros: 16GB RAM; powerful i5 chip; good for coding and multitasking - Cons: Price sits at the top of the budget; check seller and variant carefully - Who should buy: Engineering/CSE students and heavy multitaskers.",
+                {
+                      "h": "3. Acer Aspire 3 (Core i3-1305U) — Best Battery & Upgrades"
+                },
+                "Price: ₹46,380 approx. [Check price on Amazon: Acer Aspire 3](https://www.amazon.in/s?k=Acer+Aspire+3&tag=thereports-21)",
+                "A 55Wh battery and RAM that can be upgraded later make this a practical long-term buy. - Pros: Long battery; RAM upgradable; Full HD screen; MS Office often included - Cons: Core i3 is slower than Ryzen 5/i5 rivals - Who should buy: Students who carry the laptop all day.",
+                {
+                      "h": "4. Acer TravelLite (16GB) — Best Lightweight"
+                },
+                "Price: ₹47,690 approx. (16GB variant) [Check price on Amazon: Acer TravelLite 16GB](https://www.amazon.in/s?k=Acer+TravelLite+16GB&tag=thereports-21)",
+                "A 14-inch, roughly 1.34kg laptop with 16GB RAM — easy to carry daily. - Pros: Lightweight; 16GB RAM at this price; compact - Cons: Smaller screen; third-party seller pricing varies - Who should buy: Daily commuters and students with a full bag.",
+                {
+                      "h": "5. Acer Aspire Lite (Ryzen 3 5400U) — Most Owner Reviews"
+                },
+                "Price: ₹46,990 approx. [Check price on Amazon: Acer Aspire Lite](https://www.amazon.in/s?k=Acer+Aspire+Lite&tag=thereports-21)",
+                "A metal-bodied, well-reviewed everyday laptop with a 15.6-inch screen. - Pros: Metal build; big screen; thousands of owner ratings - Cons: Ryzen 3 is entry-level; not for heavy coding or gaming - Who should buy: School/college students with basic needs — classes, notes, browsing.",
+                {
+                      "h": "Conclusion"
+                },
+                "Buy the Dell 15 for the best balance, stretch to the ASUS Vivobook 15 if you need 16GB RAM for coding, and pick the Acer Aspire 3 if battery matters most. Whatever you choose, do not compromise on the SSD and Full HD screen."
+          ],
+          "author": "The Reports Desk",
+          "publishedAt": "2026-12-22T21:30:00+05:30",
+          "updatedAt": "2026-12-22T21:30:00+05:30",
+          "sources": [],
+          "tags": [
+                "Buying guide",
+                "Opinion"
+          ],
+          "slug": "best-laptops-under-50000-india"
+    },
+    {
+          "id": "best-camera-phones-under-30000-india",
+          "category": "Opinion",
+          "headline": "Best Camera Phones Under ₹30,000 in India (December 2026)",
+          "summary": "The best camera phones under ₹30,000 in India compared — Redmi Note 14 Pro+, Redmi Note 15, Nothing Phone (3a) Pro, POCO X7 Pro and realme 14 Pro.",
+          "body": [
+                "Affiliate disclosure: This post contains affiliate links. If you buy through a link on this page, The Reports may earn a small commission at no extra cost to you. Prices were checked in December 2026 and can change; please confirm the final price before paying.",
+                "If photos and reels are your priority, megapixels alone do not matter. Look for OIS (optical image stabilisation) for sharp low-light shots, a real telephoto lens for portraits and zoom, and good video. These five phones deliver that under ₹30,000.",
+                {
+                      "h": "1. Redmi Note 14 Pro+ 5G — Best Camera Overall"
+                },
+                "Price: ₹27,345 approx. (128GB) [Check price on Amazon: Redmi Note 14 Pro+ 5G](https://www.amazon.in/s?k=Redmi+Note+14+Pro%2B+5G&tag=thereports-21)",
+                "The only phone here with a 2.5x telephoto, ultra-wide and 50MP OIS main camera together, plus IP68 and a 6,200mAh battery. - Pros: Real zoom lens; OIS; IP68; big battery - Cons: Heavy at about 210g; curved screen - Who should buy: Portrait and travel photographers.",
+                {
+                      "h": "2. Nothing Phone (3a) Pro — Best Zoom & Portraits"
+                },
+                "Price: ₹27,999 approx. (8GB + 128GB) [Check price on Amazon: Nothing Phone 3a Pro](https://www.amazon.in/s?k=Nothing+Phone+3a+Pro&tag=thereports-21)",
+                "A 50MP periscope telephoto with 3x optical zoom and a 50MP selfie camera — rare at this price. - Pros: 3x periscope zoom; clean software; distinctive design - Cons: IP64 only; 45W charging is average - Who should buy: Creators who shoot portraits and selfies.",
+                {
+                      "h": "3. Redmi Note 15 5G — Most Detail, Lightest"
+                },
+                "Price: ₹28,999 approx. (8GB + 128GB) [Check price on Amazon: Redmi Note 15 5G](https://www.amazon.in/s?k=Redmi+Note+15+5G&tag=thereports-21)",
+                "A 108MP OIS main camera in a light 178g body with a curved AMOLED display. - Pros: High-detail photos; light and slim; 4K video - Cons: No telephoto; price has risen since launch - Who should buy: Daylight shooters who want a light phone.",
+                {
+                      "h": "4. POCO X7 Pro 5G — Best Camera + Performance"
+                },
+                "Price: ₹25,999 approx. (12GB + 256GB) [Check price on Amazon: POCO X7 Pro 5G](https://www.amazon.in/s?k=POCO+X7+Pro+5G&tag=thereports-21)",
+                "50MP Sony OIS camera, the fastest chip in this list, 6,550mAh battery and 90W charging. - Pros: Cheapest here; flagship-level speed; 12GB RAM + 256GB storage - Cons: No telephoto; software has pre-installed apps - Who should buy: Gamers who also want a good camera.",
+                {
+                      "h": "5. realme 14 Pro 5G — Lowest Price, Toughest"
+                },
+                "Price: ₹23,499–₹24,999 approx. (128GB) [Check price on Amazon: realme 14 Pro 5G](https://www.amazon.in/s?k=realme+14+Pro+5G&tag=thereports-21)",
+                "50MP Sony IMX882 OIS camera with IP66/68/69 water resistance at the lowest price here. - Pros: Best value; toughest water rating; slim design - Cons: No useful ultra-wide/telephoto; selfie camera is basic - Who should buy: Budget buyers who shoot mostly with the main camera.",
+                {
+                      "h": "Conclusion"
+                },
+                "For the complete camera system, buy the Redmi Note 14 Pro+ 5G. For zoom portraits, the Nothing Phone (3a) Pro; for value plus speed, the POCO X7 Pro."
+          ],
+          "author": "The Reports Desk",
+          "publishedAt": "2026-12-22T21:30:00+05:30",
+          "updatedAt": "2026-12-22T21:30:00+05:30",
+          "sources": [],
+          "tags": [
+                "Buying guide",
+                "Opinion"
+          ],
+          "slug": "best-camera-phones-under-30000-india"
+    },
+    {
+          "id": "best-earbuds-under-2000-india",
+          "category": "Opinion",
+          "headline": "Best Earbuds Under ₹2,000 in India (December 2026)",
+          "summary": "Compare the best earbuds under ₹2,000 in India — CMF Buds 2a, OnePlus Nord Buds 3r, realme Buds T200x, Noise Buds N2 Pro and boAt Nirvana Ion ANC Pro.",
+          "body": [
+                "Affiliate disclosure: This post contains affiliate links. If you buy through a link on this page, The Reports may earn a small commission at no extra cost to you. Prices were checked in December 2026 and can change; please confirm the final price before paying.",
+                "Under ₹2,000, the real choice is noise cancellation (ANC) versus maximum battery. Battery figures below are brand claims with the charging case, and ANC depth is also as claimed by brands.",
+                {
+                      "h": "1. CMF Buds 2a — Best Overall"
+                },
+                "Price: ₹1,899 approx. [Check price on Amazon: CMF Buds 2a](https://www.amazon.in/s?k=CMF+Buds+2a&tag=thereports-21)",
+                "42dB ANC, Dirac-tuned sound and a genuinely useful app make this the safest pick for most buyers. - Pros: Real ANC; good sound tuning; helpful app - Cons: Battery drops to about 23 hours total with ANC on - Who should buy: Most people — music, calls and travel.",
+                {
+                      "h": "2. OnePlus Nord Buds 3r — Best Battery & Fit"
+                },
+                "Price: ₹1,849 approx. [Check price on Amazon: OnePlus Nord Buds 3r](https://www.amazon.in/s?k=OnePlus+Nord+Buds+3r&tag=thereports-21)",
+                "No ANC, but up to 54 hours with the case, a comfortable fit and clear, balanced sound. - Pros: Long battery; comfortable; IP55 - Cons: No ANC; call quality is only average in noise - Who should buy: Music-first listeners who hate charging.",
+                {
+                      "h": "3. realme Buds T200x — Best Budget ANC"
+                },
+                "Price: ₹1,596 approx. [Check price on Amazon: realme Buds T200x](https://www.amazon.in/s?k=realme+Buds+T200x&tag=thereports-21)",
+                "25dB ANC and IP55 at the lowest price in this list. - Pros: Cheapest ANC here; IP55; 48-hour total battery claim - Cons: ANC is mild compared with CMF; plastic case - Who should buy: Students and commuters on a tight budget.",
+                {
+                      "h": "4. Noise Buds N2 Pro — Battery Plus ANC"
+                },
+                "Price: ₹1,799 approx. [Check price on Amazon: Noise Buds N2 Pro](https://www.amazon.in/s?k=Noise+Buds+N2+Pro&tag=thereports-21)",
+                "32dB ANC with a claimed 70 hours of total battery. - Pros: ANC and long battery together; IPX5 - Cons: Sound is bass-heavy; app experience is basic - Who should buy: People who want both ANC and fewer charges.",
+                {
+                      "h": "5. boAt Nirvana Ion ANC Pro — Longest Battery"
+                },
+                "Price: ₹1,999 approx. [Check price on Amazon: boAt Nirvana Ion ANC Pro](https://www.amazon.in/s?k=boAt+Nirvana+Ion+ANC+Pro&tag=thereports-21)",
+                "A claimed 120 hours with the case, 32dB ANC and LDAC support for higher-quality audio on supported phones. - Pros: Huge battery; LDAC; boAt service network - Cons: At the top of the budget; IPX4 only - Who should buy: Anyone who charges earbuds once in two weeks.",
+                {
+                      "h": "Conclusion"
+                },
+                "Buy the CMF Buds 2a for the best all-round experience, the OnePlus Nord Buds 3r for battery and fit, and the realme Buds T200x if every rupee counts."
+          ],
+          "author": "The Reports Desk",
+          "publishedAt": "2026-12-22T21:30:00+05:30",
+          "updatedAt": "2026-12-22T21:30:00+05:30",
+          "sources": [],
+          "tags": [
+                "Buying guide",
+                "Opinion"
+          ],
+          "slug": "best-earbuds-under-2000-india"
+    },
+    {
+          "id": "best-smartwatches-under-5000-india",
+          "category": "Opinion",
+          "headline": "Best Smartwatches Under ₹5,000 in India (December 2026)",
+          "summary": "Compare the best smartwatches under ₹5,000 in India — realme Watch 5, CMF Watch Pro 2, Redmi Watch 5 Lite, Samsung Galaxy Fit3 and Redmi Watch Move.",
+          "body": [
+                "Affiliate disclosure: This post contains affiliate links. If you buy through a link on this page, The Reports may earn a small commission at no extra cost to you. Prices were checked in December 2026 and can change; please confirm the final price before paying. Health readings on budget watches are indicative, not medical measurements.",
+                "Under ₹5,000, most watches look similar on paper. The differences that matter are a real built-in GPS (for runs without your phone), an AMOLED display, Bluetooth calling, and honest battery life. Always-on display and GPS cut battery sharply on every model.",
+                {
+                      "h": "1. realme Watch 5 — Best Overall"
+                },
+                "Price: ₹4,499 approx. [Check price on Amazon: realme Watch 5](https://www.amazon.in/s?k=realme+Watch+5&tag=thereports-21)",
+                "Big 1.97-inch AMOLED screen, built-in GPS, NFC and Bluetooth calling. - Pros: Complete feature set; GPS; calling; IP68 - Cons: Large case may not suit small wrists - Who should buy: Most buyers who want everything in one watch.",
+                {
+                      "h": "2. CMF Watch Pro 2 — Best Round, Premium Look"
+                },
+                "Price: ₹4,999 approx. [Check price on Amazon: CMF Watch Pro 2](https://www.amazon.in/s?k=CMF+Watch+Pro+2&tag=thereports-21)",
+                "A round AMOLED dial with a metal finish and built-in GPS — the most premium-looking watch here. - Pros: Round premium design; GPS; calling - Cons: At the top of the budget; battery about 11 days claimed - Who should buy: People who want a watch that looks like a watch.",
+                {
+                      "h": "3. Redmi Watch 5 Lite — Best for Runners"
+                },
+                "Price: ₹3,999 approx. [Check price on Amazon: Redmi Watch 5 Lite](https://www.amazon.in/s?k=Redmi+Watch+5+Lite&tag=thereports-21)",
+                "1.96-inch AMOLED, built-in GPS across satellite systems and 5ATM water resistance you can swim with. - Pros: Real GPS; swim-proof; bright display - Cons: Battery falls to 5–6 days with heavy GPS use - Who should buy: Runners and cyclists.",
+                {
+                      "h": "4. Samsung Galaxy Fit3 — Best Fitness Band"
+                },
+                "Price: ₹3,899 approx. [Check price on Amazon: Samsung Galaxy Fit3](https://www.amazon.in/s?k=Samsung+Galaxy+Fit3&tag=thereports-21)",
+                "A slim band with a 1.6-inch AMOLED display, accurate tracking and Samsung build quality. - Pros: Light and comfortable; reliable tracking; long battery - Cons: No Bluetooth calling; no built-in GPS - Who should buy: Fitness-focused users, especially Samsung phone owners.",
+                {
+                      "h": "5. Redmi Watch Move — Best Budget Pick"
+                },
+                "Price: ₹2,499 approx. [Check price on Amazon: Redmi Watch Move](https://www.amazon.in/s?k=Redmi+Watch+Move&tag=thereports-21)",
+                "An AMOLED screen and up to 14 days of claimed battery at half the budget. - Pros: Very affordable; AMOLED; long battery - Cons: No GPS; basic calling and sensors - Who should buy: First-time smartwatch buyers and students.",
+                {
+                      "h": "Conclusion"
+                },
+                "Buy the realme Watch 5 for the complete package, the CMF Watch Pro 2 for looks, the Redmi Watch 5 Lite for running, and the Redmi Watch Move to save money."
+          ],
+          "author": "The Reports Desk",
+          "publishedAt": "2026-12-22T21:30:00+05:30",
+          "updatedAt": "2026-12-22T21:30:00+05:30",
+          "sources": [],
+          "tags": [
+                "Buying guide",
+                "Opinion"
+          ],
+          "slug": "best-smartwatches-under-5000-india"
     }
   ];
 

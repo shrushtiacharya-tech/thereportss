@@ -412,3 +412,15 @@ test("no visible AI branding on public pages; Editorial Policy naming", () => {
   assert.ok(read("about.html").includes('id="editorial-policy"'), "editorial policy anchor");
   assert.ok(read("about.html").includes("Shrushti Acharya"), "human editor named");
 });
+
+test("Hindi/English translate toggle on public pages only", () => {
+  for (const page of ["index.html", "article.html", "about.html", "contact.html",
+                      "corrections.html", "privacy.html", "search.html", "section.html"]) {
+    assert.ok(read(page).includes("assets/js/translate.js?v=25"), page + " translate toggle");
+  }
+  assert.ok(!read("admin.html").includes("translate.js"), "admin excluded from translate");
+  const js = read("assets/js/translate.js");
+  assert.ok(js.includes("includedLanguages: \"en,hi\""), "Hindi included");
+  assert.ok(js.includes("goog-te-banner-frame"), "Google banner hidden");
+  assert.ok(js.includes("हिंदी"), "Hindi label present");
+});

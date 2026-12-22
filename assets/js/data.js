@@ -11,6 +11,40 @@
 
   var stories = [
     {
+          "id": "mc-stan-bigg-boss-trophy-toilet-salman-remark",
+          "category": "Entertainment",
+          "headline": "MC Stan shares photo of Bigg Boss 16 trophy in toilet after Salman Khan's remark",
+          "summary": "Rapper MC Stan has set social media abuzz after sharing a picture of his Bigg Boss 16 trophy placed inside a toilet commode, days after Salman Khan's comment about him at the Bigg Boss 20 grand finale.",
+          "body": [
+                "Rapper MC Stan has set social media abuzz after sharing a photograph of his Bigg Boss 16 trophy placed inside a toilet commode, a post that quickly went viral and drew thousands of reactions from fans and fellow artistes.",
+                "The dramatic move comes shortly after the Bigg Boss 20 grand finale, where host Salman Khan, while praising winner Yung DSA, remarked, \"Tumne MC Stan ki toh waat laga di\" — suggesting the new winner had outdone the rapper's own Bigg Boss run.",
+                "Soon after the finale, reports emerged that MC Stan had removed several posts and photographs related to his Bigg Boss 16 journey from his Instagram account, fuelling speculation among fans that he was distancing himself from the show.",
+                "His latest post, showing the trophy inside a commode, has only added to that speculation, with many reading it as a direct reaction to Salman Khan's comment during the finale.",
+                "MC Stan had won Bigg Boss 16 and built a massive following during his time on the reality show, with his victory becoming one of the most talked-about moments of that season.",
+                "Neither MC Stan nor the makers of the show have issued an official statement on the post so far, even as the photograph continues to be widely shared and debated online.",
+                "The episode has once again put the spotlight on the uneasy relationship between former contestants and the franchise, with fans divided over whether the gesture was a protest, a publicity move, or simply the rapper's way of closing a chapter."
+          ],
+          "author": "The Reports Desk",
+          "publishedAt": "2026-12-23T02:10:00+05:30",
+          "updatedAt": "2026-12-23T02:10:00+05:30",
+          "sources": [
+                {
+                      "name": "CNN-News18",
+                      "url": "https://www.instagram.com/p/DhQvAdVjJUT/"
+                }
+          ],
+          "tags": [
+                "MC Stan",
+                "Bigg Boss",
+                "Salman Khan",
+                "Yung DSA",
+                "Entertainment"
+          ],
+          "slug": "mc-stan-bigg-boss-trophy-toilet-salman-remark",
+          "metaTitle": "MC Stan Puts Bigg Boss 16 Trophy in Toilet After Salman Khan's Remark | The Reports",
+          "metaDescription": "MC Stan shared a photo of his Bigg Boss 16 trophy inside a toilet commode after Salman Khan's remark at the Bigg Boss 20 finale. Read the full story on The Reports."
+    },
+    {
       id: "chinakuri-mine-blast-42-bodies-located",
       category: "India",
       headline: "Chinakuri mine disaster: 42 bodies located, 34 recovered as search enters seventh day",

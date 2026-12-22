@@ -155,8 +155,26 @@
       if (link) link.setAttribute("href", canon);
       setMeta('meta[property="og:url"]', canon);
     }
-    var list = TR.sectionStories(all, section);
-    if (!list.length) {
+    /* Opinion buying guides are evergreen: pin all of them at the top of
+       the Opinion section so day-wise paging never hides them, and keep
+       them out of the day list to avoid duplicates. */
+    var guideIds = ["best-phones-under-20000-india", "best-laptops-under-50000-india",
+      "best-camera-phones-under-30000-india", "best-earbuds-under-2000-india",
+      "best-smartwatches-under-5000-india"];
+    var guides = section === "Opinion"
+      ? guideIds.map(function (id) {
+          return all.filter(function (s) { return (s.slug || s.id) === id; })[0];
+        }).filter(Boolean)
+      : [];
+    var guidesHtml = guides.length
+      ? '<div class="day-head"><h3>Buying Guides</h3>' +
+        '<span class="day-count">' + guides.length + " guides</span></div>" +
+        '<div class="cards day-cards">' + guides.map(card).join("") + "</div>"
+      : "";
+    var list = TR.sectionStories(all, section).filter(function (s) {
+      return guideIds.indexOf(s.slug || s.id) < 0 || section !== "Opinion";
+    });
+    if (!list.length && !guides.length) {
       status.textContent = brand ? brand.tagline + ". Stories coming soon — please check back shortly."
         : "No " + section + " stories published yet. Please check back shortly.";
       leadEl.innerHTML = ""; results.innerHTML = ""; renderDayPager({ groups: [], index: 0, group: null });
@@ -168,14 +186,14 @@
     var dayStories = pg.group ? pg.group.stories : [];
     if (dayStories.length) {
       var lead = dayStories[0];
-      leadEl.innerHTML = dayHeading(pg.group) + TR.photoFigure(lead, "lead-photo", true) +
+      leadEl.innerHTML = guidesHtml + dayHeading(pg.group) + TR.photoFigure(lead, "lead-photo", true) +
         '<p class="eyebrow">' + esc(lead.category) + (lead.exclusive ? ' <span class="exclusive-badge">Exclusive</span>' : "") + "</p>" +
         '<h2><a href="' + articleUrl(lead) + '">' + esc(lead.headline) + "</a></h2>" +
         '<p class="standfirst">' + esc(lead.summary || "") + "</p>" +
         '<p class="byline">' + esc(lead.author || "The Reports Desk") + "</p>" + stamp(lead);
       results.innerHTML = dayStories.slice(1).map(card).join("");
     } else {
-      leadEl.innerHTML = "";
+      leadEl.innerHTML = guidesHtml;
       results.innerHTML = "";
     }
     renderDayPager(pg);

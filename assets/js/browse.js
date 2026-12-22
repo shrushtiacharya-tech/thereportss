@@ -163,7 +163,8 @@
       "best-smartwatches-under-5000-india"];
     var guides = section === "Opinion"
       ? guideIds.map(function (id) {
-          return all.filter(function (s) { return (s.slug || s.id) === id; })[0];
+          return all.filter(function (s) { return (s.slug || s.id) === id; })[0] ||
+            TR.stories.filter(function (s) { return (s.slug || s.id) === id; })[0];
         }).filter(Boolean)
       : [];
     var guidesHtml = guides.length

@@ -113,7 +113,7 @@ test("all pages cache-bust local assets at v28", () => {
                       "contact.html", "corrections.html", "privacy.html", "search.html", "section.html"]) {
     const refs = read(page).match(/assets\/(?:css|js)\/[A-Za-z0-9_.-]+\.(?:css|js)(?:\?v=\d+)?/g) || [];
     assert.ok(refs.length, page + " has local assets");
-    for (const ref of refs) assert.ok(ref.endsWith("?v=29"), page + ": " + ref);
+    for (const ref of refs) assert.ok(ref.endsWith("?v=30"), page + ": " + ref);
   }
 });
 
@@ -416,11 +416,26 @@ test("no visible AI branding on public pages; Editorial Policy naming", () => {
 test("Hindi/English translate toggle on public pages only", () => {
   for (const page of ["index.html", "article.html", "about.html", "contact.html",
                       "corrections.html", "privacy.html", "search.html", "section.html"]) {
-    assert.ok(read(page).includes("assets/js/translate.js?v=29"), page + " translate toggle");
+    assert.ok(read(page).includes("assets/js/translate.js?v=30"), page + " translate toggle");
   }
   assert.ok(!read("admin.html").includes("translate.js"), "admin excluded from translate");
   const js = read("assets/js/translate.js");
   assert.ok(js.includes("includedLanguages: \"en,hi\""), "Hindi included");
   assert.ok(js.includes("goog-te-banner-frame"), "Google banner hidden");
   assert.ok(js.includes("हिंदी"), "Hindi label present");
+});
+
+test("all 5 buying guides survive dedupe/merge (Opinion page)", () => {
+  const { sandbox } = loadPortal([]);
+  const TR = sandbox.window.TheReports;
+  const ids = ["best-phones-under-20000-india","best-laptops-under-50000-india",
+    "best-camera-phones-under-30000-india","best-earbuds-under-2000-india",
+    "best-smartwatches-under-5000-india"];
+  const guides = TR.stories.filter((s) => ids.includes(s.slug));
+  assert.equal(guides.length, 5, "5 static guides");
+  assert.equal(TR.dedupeStories(guides).length, 5, "guides not collapsed");
+  const merged = TR.mergeStories([]).all.filter((s) => ids.includes(s.slug));
+  assert.equal(merged.length, 5, "guides survive merge");
+  assert.ok(read("assets/js/browse.js").includes("TR.stories.filter"),
+    "browse falls back to static guides");
 });

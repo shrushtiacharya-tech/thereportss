@@ -759,8 +759,19 @@
     return set;
   }
 
+  /* Evergreen buying guides share headline/tag tokens ("Best ... in
+     India (December 2026)", Buying guide) and must never collapse into
+     one another as same-event duplicates. */
+  var BUYING_GUIDES = {
+    "best-phones-under-20000-india": true,
+    "best-laptops-under-50000-india": true,
+    "best-camera-phones-under-30000-india": true,
+    "best-earbuds-under-2000-india": true,
+    "best-smartwatches-under-5000-india": true
+  };
   function sameEvent(a, b) {
     if ((a.slug || a.id) === (b.slug || b.id)) return true;
+    if (BUYING_GUIDES[a.slug || a.id] && BUYING_GUIDES[b.slug || b.id]) return false;
     var ta = eventTokens(a), tb = eventTokens(b);
     var ka = Object.keys(ta), kb = Object.keys(tb);
     if (!ka.length || !kb.length) return false;

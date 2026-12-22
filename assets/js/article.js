@@ -36,7 +36,7 @@
      affiliate links in Opinion buying guides); everything else escaped. */
   function bodyText(text) {
     return esc(text).replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g,
-      '<a href="$2" target="_blank" rel="sponsored nofollow noopener">$1</a>');
+      '<a class="buy-btn" href="$2" target="_blank" rel="sponsored nofollow noopener">$1</a>');
   }
 
   function shareRow(story) {
@@ -133,6 +133,13 @@
     var body = bodyItems.map(function (item) {
       if (item && typeof item === "object" && item.h != null) {
         return "<h2>" + esc(item.h) + "</h2>";
+      }
+      if (item && typeof item === "object" && item.img) {
+        return '<figure class="product-photo"><img src="' + esc(item.img) + '" alt="' + esc(item.alt || "") + '" loading="lazy">' +
+          (item.caption ? "<figcaption>" + esc(item.caption) + "</figcaption>" : "") + "</figure>";
+      }
+      if (item && typeof item === "object" && item.buy && item.buy.url) {
+        return '<p class="buy-row"><a class="buy-btn" href="' + esc(item.buy.url) + '" target="_blank" rel="sponsored nofollow noopener">' + esc(item.buy.label || "Amazon par khareedein") + "</a></p>";
       }
       var text = item && typeof item === "object" ? (item.p != null ? item.p : "") : item;
       return text ? "<p>" + bodyText(text) + "</p>" : "";

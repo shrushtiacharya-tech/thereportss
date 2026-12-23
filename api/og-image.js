@@ -1,21 +1,27 @@
 // The Reports — generated share image for articles without an
 // editor-uploaded photo: a 1200x630 headline graphic in the site's
 // black/red/yellow style, so a shared link looks like news instead
-// of a generic logo. Free: @vercel/og renders it on the edge and the
-// CDN caches it. Articles WITH an uploaded photo never use this —
+// of a generic logo. Free: @vercel/og renders it and the CDN
+// caches it. Articles WITH an uploaded photo never use this —
 // api/article.js points og:image straight at that photo.
+//
+// Runs as a Node serverless function, NOT Edge: @vercel/og's bundle
+// (satori + resvg wasm + font) is ~1.26 MB, over the Hobby plan's
+// 1 MB Edge Function limit, which failed the production deploy.
+// Node functions have a far larger size limit, so the same code
+// deploys fine there.
 
 import { ImageResponse } from "@vercel/og";
 import { fetchStory } from "./_story.js";
 
-export const config = { runtime: "edge" };
+export const config = { maxDuration: 30 };
 
 function el(type, style, children) {
   return { type, props: { style, children } };
 }
 
-export default async function handler(req) {
-  const slug = new URL(req.url).searchParams.get("slug") || "";
+export default async function handler(req, res) {
+  const slug = String((req.query && req.query.slug) || "").trim();
   const story = slug ? await fetchStory(slug) : null;
   let headline = story ? story.headline : "India ki taazi khabrein, sabse pehle";
   const category = story && story.category ? story.category.toUpperCase() : "";
@@ -104,11 +110,11 @@ export default async function handler(req) {
     ]),
   ]);
 
-  return new ImageResponse(tree, {
-    width: 1200,
-    height: 630,
-    headers: {
-      "Cache-Control": "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800",
-    },
+  const image = new ImageResponse(tree, { width: 1200, height: 630 });
+  const png = Buffer.from(await image.arrayBuffer());
+  res.writeHead(200, {
+    "Content-Type": "image/png",
+    "Cache-Control": "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800",
   });
+  res.end(png);
 }

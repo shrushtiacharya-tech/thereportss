@@ -30,9 +30,6 @@
   "functions": {
     "api/poll-news.js": {
       "maxDuration": 60
-    },
-    "api/article.js": {
-      "maxDuration": 30
     }
   },
   "rewrites": [

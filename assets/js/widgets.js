@@ -59,19 +59,44 @@
       '<span class="tr-skel tr-skel-label"></span>' +
       '<span class="tr-skel tr-skel-value"></span></span>';
   }).join("");
-  strip.innerHTML = '<div class="wrap tr-strip-inner">' +
-    '<span class="tr-strip-label">Bazaar Live</span>' + skeleton + "</div>";
+  strip.innerHTML = '<span class="tr-strip-label">Bazaar Live</span>' +
+    '<div class="tr-strip-viewport"><div class="tr-strip-track">' +
+    '<div class="tr-strip-group">' + skeleton + "</div></div></div>";
   if (header && header.parentNode) header.parentNode.insertBefore(strip, header.nextSibling);
-  var inner = strip.querySelector(".tr-strip-inner");
+  var track = strip.querySelector(".tr-strip-track");
   var items = {};
+  var settled = false; // after timeout, failed sources are dropped, not skeleton forever
+  var renderTimer = null;
   function renderStrip() {
-    var html = order.map(function (k) {
-      return items[k] || '<span class="tr-chip tr-chip-skel" aria-hidden="true">' +
-        '<span class="tr-skel tr-skel-label"></span>' +
-        '<span class="tr-skel tr-skel-value"></span></span>';
-    }).join("");
-    inner.innerHTML = '<span class="tr-strip-label">Bazaar Live</span>' + html;
+    // Debounce: several APIs resolve together; rebuilding on each one would
+    // restart the marquee and make the strip jump.
+    clearTimeout(renderTimer);
+    renderTimer = setTimeout(function () {
+      var keys = order.filter(function (k) { return items[k] || !settled; });
+      var html = keys.map(function (k) {
+        return items[k] || '<span class="tr-chip tr-chip-skel" aria-hidden="true">' +
+          '<span class="tr-skel tr-skel-label"></span>' +
+          '<span class="tr-skel tr-skel-value"></span></span>';
+      }).join("");
+      var ready = keys.some(function (k) { return items[k]; });
+      // Duplicate the group so translateX(-50%) loops seamlessly, TV-ticker style.
+      track.innerHTML = '<div class="tr-strip-group">' + html + "</div>" +
+        '<div class="tr-strip-group" aria-hidden="true">' + html + "</div>";
+      strip.style.setProperty("--tr-dur", Math.max(20, keys.length * 6) + "s");
+      strip.classList.toggle("tr-ready", ready);
+    }, 500);
   }
+  // Some free sources (Yahoo Finance) block browser calls; do not leave
+  // shimmering empty cells forever — drop whatever has not loaded in 7s.
+  setTimeout(function () { settled = true; renderStrip(); }, 7000);
+  // Touch pauses the ticker so rates can be read; resumes shortly after.
+  var pauseTimer = null;
+  strip.addEventListener("touchstart", function () {
+    strip.classList.add("tr-paused"); clearTimeout(pauseTimer);
+  }, { passive: true });
+  strip.addEventListener("touchend", function () {
+    pauseTimer = setTimeout(function () { strip.classList.remove("tr-paused"); }, 2500);
+  }, { passive: true });
   // label: small uppercase caption; value: bold figure; opts: {unit, dot, cls, change}
   function chip(label, value, opts) {
     opts = opts || {};
@@ -247,6 +272,34 @@
         encodeURIComponent("Newsletter Subscribe") + "&body=" +
         encodeURIComponent("Mujhe The Reports ka newsletter chahiye. Mera email: " + email);
     });
+  }
+
+  /* ---------- Breaking News band: auto-scroll like a TV news ticker ---------- */
+  var tickerItems = document.getElementById("ticker-items");
+  if (tickerItems) {
+    var tickerBand = tickerItems.closest(".ticker");
+    var makeTicker = function () {
+      if (tickerItems.querySelector(".tr-ticker-track")) return;
+      var links = tickerItems.querySelectorAll("a");
+      if (!links.length) return;
+      var group = '<div class="tr-ticker-group">' + tickerItems.innerHTML + "</div>";
+      tickerItems.innerHTML = '<div class="tr-ticker-track">' + group +
+        group.replace('class="tr-ticker-group"', 'class="tr-ticker-group" aria-hidden="true"') + "</div>";
+      // Speed scales with headline count so it never races or crawls.
+      tickerItems.style.setProperty("--tr-ticker-dur", Math.max(30, links.length * 9) + "s");
+    };
+    makeTicker();
+    // site.js fills headlines after fetching stories; watch for that (and re-renders).
+    new MutationObserver(makeTicker).observe(tickerItems, { childList: true });
+    if (tickerBand) {
+      var tPause = null;
+      tickerBand.addEventListener("touchstart", function () {
+        tickerBand.classList.add("tr-paused"); clearTimeout(tPause);
+      }, { passive: true });
+      tickerBand.addEventListener("touchend", function () {
+        tPause = setTimeout(function () { tickerBand.classList.remove("tr-paused"); }, 2500);
+      }, { passive: true });
+    }
   }
 
   /* ---------- Article tools: reading time + font size ---------- */

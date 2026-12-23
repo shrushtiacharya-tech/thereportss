@@ -108,12 +108,12 @@ test("sources normalise from strings and variant objects", () => {
   );
 });
 
-test("all pages cache-bust local assets at v28", () => {
+test("all pages cache-bust local assets at v32", () => {
   for (const page of ["index.html", "article.html", "admin.html", "about.html",
                       "contact.html", "corrections.html", "privacy.html", "search.html", "section.html"]) {
     const refs = read(page).match(/assets\/(?:css|js)\/[A-Za-z0-9_.-]+\.(?:css|js)(?:\?v=\d+)?/g) || [];
     assert.ok(refs.length, page + " has local assets");
-    for (const ref of refs) assert.ok(ref.endsWith("?v=30"), page + ": " + ref);
+    for (const ref of refs) assert.ok(ref.endsWith("?v=32"), page + ": " + ref);
   }
 });
 
@@ -126,8 +126,8 @@ test("GA4 on public pages only; privacy discloses analytics and ads", () => {
   }
   assert.ok(!read("admin.html").includes("G-7TCV58FF3W"), "admin excluded from analytics");
   const privacy = read("privacy.html");
-  for (const phrase of ["Google Analytics", "Google AdSense", "third-party cookies",
-                        "adssettings.google.com", "tools.google.com/dlpage/gaoptout"]) {
+  for (const phrase of ["Google Analytics", "Adsterra", "third-party cookies",
+                        "tools.google.com/dlpage/gaoptout"]) {
     assert.ok(privacy.includes(phrase), "privacy mentions " + phrase);
   }
 });
@@ -416,7 +416,7 @@ test("no visible AI branding on public pages; Editorial Policy naming", () => {
 test("Hindi/English translate toggle on public pages only", () => {
   for (const page of ["index.html", "article.html", "about.html", "contact.html",
                       "corrections.html", "privacy.html", "search.html", "section.html"]) {
-    assert.ok(read(page).includes("assets/js/translate.js?v=30"), page + " translate toggle");
+    assert.ok(read(page).includes("assets/js/translate.js?v=32"), page + " translate toggle");
   }
   assert.ok(!read("admin.html").includes("translate.js"), "admin excluded from translate");
   const js = read("assets/js/translate.js");
@@ -438,4 +438,22 @@ test("all 5 buying guides survive dedupe/merge (Opinion page)", () => {
   assert.equal(merged.length, 5, "guides survive merge");
   assert.ok(read("assets/js/browse.js").includes("TR.stories.filter"),
     "browse falls back to static guides");
+});
+
+test("Adsterra banner/native ads on public pages, never admin", () => {
+  const keys = ["affc937ba3c2262596b9e139e3d8366a", "02057ffca3db318404e1feeb6026e2f8",
+    "3dff2ee71ee0f59782d3683213f3dff7", "abb7280c9d4dd32a6bb74b25180b0012",
+    "81d3bc1b2779984071b83095e967cdcc"];
+  for (const page of ["index.html", "section.html", "search.html"]) {
+    const html = read(page);
+    for (const k of keys) assert.ok(html.includes(k), page + " ad key " + k);
+    assert.ok(html.includes(">Advertisement<"), page + " ad label");
+  }
+  assert.ok(read("index.html").includes("ab6b4d011547b9b737ba687543df2eef"),
+    "homepage 160x600 skyscraper");
+  const article = read("article.html") + read("assets/js/article.js");
+  for (const k of keys) assert.ok(article.includes(k), "article ad key " + k);
+  assert.ok(read("assets/js/article.js").includes("ad-native-slot"),
+    "mid-article native slot");
+  assert.ok(!read("admin.html").includes("bauval.org"), "no ads on admin");
 });

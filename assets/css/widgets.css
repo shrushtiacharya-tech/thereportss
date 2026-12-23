@@ -1,0 +1,38 @@
+/* The Reports widgets: market strip, gold card, rashifal, newsletter, dark mode */
+.tr-strip{background:#111;color:#f5f5f5;font-size:.86rem;border-bottom:2px solid #be1220}
+.tr-strip-inner{display:flex;flex-wrap:wrap;gap:.35rem .6rem;align-items:center;padding:.45rem 0;overflow-x:auto;white-space:nowrap}
+.tr-chip strong{color:#ffd200;font-weight:700}
+.tr-sep{opacity:.45}
+.tr-up{color:#4ade80}.tr-down{color:#f87171}
+.tr-theme-btn{margin-left:auto;background:transparent;border:1px solid currentColor;color:inherit;border-radius:999px;padding:.12rem .6rem;font-size:.78rem;cursor:pointer}
+.tr-top-btn{position:fixed;right:1rem;bottom:1rem;z-index:60;background:#be1220;color:#fff;border:0;border-radius:999px;padding:.55rem .95rem;font-weight:700;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .2s;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.tr-top-btn.show{opacity:1;pointer-events:auto}
+.tr-home-widgets{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1rem;margin:1.6rem 0}
+.tr-card{border:1px solid #e3e3e3;border-top:4px solid #be1220;border-radius:10px;padding:1.1rem 1.2rem;background:#fff}
+.tr-card h2{margin:.1rem 0 .3rem;font-size:1.25rem}
+.tr-card-date{color:#666;font-size:.85rem;margin:.1rem 0 .8rem}
+.tr-rate-table{width:100%;border-collapse:collapse}
+.tr-rate-table td{padding:.5rem 0;border-bottom:1px dashed #e0e0e0}
+.tr-rate-table td:last-child{text-align:right;font-weight:800;color:#b8860b}
+.tr-note{color:#666;font-size:.8rem;line-height:1.45}
+.tr-rashi-grid{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:.7rem}
+.tr-rashi-grid button{border:1px solid #ddd;background:#fafafa;border-radius:999px;padding:.3rem .7rem;cursor:pointer;font-size:.85rem}
+.tr-rashi-grid button.active{background:#be1220;color:#fff;border-color:#be1220}
+.tr-rashi-text{line-height:1.55;min-height:3.2em}
+#tr-newsletter-form{display:flex;gap:.5rem;flex-wrap:wrap}
+#tr-newsletter-form input{flex:1 1 180px;padding:.6rem .7rem;border:1px solid #ccc;border-radius:8px;font-size:1rem}
+#tr-newsletter-form button{background:#be1220;color:#fff;border:0;border-radius:8px;padding:.6rem 1rem;font-weight:700;cursor:pointer}
+.tr-article-tools{display:flex;justify-content:space-between;align-items:center;color:#666;font-size:.88rem;margin:.6rem 0 1rem}
+.tr-font-btns button{border:1px solid #ccc;background:#fff;border-radius:6px;padding:.2rem .6rem;margin-left:.35rem;cursor:pointer;font-weight:700}
+/* Dark mode */
+html.tr-dark body{background:#121212;color:#e8e8e8}
+html.tr-dark .tr-card{background:#1c1c1c;border-color:#333}
+html.tr-dark .tr-card-date,html.tr-dark .tr-note,html.tr-dark .tr-article-tools{color:#aaa}
+html.tr-dark .tr-rate-table td{border-color:#333}
+html.tr-dark .tr-rashi-grid button{background:#262626;color:#eee;border-color:#444}
+html.tr-dark a{color:#f0c040}
+html.tr-dark header,html.tr-dark footer{background:#121212}
+@media (max-width:640px){
+  .tr-strip{font-size:.8rem}
+  .tr-home-widgets{grid-template-columns:1fr}
+}

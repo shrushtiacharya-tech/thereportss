@@ -130,6 +130,7 @@
     }).join(", ");
 
     var bodyItems = TR.normalizeBody ? TR.normalizeBody(story.body) : (story.body || []);
+    var paraCount = 0;
     var body = bodyItems.map(function (item) {
       if (item && typeof item === "object" && item.h != null) {
         return "<h2>" + esc(item.h) + "</h2>";
@@ -142,7 +143,14 @@
         return '<p class="buy-row"><a class="buy-btn" href="' + esc(item.buy.url) + '" target="_blank" rel="sponsored nofollow noopener">' + esc(item.buy.label || "Amazon par khareedein") + "</a></p>";
       }
       var text = item && typeof item === "object" ? (item.p != null ? item.p : "") : item;
-      return text ? "<p>" + bodyText(text) + "</p>" : "";
+      if (!text) return "";
+      paraCount += 1;
+      var html = "<p>" + bodyText(text) + "</p>";
+      if (paraCount === 3) {
+        html += '<div class="ad-slot ad-native" id="ad-native-slot" aria-label="Advertisement">' +
+          '<span class="ad-label">Advertisement</span></div>';
+      }
+      return html;
     }).join("");
 
     document.getElementById("article-root").innerHTML =
@@ -175,6 +183,24 @@
         "<p>" + esc(s.summary || "") + "</p>" + stamp(s) + "</article>";
     }).join("");
     wireShare(story);
+    loadNativeAd();
+  }
+
+  /* Adsterra native banner, injected after render (scripts set via
+     innerHTML do not execute). Re-runs when the DB story replaces the
+     static render; the old slot is removed with the old article HTML. */
+  function loadNativeAd() {
+    var slot = document.getElementById("ad-native-slot");
+    if (!slot) return;
+    var box = document.createElement("div");
+    box.id = "container-affc937ba3c2262596b9e139e3d8366a";
+    var s = document.createElement("script");
+    s.async = true;
+    s.setAttribute("fetchpriority", "high");
+    s.setAttribute("data-cfasync", "false");
+    s.src = "https://bauval.org/21/affc937ba3c2262596b9e139e3d8366a";
+    slot.appendChild(box);
+    slot.appendChild(s);
   }
 
   var staticStory = TR.findStaticStory(slug);

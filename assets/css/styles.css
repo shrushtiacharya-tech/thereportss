@@ -271,3 +271,15 @@ footer .editor-login{font-size:12.5px;color:var(--muted)}
 .product-photo{margin:16px 0}
 .product-photo img{width:100%;height:auto;border-radius:12px;display:block}
 .product-photo figcaption{font-size:.85rem;color:#6b7280;margin-top:6px;text-align:center}
+
+/* Adsterra banner/native placements (no popunder/social bar) */
+.ad-slot{text-align:center;margin:18px auto;max-width:100%;overflow:hidden}
+.ad-label{display:block;font:600 10px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:#9a958c;margin-bottom:5px}
+.ad-slot iframe{max-width:100%;border:0}
+.ad-leaderboard{min-height:110px}
+.ad-rect{min-height:270px}
+.ad-banner468{min-height:80px}
+.ad-native{min-height:130px}
+.ad-skyscraper{min-height:620px;margin-top:22px}
+.article .ad-native{margin:26px auto}
+@media(max-width:767px){.ad-leaderboard{min-height:70px}}

@@ -1,9 +1,82 @@
-/* The Reports widgets: market strip, gold card, rashifal, newsletter, dark mode */
-.tr-strip{background:#111;color:#f5f5f5;font-size:.86rem;border-bottom:2px solid #be1220}
-.tr-strip-inner{display:flex;flex-wrap:wrap;gap:.35rem .6rem;align-items:center;padding:.45rem 0;overflow-x:auto;white-space:nowrap}
-.tr-chip strong{color:#ffd200;font-weight:700}
-.tr-sep{opacity:.45}
-.tr-up{color:#4ade80}.tr-down{color:#f87171}
+/* The Reports widgets: market strip, gold card, rashifal, newsletter, dark mode.
+   Market strip follows the pattern of Indian business-news sites (Moneycontrol,
+   NDTV Profit, Zee Business): a dark full-width bar under the masthead, a solid
+   accent label on the left, items in divided cells with a small uppercase label
+   above/beside a bold tabular value, green/red change pills. */
+
+/* ---------- Market strip (Sona-Chandi / Sensex / Nifty / Dollar / Mausam) ---------- */
+.tr-strip{
+  background:linear-gradient(180deg,#1a1a1a 0%,#101010 100%);
+  color:#f5f5f5;
+  border-top:1px solid #2c2c2c;
+  border-bottom:3px solid #c9a227; /* gold rule: the highlight Rashi asked for */
+  box-shadow:0 2px 10px rgba(0,0,0,.18);
+  min-height:52px; /* reserved height: no layout jump while rates load */
+}
+.tr-strip-inner{
+  display:flex;align-items:stretch;flex-wrap:nowrap;
+  overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;
+  scroll-snap-type:x proximity;padding:0;
+}
+.tr-strip-inner::-webkit-scrollbar{display:none}
+/* Left accent label, like the red "Breaking News" label above it */
+.tr-strip-label{
+  flex:0 0 auto;display:flex;align-items:center;gap:.45rem;
+  background:linear-gradient(180deg,#d4af37,#b8860b);color:#141414;
+  font:800 .72rem/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  letter-spacing:.14em;text-transform:uppercase;
+  padding:0 .9rem;white-space:nowrap;scroll-snap-align:start;
+}
+.tr-strip-label::before{
+  content:"";width:7px;height:7px;border-radius:50%;background:#9c1c1c;
+  box-shadow:0 0 0 3px rgba(156,28,28,.25);animation:tr-pulse 1.8s ease-in-out infinite;
+}
+@keyframes tr-pulse{0%,100%{opacity:1}50%{opacity:.45}}
+/* Each quote is its own cell with a hairline divider, Moneycontrol-style */
+.tr-chip{
+  flex:1 0 auto;display:flex;flex-direction:column;justify-content:center;gap:2px;
+  padding:.42rem 1.05rem;white-space:nowrap;scroll-snap-align:start;
+  border-left:1px solid rgba(255,255,255,.13);
+  animation:tr-fadein .45s ease both;
+}
+.tr-chip:first-of-type{border-left:0}
+@keyframes tr-fadein{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+.tr-chip-label{
+  display:flex;align-items:center;gap:.38rem;
+  font:700 .66rem/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  letter-spacing:.13em;text-transform:uppercase;color:#c8c8c8;
+}
+.tr-dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto}
+.tr-dot-gold{background:radial-gradient(circle at 35% 35%,#ffe98a,#d4af37 60%,#9a7408)}
+.tr-dot-silver{background:radial-gradient(circle at 35% 35%,#ffffff,#c0c6cc 60%,#8a9299)}
+.tr-dot-market{background:#e8e8e8}
+.tr-chip-value{
+  display:flex;align-items:center;gap:.5rem;
+  font:800 1rem/1.15 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  color:#fff;font-variant-numeric:tabular-nums;letter-spacing:.01em;
+}
+.tr-chip-value .tr-unit{font-size:.72rem;font-weight:600;color:#a9a9a9;letter-spacing:.04em}
+.tr-chip-gold .tr-chip-value{color:#ffd75e}   /* sona highlighted in gold */
+.tr-chip-silver .tr-chip-value{color:#e9edf1} /* chandi in silver-white */
+/* Green/red change pills, as on every market ticker */
+.tr-change{
+  font:800 .7rem/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  padding:.22rem .45rem;border-radius:999px;font-variant-numeric:tabular-nums;
+}
+.tr-up{color:#3ddc84;background:rgba(46,204,113,.16)}
+.tr-down{color:#ff7b72;background:rgba(231,76,60,.18)}
+/* Loading skeleton: same cell shape, gentle shimmer, zero jump */
+.tr-chip-skel .tr-skel{display:block;height:.72rem;border-radius:4px;
+  background:linear-gradient(90deg,rgba(255,255,255,.10) 25%,rgba(255,255,255,.24) 50%,rgba(255,255,255,.10) 75%);
+  background-size:200% 100%;animation:tr-shimmer 1.3s linear infinite}
+.tr-chip-skel .tr-skel-label{width:4.6rem;margin-bottom:5px}
+.tr-chip-skel .tr-skel-value{width:6.4rem;height:.95rem}
+@keyframes tr-shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){
+  .tr-strip-label::before,.tr-chip,.tr-chip-skel .tr-skel{animation:none}
+}
+
+/* ---------- Shared widget pieces ---------- */
 .tr-theme-btn{margin-left:auto;background:transparent;border:1px solid currentColor;color:inherit;border-radius:999px;padding:.12rem .6rem;font-size:.78rem;cursor:pointer}
 .tr-top-btn{position:fixed;right:1rem;bottom:1rem;z-index:60;background:#be1220;color:#fff;border:0;border-radius:999px;padding:.55rem .95rem;font-weight:700;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .2s;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 .tr-top-btn.show{opacity:1;pointer-events:auto}
@@ -11,10 +84,35 @@
 .tr-card{border:1px solid #e3e3e3;border-top:4px solid #be1220;border-radius:10px;padding:1.1rem 1.2rem;background:#fff}
 .tr-card h2{margin:.1rem 0 .3rem;font-size:1.25rem}
 .tr-card-date{color:#666;font-size:.85rem;margin:.1rem 0 .8rem}
-.tr-rate-table{width:100%;border-collapse:collapse}
-.tr-rate-table td{padding:.5rem 0;border-bottom:1px dashed #e0e0e0}
-.tr-rate-table td:last-child{text-align:right;font-weight:800;color:#b8860b}
 .tr-note{color:#666;font-size:.8rem;line-height:1.45}
+
+/* ---------- Homepage gold-silver card: dark header band + clean rate table ---------- */
+.tr-gold-card{padding:0;overflow:hidden;border-top:0;border-color:#d9d9d9;
+  box-shadow:0 4px 18px rgba(0,0,0,.07)}
+.tr-gold-head{
+  background:linear-gradient(135deg,#1c1c1c 0%,#2a2110 70%,#3a2d10 100%);
+  border-bottom:3px solid #c9a227;color:#fff;padding:1rem 1.2rem .85rem;
+}
+.tr-gold-head h2{margin:0;font-size:1.3rem;color:#ffd75e;letter-spacing:.01em}
+.tr-gold-head .tr-card-date{color:#d8d2c0;margin:.3rem 0 0}
+.tr-gold-body{padding:.4rem 1.2rem 1rem}
+.tr-rate-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.tr-rate-table th{
+  text-align:left;font:700 .68rem/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  letter-spacing:.13em;text-transform:uppercase;color:#8a8a8a;
+  padding:.65rem 0 .45rem;border-bottom:2px solid #141414;
+}
+.tr-rate-table th:last-child{text-align:right}
+.tr-rate-table td{padding:.62rem 0;border-bottom:1px solid #ececec;vertical-align:middle}
+.tr-rate-table tbody tr:nth-child(even) td{background:#fbf8ef}
+.tr-rate-table tbody tr:last-child td{border-bottom:0}
+.tr-rate-name{font-weight:700;color:#1c1c1c}
+.tr-rate-name .tr-dot{display:inline-block;margin-right:.45rem;vertical-align:1px}
+.tr-rate-sub{display:block;font-size:.76rem;color:#8a8a8a;font-weight:500;margin-top:1px}
+.tr-rate-value{text-align:right;font-weight:800;font-size:1.06rem;color:#8a6408;white-space:nowrap}
+.tr-rate-value .tr-unit{font-size:.72rem;font-weight:600;color:#a08c5a}
+.tr-gold-body .tr-note{margin:.7rem 0 0}
+
 .tr-rashi-grid{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:.7rem}
 .tr-rashi-grid button{border:1px solid #ddd;background:#fafafa;border-radius:999px;padding:.3rem .7rem;cursor:pointer;font-size:.85rem}
 .tr-rashi-grid button.active{background:#be1220;color:#fff;border-color:#be1220}
@@ -28,11 +126,23 @@
 html.tr-dark body{background:#121212;color:#e8e8e8}
 html.tr-dark .tr-card{background:#1c1c1c;border-color:#333}
 html.tr-dark .tr-card-date,html.tr-dark .tr-note,html.tr-dark .tr-article-tools{color:#aaa}
-html.tr-dark .tr-rate-table td{border-color:#333}
+html.tr-dark .tr-gold-head .tr-card-date{color:#d8d2c0}
+html.tr-dark .tr-rate-table th{border-color:#e8e8e8;color:#999}
+html.tr-dark .tr-rate-table td{border-color:#2c2c2c}
+html.tr-dark .tr-rate-table tbody tr:nth-child(even) td{background:#221e14}
+html.tr-dark .tr-rate-name{color:#f0f0f0}
+html.tr-dark .tr-rate-value{color:#ffd75e}
 html.tr-dark .tr-rashi-grid button{background:#262626;color:#eee;border-color:#444}
 html.tr-dark a{color:#f0c040}
 html.tr-dark header,html.tr-dark footer{background:#121212}
 @media (max-width:640px){
-  .tr-strip{font-size:.8rem}
+  .tr-strip{min-height:50px}
+  .tr-strip-label{padding:0 .7rem;font-size:.66rem}
+  .tr-chip{flex:0 0 auto;padding:.4rem .85rem}
+  .tr-chip-value{font-size:.95rem}
+  /* soft fade at the right edge hints the strip scrolls sideways */
+  .tr-strip{position:relative}
+  .tr-strip::after{content:"";position:absolute;top:0;right:0;bottom:0;width:34px;
+    background:linear-gradient(90deg,transparent,rgba(16,16,16,.92));pointer-events:none}
   .tr-home-widgets{grid-template-columns:1fr}
 }

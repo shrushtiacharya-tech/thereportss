@@ -50,22 +50,44 @@
   var strip = document.createElement("div");
   strip.className = "tr-strip";
   strip.setAttribute("aria-label", "Gold silver rate, share bazaar aur mausam");
-  strip.innerHTML = '<div class="wrap tr-strip-inner"><span class="tr-strip-loading">Sona-Chandi bhav load ho raha hai…</span></div>';
+  // Professional market-bar layout (Moneycontrol / NDTV Profit pattern):
+  // gold accent label on the left, then divided quote cells. Skeleton cells
+  // hold the exact final height so the page never jumps while rates load.
+  var order = ["gold", "silver", "sensex", "nifty", "usd", "weather"];
+  var skeleton = order.map(function () {
+    return '<span class="tr-chip tr-chip-skel" aria-hidden="true">' +
+      '<span class="tr-skel tr-skel-label"></span>' +
+      '<span class="tr-skel tr-skel-value"></span></span>';
+  }).join("");
+  strip.innerHTML = '<div class="wrap tr-strip-inner">' +
+    '<span class="tr-strip-label">Bazaar Live</span>' + skeleton + "</div>";
   if (header && header.parentNode) header.parentNode.insertBefore(strip, header.nextSibling);
   var inner = strip.querySelector(".tr-strip-inner");
   var items = {};
-  var order = ["gold", "silver", "sensex", "nifty", "usd", "weather"];
   function renderStrip() {
-    var html = order.filter(function (k) { return items[k]; })
-      .map(function (k) { return items[k]; }).join('<span class="tr-sep">•</span>');
-    if (html) inner.innerHTML = html;
+    var html = order.map(function (k) {
+      return items[k] || '<span class="tr-chip tr-chip-skel" aria-hidden="true">' +
+        '<span class="tr-skel tr-skel-label"></span>' +
+        '<span class="tr-skel tr-skel-value"></span></span>';
+    }).join("");
+    inner.innerHTML = '<span class="tr-strip-label">Bazaar Live</span>' + html;
   }
-  function chip(label, value, cls) {
-    return '<span class="tr-chip"><strong>' + esc(label) + '</strong> <span class="' + (cls || "") + '">' + esc(value) + "</span></span>";
-  }
-  function pct(v) {
-    if (v == null || isNaN(v)) return "";
-    return (v >= 0 ? " ▲" : " ▼") + Math.abs(v).toFixed(2) + "%";
+  // label: small uppercase caption; value: bold figure; opts: {unit, dot, cls, change}
+  function chip(label, value, opts) {
+    opts = opts || {};
+    var change = "";
+    if (opts.change != null && !isNaN(opts.change)) {
+      var up = opts.change >= 0;
+      change = '<span class="tr-change ' + (up ? "tr-up" : "tr-down") + '">' +
+        (up ? "▲ " : "▼ ") + Math.abs(opts.change).toFixed(2) + "%</span>";
+    }
+    return '<span class="tr-chip' + (opts.cls ? " " + opts.cls : "") + '">' +
+      '<span class="tr-chip-label">' +
+        (opts.dot ? '<span class="tr-dot tr-dot-' + opts.dot + '"></span>' : "") +
+        esc(label) + "</span>" +
+      '<span class="tr-chip-value">' + esc(value) +
+        (opts.unit ? '<span class="tr-unit">' + esc(opts.unit) + "</span>" : "") +
+        change + "</span></span>";
   }
 
   var usdInr = null, goldUsd = null, silverUsd = null;
@@ -73,7 +95,7 @@
     if (!usdInr) return;
     if (goldUsd) {
       var per10g = (goldUsd / 31.1034768) * 10 * usdInr;
-      items.gold = chip("Sona (24K spot)", INR(per10g) + "/10g");
+      items.gold = chip("Sona 24K", INR(per10g), { unit: "/10 gram", dot: "gold", cls: "tr-chip-gold" });
       var card = document.getElementById("tr-gold-24k");
       if (card) {
         document.getElementById("tr-gold-24k").textContent = INR(per10g);
@@ -83,7 +105,7 @@
     }
     if (silverUsd) {
       var perKg = (silverUsd / 31.1034768) * 1000 * usdInr;
-      items.silver = chip("Chandi", INR(perKg) + "/kg");
+      items.silver = chip("Chandi", INR(perKg), { unit: "/kg", dot: "silver", cls: "tr-chip-silver" });
       var sc = document.getElementById("tr-silver-kg");
       if (sc) sc.textContent = INR(perKg);
     }
@@ -92,7 +114,7 @@
   fetch("https://open.er-api.com/v6/latest/USD").then(function (r) { return r.json(); })
     .then(function (d) {
       usdInr = d && d.rates && d.rates.INR;
-      if (usdInr) items.usd = chip("Dollar", "₹" + usdInr.toFixed(2));
+      if (usdInr) items.usd = chip("Dollar (USD)", "₹" + usdInr.toFixed(2), { dot: "market" });
       renderMetals(); renderStrip();
     }).catch(function () {});
   fetch("https://api.gold-api.com/price/XAU").then(function (r) { return r.json(); })
@@ -111,8 +133,8 @@
           chg = ((m.regularMarketPrice - m.chartPreviousClose) / m.chartPreviousClose) * 100;
         }
         items[key] = chip(label,
-          Math.round(m.regularMarketPrice).toLocaleString("en-IN") + pct(chg),
-          chg >= 0 ? "tr-up" : "tr-down");
+          Math.round(m.regularMarketPrice).toLocaleString("en-IN"),
+          { dot: "market", change: chg });
         renderStrip();
       }).catch(function () {});
   }
@@ -128,7 +150,7 @@
         if (!d || !d.current) return;
         var t = Math.round(d.current.temperature_2m);
         var desc = WMO[d.current.weather_code] || "";
-        items.weather = chip("Mausam " + city, t + "°C " + desc);
+        items.weather = chip("Mausam · " + city, t + "°C", { unit: desc });
         renderStrip();
       }).catch(function () {});
   }
@@ -143,15 +165,28 @@
     block.className = "tr-home-widgets";
     block.innerHTML =
       '<div class="tr-card tr-gold-card">' +
-        "<h2>Aaj Ka Sona-Chandi Bhav</h2>" +
-        '<p class="tr-card-date">' + esc(today) + " · Antarrashtriya spot bhav, rupaye mein</p>" +
+        '<div class="tr-gold-head">' +
+          "<h2>Aaj Ka Sona-Chandi Bhav</h2>" +
+          '<p class="tr-card-date">' + esc(today) + " · Antarrashtriya spot bhav, rupaye mein</p>" +
+        "</div>" +
+        '<div class="tr-gold-body">' +
         '<table class="tr-rate-table">' +
-        '<tr><td>Sona 24K (10 gram)</td><td id="tr-gold-24k">…</td></tr>' +
-        '<tr><td>Sona 22K (10 gram)</td><td id="tr-gold-22k">…</td></tr>' +
-        '<tr><td>Sona 18K (10 gram)</td><td id="tr-gold-18k">…</td></tr>' +
-        '<tr><td>Chandi (1 kg)</td><td id="tr-silver-kg">…</td></tr>' +
-        "</table>" +
+        "<thead><tr><th>Dhaatu</th><th>Bhav</th></tr></thead><tbody>" +
+        '<tr><td class="tr-rate-name"><span class="tr-dot tr-dot-gold"></span>Sona 24K' +
+          '<span class="tr-rate-sub">99.9% shudh · 10 gram</span></td>' +
+          '<td class="tr-rate-value" id="tr-gold-24k">…</td></tr>' +
+        '<tr><td class="tr-rate-name"><span class="tr-dot tr-dot-gold"></span>Sona 22K' +
+          '<span class="tr-rate-sub">91.6% shudh · 10 gram</span></td>' +
+          '<td class="tr-rate-value" id="tr-gold-22k">…</td></tr>' +
+        '<tr><td class="tr-rate-name"><span class="tr-dot tr-dot-gold"></span>Sona 18K' +
+          '<span class="tr-rate-sub">75% shudh · 10 gram</span></td>' +
+          '<td class="tr-rate-value" id="tr-gold-18k">…</td></tr>' +
+        '<tr><td class="tr-rate-name"><span class="tr-dot tr-dot-silver"></span>Chandi' +
+          '<span class="tr-rate-sub">999 shudh · 1 kilogram</span></td>' +
+          '<td class="tr-rate-value" id="tr-silver-kg">…</td></tr>' +
+        "</tbody></table>" +
         '<p class="tr-note">Ye sanketik (indicative) bhav hai. Kharidne se pehle apne sheher ke jeweller ka rate zaroor check karein — GST aur making charges alag lagte hain.</p>' +
+        "</div>" +
       "</div>" +
       '<div class="tr-card tr-rashifal-card">' +
         "<h2>Aaj Ka Rashifal</h2>" +

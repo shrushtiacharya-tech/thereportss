@@ -6,6 +6,7 @@
 
 /* ---------- Market strip (Sona-Chandi / Sensex / Nifty / Dollar / Mausam) ---------- */
 .tr-strip{
+  display:flex;align-items:stretch;overflow:hidden;position:relative;
   background:linear-gradient(180deg,#1a1a1a 0%,#101010 100%);
   color:#f5f5f5;
   border-top:1px solid #2c2c2c;
@@ -13,19 +14,21 @@
   box-shadow:0 2px 10px rgba(0,0,0,.18);
   min-height:52px; /* reserved height: no layout jump while rates load */
 }
-.tr-strip-inner{
-  display:flex;align-items:stretch;flex-wrap:nowrap;
-  overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;
-  scroll-snap-type:x proximity;padding:0;
-}
-.tr-strip-inner::-webkit-scrollbar{display:none}
+/* TV-style market ticker: label fixed on the left, rates scroll past it */
+.tr-strip-viewport{flex:1 1 auto;min-width:0;overflow:hidden}
+.tr-strip-track{display:flex;width:max-content;will-change:transform}
+.tr-strip.tr-ready .tr-strip-track{animation:tr-marquee var(--tr-dur,32s) linear infinite}
+.tr-strip:hover .tr-strip-track,.tr-strip:focus-within .tr-strip-track,
+.tr-strip.tr-paused .tr-strip-track{animation-play-state:paused}
+.tr-strip-group{display:flex;align-items:stretch;flex:0 0 auto}
+@keyframes tr-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 /* Left accent label, like the red "Breaking News" label above it */
 .tr-strip-label{
   flex:0 0 auto;display:flex;align-items:center;gap:.45rem;
   background:linear-gradient(180deg,#d4af37,#b8860b);color:#141414;
   font:800 .72rem/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   letter-spacing:.14em;text-transform:uppercase;
-  padding:0 .9rem;white-space:nowrap;scroll-snap-align:start;
+  padding:0 .9rem;white-space:nowrap;position:relative;z-index:2;box-shadow:6px 0 12px rgba(0,0,0,.45);
 }
 .tr-strip-label::before{
   content:"";width:7px;height:7px;border-radius:50%;background:#9c1c1c;
@@ -34,8 +37,8 @@
 @keyframes tr-pulse{0%,100%{opacity:1}50%{opacity:.45}}
 /* Each quote is its own cell with a hairline divider, Moneycontrol-style */
 .tr-chip{
-  flex:1 0 auto;display:flex;flex-direction:column;justify-content:center;gap:2px;
-  padding:.42rem 1.05rem;white-space:nowrap;scroll-snap-align:start;
+  flex:0 0 auto;display:flex;flex-direction:column;justify-content:center;gap:2px;
+  padding:.42rem 1.05rem;white-space:nowrap;
   border-left:1px solid rgba(255,255,255,.13);
   animation:tr-fadein .45s ease both;
 }
@@ -74,7 +77,22 @@
 @keyframes tr-shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
 @media (prefers-reduced-motion:reduce){
   .tr-strip-label::before,.tr-chip,.tr-chip-skel .tr-skel{animation:none}
+  .tr-strip.tr-ready .tr-strip-track,.ticker .tr-ticker-track{animation:none}
+  .tr-strip-viewport,.ticker .items{overflow-x:auto}
+  .ticker .label{animation:none}
 }
+
+/* ---------- Breaking News band: TV-style flashing label + scrolling headlines ---------- */
+.ticker{overflow:hidden}
+.ticker .label{position:relative;z-index:2;box-shadow:6px 0 12px rgba(0,0,0,.18);
+  animation:tr-breaking-flash 1.6s ease-in-out infinite}
+@keyframes tr-breaking-flash{0%,100%{filter:brightness(1)}50%{filter:brightness(1.45)}}
+.ticker .items{overflow:hidden;flex:1 1 auto;min-width:0;padding:0;gap:0}
+.tr-ticker-track{display:flex;flex:0 0 auto;width:max-content;will-change:transform;
+  animation:tr-marquee var(--tr-ticker-dur,45s) linear infinite}
+.ticker:hover .tr-ticker-track,.ticker:focus-within .tr-ticker-track,
+.ticker.tr-paused .tr-ticker-track{animation-play-state:paused}
+.tr-ticker-group{display:flex;align-items:center;gap:34px;padding:8px 34px 8px 16px;flex:0 0 auto}
 
 /* ---------- Shared widget pieces ---------- */
 .tr-theme-btn{margin-left:auto;background:transparent;border:1px solid currentColor;color:inherit;border-radius:999px;padding:.12rem .6rem;font-size:.78rem;cursor:pointer}
@@ -141,8 +159,7 @@ html.tr-dark header,html.tr-dark footer{background:#121212}
   .tr-chip{flex:0 0 auto;padding:.4rem .85rem}
   .tr-chip-value{font-size:.95rem}
   /* soft fade at the right edge hints the strip scrolls sideways */
-  .tr-strip{position:relative}
-  .tr-strip::after{content:"";position:absolute;top:0;right:0;bottom:0;width:34px;
+  .tr-strip::after{content:"";position:absolute;top:0;right:0;bottom:0;width:34px;z-index:1;
     background:linear-gradient(90deg,transparent,rgba(16,16,16,.92));pointer-events:none}
   .tr-home-widgets{grid-template-columns:1fr}
 }

@@ -1,1 +1,15 @@
-{"description":"The Reports — AI-assisted news portal for thereports.co.in. Static front end, approval-gated publishing.","engines":{"node":">=18"},"name":"thereports-portal","private":true,"scripts":{"build":"node scripts/build.mjs","preview":"python3 -m http.server 8000 --directory dist"},"type":"module","version":"1.0.0"}
+{
+  "name": "thereports-portal",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The Reports — AI-assisted news portal for thereports.co.in. Static front end, approval-gated publishing.",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "preview": "python3 -m http.server 8000 --directory dist"
+  },
+  "dependencies": {
+    "@vercel/og": "^1.4.0"
+  }
+}

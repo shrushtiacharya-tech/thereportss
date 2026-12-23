@@ -1,0 +1,119 @@
+// The Reports — article page with server-injected share preview tags.
+//
+// article.html is client-rendered from Supabase, so link crawlers
+// (WhatsApp, Facebook, X, Telegram…) used to see only the static
+// generic tags: every shared article showed the The Reports logo and
+// "Article | The Reports". A vercel.json rewrite sends
+// /article.html?id=<slug> here; this function fetches the static
+// article.html shell (with ?ograw=1 so the rewrite does not loop),
+// looks the story up, and injects that article's own headline,
+// summary and image into the Open Graph / Twitter tags before
+// serving the same page. Readers get the identical page; only the
+// <head> preview tags are now correct before any JavaScript runs.
+//
+// Image rule (editor photo policy, 2026-12-21): the editor's own
+// uploaded photo when the article has one, otherwise a generated
+// headline graphic from /api/og-image. Never a stock/pipeline photo.
+//
+// On any failure the unmodified shell is served, so the article page
+// itself can never break because of this function.
+
+import { fetchStory, SITE } from "./_story.js";
+
+export const config = { maxDuration: 30 };
+
+function esc(s) {
+  return String(s || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function setMeta(html, attr, key, value) {
+  const re = new RegExp(
+    '(<meta\\s+' + attr + '="' + key.replace(/[:]/g, "\\:") +
+    '"\\s+content=")[^"]*(")', "i");
+  if (re.test(html)) return html.replace(re, "$1" + esc(value) + "$2");
+  return html.replace("</head>",
+    '<meta ' + attr + '="' + key + '" content="' + esc(value) + '">\n</head>');
+}
+
+function dropMeta(html, attr, key) {
+  const re = new RegExp(
+    '<meta\\s+' + attr + '="' + key.replace(/[:]/g, "\\:") +
+    '"\\s+content="[^"]*">\\s*', "i");
+  return html.replace(re, "");
+}
+
+export default async function handler(req, res) {
+  const slug = String((req.query && req.query.id) || "").trim();
+  let shell = "";
+  try {
+    const r = await fetch(SITE + "/article.html?ograw=1");
+    if (r.ok) shell = await r.text();
+  } catch { /* fall through to redirect below */ }
+
+  if (!shell) {
+    res.writeHead(302, {
+      Location: "/article.html?ograw=1" +
+        (slug ? "&id=" + encodeURIComponent(slug) : ""),
+    });
+    res.end();
+    return;
+  }
+
+  let html = shell;
+  const story = slug ? await fetchStory(slug) : null;
+  if (story) {
+    const canonical = SITE + "/article.html?id=" + encodeURIComponent(story.slug);
+    const title = story.headline + " | The Reports";
+    const description = String(story.summary || "").slice(0, 300) ||
+      "A report from The Reports newsroom.";
+    const image = story.image ||
+      SITE + "/api/og-image?slug=" + encodeURIComponent(story.slug);
+
+    html = html.replace(/<title>[^<]*<\/title>/i,
+      "<title>" + esc(title) + "</title>");
+    html = html.replace(
+      /(<link\s+rel="canonical"\s+href=")[^"]*(")/i, "$1" + canonical + "$2");
+    html = setMeta(html, "name", "description", description);
+    html = setMeta(html, "property", "og:title", story.headline);
+    html = setMeta(html, "property", "og:description", description);
+    html = setMeta(html, "property", "og:url", canonical);
+    html = setMeta(html, "property", "og:image", image);
+    html = setMeta(html, "property", "og:image:alt",
+      story.imageCaption || story.headline);
+    if (story.image) {
+      // Uploaded photo dimensions are unknown; wrong width/height
+      // tags make some crawlers crop or reject the preview.
+      html = dropMeta(html, "property", "og:image:width");
+      html = dropMeta(html, "property", "og:image:height");
+    } else {
+      html = setMeta(html, "property", "og:image:width", "1200");
+      html = setMeta(html, "property", "og:image:height", "630");
+    }
+    if (story.publishedAt) {
+      html = setMeta(html, "property", "article:published_time", story.publishedAt);
+    }
+    if (story.updatedAt) {
+      html = setMeta(html, "property", "article:modified_time", story.updatedAt);
+    }
+    if (story.category) {
+      html = setMeta(html, "property", "article:section", story.category);
+    }
+    html = setMeta(html, "name", "twitter:card", "summary_large_image");
+    html = setMeta(html, "name", "twitter:title", story.headline);
+    html = setMeta(html, "name", "twitter:description", description);
+    html = setMeta(html, "name", "twitter:image", image);
+  }
+
+  res.writeHead(200, {
+    "Content-Type": "text/html; charset=utf-8",
+    // Short CDN cache: share previews stay fresh after an edit,
+    // while repeat views do not re-run the function every time.
+    // The article body itself is still fetched live by the page JS.
+    "Cache-Control": "public, s-maxage=300, stale-while-revalidate=86400",
+  });
+  res.end(html);
+}

@@ -30,6 +30,27 @@
   "functions": {
     "api/poll-news.js": {
       "maxDuration": 60
+    },
+    "api/article.js": {
+      "maxDuration": 30
     }
-  }
+  },
+  "rewrites": [
+    {
+      "source": "/article.html",
+      "has": [
+        {
+          "type": "query",
+          "key": "id"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "ograw"
+        }
+      ],
+      "destination": "/api/article"
+    }
+  ]
 }

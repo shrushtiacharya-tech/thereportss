@@ -5,7 +5,8 @@
 // generic tags: every shared article showed the The Reports logo and
 // "Article | The Reports". A vercel.json rewrite sends
 // /article.html?id=<slug> here; this function fetches the static
-// article.html shell (with ?ograw=1 so the rewrite does not loop),
+// shell (deployed as article-shell.html so the rewrite is not
+// bypassed by an existing dist/article.html file),
 // looks the story up, and injects that article's own headline,
 // summary and image into the Open Graph / Twitter tags before
 // serving the same page. Readers get the identical page; only the
@@ -50,13 +51,13 @@ export default async function handler(req, res) {
   const slug = String((req.query && req.query.id) || "").trim();
   let shell = "";
   try {
-    const r = await fetch(SITE + "/article.html?ograw=1");
+    const r = await fetch(SITE + "/article-shell.html");
     if (r.ok) shell = await r.text();
   } catch { /* fall through to redirect below */ }
 
   if (!shell) {
     res.writeHead(302, {
-      Location: "/article.html?ograw=1" +
+      Location: "/article-shell.html?x=1" +
         (slug ? "&id=" + encodeURIComponent(slug) : ""),
     });
     res.end();

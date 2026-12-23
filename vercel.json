@@ -41,13 +41,11 @@
           "key": "id"
         }
       ],
-      "missing": [
-        {
-          "type": "query",
-          "key": "ograw"
-        }
-      ],
       "destination": "/api/article"
+    },
+    {
+      "source": "/article.html",
+      "destination": "/article-shell.html"
     }
   ]
 }

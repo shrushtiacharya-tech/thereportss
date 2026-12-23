@@ -9,9 +9,15 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
 
+// article.html is deliberately NOT copied as dist/article.html:
+// Vercel serves an existing static file before applying rewrites,
+// which bypassed the /article.html?id=<slug> -> /api/article rewrite
+// that injects per-article share-preview (OG) tags. The shell is
+// deployed as article-shell.html instead; vercel.json rewrites
+// /article.html (with id) to the function and bare /article.html
+// to the shell, so public URLs are unchanged.
 const files = [
   "index.html",
-  "article.html",
   "search.html",
   "section.html",
   "admin.html",
@@ -36,6 +42,7 @@ for (const file of files) {
   if (!existsSync(src)) throw new Error(`Missing required site file: ${file}`);
   await cp(src, path.join(dist, file));
 }
+await cp(path.join(root, "article.html"), path.join(dist, "article-shell.html"));
 for (const dir of dirs) {
   await cp(path.join(root, dir), path.join(dist, dir), { recursive: true });
 }

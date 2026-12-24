@@ -134,8 +134,10 @@
     var isMp = section === "Madhya Pradesh";
     if (brand) {
       document.title = isMp
-        ? brand.brand + " — Latest MP News Today: Indore, Bhopal & Madhya Pradesh | The Reports"
-        : brand.brand + " — Latest " + section + " News Today | The Reports";
+        ? "MP Reports — Latest MP & Indore News | The Reports"
+        : section === "Entertainment"
+          ? "Entertainment Reports — Latest News | The Reports"
+          : brand.brand + " — Latest " + section + " News | The Reports";
       head.textContent = brand.brand;
       /* Keep The Reports parent masthead on section fronts; the section
          brand is the page heading below it, not a replacement masthead. */

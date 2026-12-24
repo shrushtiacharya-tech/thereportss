@@ -45,6 +45,25 @@
     topBtn.classList.toggle("show", window.scrollY > 600);
   }, { passive: true });
 
+  /* ---------- Empty ad slots (desktop) ---------- */
+  /* Give Adsterra time to fill each placement, then collapse a desktop
+     slot that is still only its label/placeholder. Filled units — iframe,
+     image, link or native content — are never touched. */
+  if (window.matchMedia && window.matchMedia("(min-width: 901px)").matches) {
+    setTimeout(function () {
+      document.querySelectorAll(".ad-slot").forEach(function (slot) {
+        if (slot.querySelector("iframe, img, a, ins")) return;
+        var clone = slot.cloneNode(true);
+        clone.querySelectorAll(".ad-label, script").forEach(function (el) { el.remove(); });
+        var text = (clone.textContent || "").trim();
+        var hasContent = Array.prototype.some.call(clone.children, function (el) {
+          return (el.textContent || "").trim() && !/your ad here/i.test(el.textContent);
+        });
+        if (!hasContent || /your ad here/i.test(text)) slot.style.display = "none";
+      });
+    }, 10000);
+  }
+
   /* ---------- Market + weather strip ---------- */
   var header = document.querySelector("header");
   var strip = document.createElement("div");

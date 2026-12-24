@@ -16,17 +16,29 @@
 
   function articleUrl(story) { return "article.html?id=" + encodeURIComponent(story.slug || story.id); }
 
-  /* "19 Dec 2026, 8:40 pm IST" — always IST, wherever the reader is. */
+  /* Fresh stories read as "x mins ago"; older stories keep the full
+     IST date/time. The full IST time stays in the title either way. */
   function stamp(s) {
     var iso = s.publishedAt || s.updatedAt || "";
     var d = new Date(iso);
     if (isNaN(d)) return "";
-    var text = d.toLocaleString("en-IN", {
+    var full = d.toLocaleString("en-IN", {
       day: "numeric", month: "short", year: "numeric",
       hour: "numeric", minute: "2-digit", hour12: true,
       timeZone: "Asia/Kolkata"
     }) + " IST";
-    return '<p class="timestamp"><time datetime="' + esc(iso) + '">' + esc(text) + "</time></p>";
+    var ageMs = Date.now() - d.getTime();
+    var text = full;
+    if (ageMs >= 0 && ageMs < 60 * 1000) text = "Just now";
+    else if (ageMs >= 0 && ageMs < 60 * 60 * 1000) {
+      var mins = Math.max(1, Math.floor(ageMs / 60000));
+      text = mins + (mins === 1 ? " min ago" : " mins ago");
+    } else if (ageMs >= 0 && ageMs < 24 * 60 * 60 * 1000) {
+      var hours = Math.floor(ageMs / 3600000);
+      text = hours + (hours === 1 ? " hour ago" : " hours ago");
+    }
+    return '<p class="timestamp"><time datetime="' + esc(iso) + '" title="' +
+      esc(full) + '">' + esc(text) + "</time></p>";
   }
   function stampInline(s) {
     var iso = s.publishedAt || s.updatedAt || "";
@@ -48,16 +60,22 @@
   function render(all, fresh) {
     all = TR.dedupeStories ? TR.dedupeStories(all) : all;
     var used = {};
-    function take(list) {
-      return list.filter(function (s) {
+    /* Reserve only the stories a block actually shows, so Latest News,
+       the lead/secondary column, Top Stories and section blocks can
+       each draw a different selection instead of repeating one another. */
+    function take(list, count) {
+      var out = [];
+      for (var i = 0; i < list.length && out.length < count; i++) {
+        var s = list[i];
         var key = s.slug || s.id;
-        if (used[key]) return false;
+        if (used[key]) continue;
         used[key] = true;
-        return true;
-      });
+        out.push(s);
+      }
+      return out;
     }
 
-    var freshCards = take((fresh || []).slice(0, 4));
+    var freshCards = take(fresh || [], 4);
     var pubSection = document.getElementById("published-section");
     if (pubSection) {
       pubSection.hidden = !freshCards.length;
@@ -73,7 +91,7 @@
       }).join("");
     }
 
-    var front = take(all).slice(0, 5);
+    var front = take(all, 5);
     var lead = front[0];
     var leadEl = document.getElementById("lead-story");
     if (leadEl && lead) {
@@ -97,7 +115,7 @@
 
     var topStories = document.getElementById("most-read");
     if (topStories) {
-      topStories.innerHTML = all.slice(0, 5).map(function (s) {
+      topStories.innerHTML = take(all, 5).map(function (s) {
         return '<li><div><a href="' + articleUrl(s) + '">' + esc(s.headline) + "</a>" +
           stamp(s) + "</div></li>";
       }).join("");
@@ -106,8 +124,7 @@
     TR.sections.forEach(function (section) {
       var el = document.getElementById("section-" + section.toLowerCase().replace(/\s+/g, "-"));
       if (!el) return;
-      var inSection = take(all.filter(function (s) { return s.category === section; }))
-        .slice(0, 4);
+      var inSection = take(all.filter(function (s) { return s.category === section; }), 4);
       var block = el.closest ? el.closest(".section-block") : null;
       if (!inSection.length) {
         if (block) block.hidden = true;

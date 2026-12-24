@@ -137,10 +137,8 @@
         ? brand.brand + " — Latest MP News Today: Indore, Bhopal & Madhya Pradesh | The Reports"
         : brand.brand + " — Latest " + section + " News Today | The Reports";
       head.textContent = brand.brand;
-      var mast = document.querySelector(".masthead h1 a");
-      if (mast) mast.textContent = brand.brand;
-      var tag = document.querySelector(".masthead .tagline");
-      if (tag) tag.textContent = brand.tagline;
+      /* Keep The Reports parent masthead on section fronts; the section
+         brand is the page heading below it, not a replacement masthead. */
       var desc = isMp
         ? brand.tagline + ". Latest Madhya Pradesh, Indore and Bhopal news, editor-approved."
         : brand.tagline + ". Latest " + section.toLowerCase() + " news today: breaking headlines and editor-approved stories.";

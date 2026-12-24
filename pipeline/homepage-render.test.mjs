@@ -108,12 +108,12 @@ test("sources normalise from strings and variant objects", () => {
   );
 });
 
-test("all pages cache-bust local assets at v32", () => {
+test("all pages cache-bust local assets at v33", () => {
   for (const page of ["index.html", "article.html", "admin.html", "about.html",
                       "contact.html", "corrections.html", "privacy.html", "search.html", "section.html"]) {
     const refs = read(page).match(/assets\/(?:css|js)\/[A-Za-z0-9_.-]+\.(?:css|js)(?:\?v=\d+)?/g) || [];
     assert.ok(refs.length, page + " has local assets");
-    for (const ref of refs) assert.ok(ref.endsWith("?v=32"), page + ": " + ref);
+    for (const ref of refs) assert.ok(ref.endsWith("?v=33"), page + ": " + ref);
   }
 });
 
@@ -416,7 +416,7 @@ test("no visible AI branding on public pages; Editorial Policy naming", () => {
 test("Hindi/English translate toggle on public pages only", () => {
   for (const page of ["index.html", "article.html", "about.html", "contact.html",
                       "corrections.html", "privacy.html", "search.html", "section.html"]) {
-    assert.ok(read(page).includes("assets/js/translate.js?v=32"), page + " translate toggle");
+    assert.ok(read(page).includes("assets/js/translate.js?v=33"), page + " translate toggle");
   }
   assert.ok(!read("admin.html").includes("translate.js"), "admin excluded from translate");
   const js = read("assets/js/translate.js");
@@ -456,4 +456,34 @@ test("Adsterra banner/native ads on public pages, never admin", () => {
   assert.ok(read("assets/js/article.js").includes("ad-native-slot"),
     "mid-article native slot");
   assert.ok(!read("admin.html").includes("bauval.org"), "no ads on admin");
+});
+
+
+test("desktop layout: wide-only CSS, distinct homepage blocks, parent masthead", async () => {
+  const css = read("assets/css/desktop.css");
+  assert.ok(css.includes("@media (min-width: 901px)"), "desktop rules are wide-screen only");
+  for (const page of ["index.html", "section.html", "article.html", "search.html"]) {
+    const html = read(page);
+    assert.ok(html.includes("assets/css/desktop.css?v=33"), page + " loads desktop.css");
+    assert.ok(html.indexOf("widgets.css?v=33") < html.indexOf("desktop.css?v=33"),
+      page + " desktop.css loads after widgets.css");
+  }
+  const browse = read("assets/js/browse.js");
+  assert.ok(!browse.includes('mast.textContent = brand.brand'),
+    "section fronts keep The Reports masthead");
+  assert.ok(browse.includes("head.textContent = brand.brand"),
+    "section brand remains the page heading");
+
+  const { elements } = loadPortal([vantaraRow]);
+  await new Promise((r) => setTimeout(r, 20));
+  const latest = elements["published-cards"].innerHTML;
+  const lead = elements["lead-story"].innerHTML;
+  const secondary = elements["secondary-stories"].innerHTML;
+  const top = elements["most-read"].innerHTML;
+  const slugsIn = (html) => [...html.matchAll(/article\.html\?id=([^"&]+)/g)].map((m) => decodeURIComponent(m[1]));
+  const blocks = [slugsIn(latest), slugsIn(lead), slugsIn(secondary), slugsIn(top)];
+  const shown = blocks.flat();
+  assert.equal(new Set(shown).size, shown.length,
+    "Latest, lead, secondary and Top Stories do not repeat a story");
+  assert.ok(blocks[3].length > 0, "Top Stories has its own selection");
 });

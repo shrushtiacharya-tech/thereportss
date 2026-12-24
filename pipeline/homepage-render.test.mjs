@@ -113,7 +113,7 @@ test("all pages cache-bust local assets at v35", () => {
                       "contact.html", "corrections.html", "privacy.html", "search.html", "section.html"]) {
     const refs = read(page).match(/assets\/(?:css|js)\/[A-Za-z0-9_.-]+\.(?:css|js)(?:\?v=\d+)?/g) || [];
     assert.ok(refs.length, page + " has local assets");
-    for (const ref of refs) assert.ok(ref.endsWith("?v=35"), page + ": " + ref);
+    for (const ref of refs) assert.ok(ref.endsWith("?v=36"), page + ": " + ref);
   }
 });
 
@@ -416,7 +416,7 @@ test("no visible AI branding on public pages; Editorial Policy naming", () => {
 test("Hindi/English translate toggle on public pages only", () => {
   for (const page of ["index.html", "article.html", "about.html", "contact.html",
                       "corrections.html", "privacy.html", "search.html", "section.html"]) {
-    assert.ok(read(page).includes("assets/js/translate.js?v=35"), page + " translate toggle");
+    assert.ok(read(page).includes("assets/js/translate.js?v=36"), page + " translate toggle");
   }
   assert.ok(!read("admin.html").includes("translate.js"), "admin excluded from translate");
   const js = read("assets/js/translate.js");
@@ -464,8 +464,8 @@ test("desktop layout: wide-only CSS, distinct homepage blocks, parent masthead",
   assert.ok(css.includes("@media (min-width: 901px)"), "desktop rules are wide-screen only");
   for (const page of ["index.html", "section.html", "article.html", "search.html"]) {
     const html = read(page);
-    assert.ok(html.includes("assets/css/desktop.css?v=35"), page + " loads desktop.css");
-    assert.ok(html.indexOf("widgets.css?v=35") < html.indexOf("desktop.css?v=35"),
+    assert.ok(html.includes("assets/css/desktop.css?v=36"), page + " loads desktop.css");
+    assert.ok(html.indexOf("widgets.css?v=36") < html.indexOf("desktop.css?v=36"),
       page + " desktop.css loads after widgets.css");
   }
   const browse = read("assets/js/browse.js");

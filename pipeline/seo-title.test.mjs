@@ -38,14 +38,26 @@ test("sameAs lists only the verified Instagram and X profiles", () => {
   }
 });
 
-test("public footers link Instagram/X with rel=me; admin does not", () => {
+test("public footers highlight a Connect with us block; admin does not", () => {
   for (const page of ["index.html", "section.html", "article.html", "search.html",
     "about.html", "contact.html", "corrections.html", "privacy.html"]) {
     const html = read(page);
-    assert.match(html, /href="https:\/\/www\.instagram\.com\/thereports\.co\.in\/" rel="me noopener"/, page);
-    assert.match(html, /href="https:\/\/x\.com\/TheReportsIndia" rel="me noopener"/, page);
+    // Highlighted connect band with exact phrase, handles and URLs.
+    assert.match(html, /class="connect-band"/, page);
+    assert.match(html, /Connect with us on Instagram and X/, page);
+    assert.match(html, /class="connect-btn" href="https:\/\/www\.instagram\.com\/thereports\.co\.in\/" rel="me noopener" target="_blank">/, page);
+    assert.match(html, /class="connect-btn" href="https:\/\/x\.com\/TheReportsIndia" rel="me noopener" target="_blank">/, page);
+    assert.match(html, /@thereports\.co\.in/, page);
+    assert.match(html, /@TheReportsIndia/, page);
+    // Plain links removed from the Editorial column (no duplication):
+    // each profile URL appears exactly once in the footer.
+    const footer = html.slice(html.indexOf("<footer>"));
+    assert.equal(footer.split("instagram.com/thereports.co.in").length - 1, 1, page);
+    assert.equal(footer.split("x.com/TheReportsIndia").length - 1, 1, page);
+    const editorial = footer.slice(footer.indexOf("<h4>Editorial</h4>"), footer.indexOf("connect-band"));
+    assert.doesNotMatch(editorial, /instagram\.com|x\.com/, page);
   }
-  assert.doesNotMatch(read("admin.html"), /instagram\.com\/thereports/);
+  assert.doesNotMatch(read("admin.html"), /connect-band|instagram\.com\/thereports/);
 });
 
 test("section titles stay within 60 chars", () => {

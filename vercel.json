@@ -64,6 +64,17 @@
   ],
   "redirects": [
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "thereports.co.in"
+        }
+      ],
+      "destination": "https://www.thereports.co.in/",
+      "permanent": true
+    },
+    {
       "source": "/:path*",
       "has": [
         {

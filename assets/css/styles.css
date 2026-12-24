@@ -196,21 +196,12 @@ footer li a{display:inline-block;padding:7px 0}
 .ticker-time{color:var(--accent);font-weight:700;font-size:12px;white-space:nowrap}
 footer .editor-login{font-size:12.5px;color:var(--muted)}
 
-/* Connect with us: highlighted social band above the copyright line */
-.connect-band{border-top:1px solid var(--rule);background:var(--accent-soft);color:var(--ink)}
-footer .connect-inner{display:flex;align-items:center;justify-content:space-between;gap:14px 22px;flex-wrap:wrap;padding-top:18px;padding-bottom:18px}
-.connect-title{font-family:var(--serif);font-size:20px;font-weight:700;margin:0;color:var(--ink)}
-.connect-links{display:flex;gap:12px;flex-wrap:wrap}
-.connect-btn{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:10px 18px;border:2px solid var(--rule-dark);border-radius:999px;background:var(--paper);color:var(--ink);font:600 14.5px var(--sans);box-shadow:2px 2px 0 var(--rule-dark)}
-.connect-btn svg{flex:0 0 auto;color:var(--accent)}
-.connect-btn strong{font-weight:800}
-.connect-btn:hover{background:var(--ink);color:#fff;text-decoration:none}
-.connect-btn:hover svg{color:#fff}
-@media(max-width:720px){
-  footer .connect-inner{flex-direction:column;align-items:stretch;text-align:center}
-  .connect-links{flex-direction:column}
-  .connect-btn{justify-content:center;width:100%}
-}
+/* Footer social row (The Hindu pattern): icon-only monochrome
+   glyphs on white rounded-square tiles, footer bottom above copyright */
+footer .footer-social .social-inner{display:flex;align-items:center;justify-content:flex-start;gap:10px;padding-top:4px;padding-bottom:18px}
+.social-tile{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border:1px solid var(--rule);border-radius:8px;background:#fff;color:#141414}
+.social-tile:hover{border-color:#141414;text-decoration:none}
+.social-tile:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 /* Search, section fronts, share */
 .mainnav a.nav-search{margin-left:auto;color:var(--accent)}

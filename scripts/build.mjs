@@ -9,6 +9,12 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
 
+// sitemap.xml / news-sitemap.xml are deliberately NOT copied either:
+// vercel.json rewrites them to api/sitemap.js / api/news-sitemap.js,
+// which build the XML from the live published-stories table. The
+// static XML files in the repo froze at launch-day stories, so
+// Google never saw newer news in the sitemap.
+//
 // article.html is deliberately NOT copied as dist/article.html:
 // Vercel serves an existing static file before applying rewrites,
 // which bypassed the /article.html?id=<slug> -> /api/article rewrite
@@ -26,8 +32,6 @@ const files = [
   "contact.html",
   "corrections.html",
   "robots.txt",
-  "sitemap.xml",
-  "news-sitemap.xml",
   "manifest.webmanifest",
   "logo.svg",
   "favicon.svg",

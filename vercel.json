@@ -30,9 +30,23 @@
   "functions": {
     "api/poll-news.js": {
       "maxDuration": 60
+    },
+    "api/sitemap.js": {
+      "maxDuration": 30
+    },
+    "api/news-sitemap.js": {
+      "maxDuration": 30
     }
   },
   "rewrites": [
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/sitemap"
+    },
+    {
+      "source": "/news-sitemap.xml",
+      "destination": "/api/news-sitemap"
+    },
     {
       "source": "/article.html",
       "has": [
@@ -46,6 +60,169 @@
     {
       "source": "/article.html",
       "destination": "/article-shell.html"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "thereports.co.in"
+        }
+      ],
+      "destination": "https://www.thereports.co.in/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/category/india",
+      "destination": "/section.html?section=India",
+      "permanent": true
+    },
+    {
+      "source": "/category/india/",
+      "destination": "/section.html?section=India",
+      "permanent": true
+    },
+    {
+      "source": "/category/world",
+      "destination": "/section.html?section=World",
+      "permanent": true
+    },
+    {
+      "source": "/category/world/",
+      "destination": "/section.html?section=World",
+      "permanent": true
+    },
+    {
+      "source": "/category/business",
+      "destination": "/section.html?section=Business",
+      "permanent": true
+    },
+    {
+      "source": "/category/business/",
+      "destination": "/section.html?section=Business",
+      "permanent": true
+    },
+    {
+      "source": "/category/technology",
+      "destination": "/section.html?section=Technology",
+      "permanent": true
+    },
+    {
+      "source": "/category/technology/",
+      "destination": "/section.html?section=Technology",
+      "permanent": true
+    },
+    {
+      "source": "/category/tech",
+      "destination": "/section.html?section=Technology",
+      "permanent": true
+    },
+    {
+      "source": "/category/tech/",
+      "destination": "/section.html?section=Technology",
+      "permanent": true
+    },
+    {
+      "source": "/category/sports",
+      "destination": "/section.html?section=Sports",
+      "permanent": true
+    },
+    {
+      "source": "/category/sports/",
+      "destination": "/section.html?section=Sports",
+      "permanent": true
+    },
+    {
+      "source": "/category/entertainment",
+      "destination": "/section.html?section=Entertainment",
+      "permanent": true
+    },
+    {
+      "source": "/category/entertainment/",
+      "destination": "/section.html?section=Entertainment",
+      "permanent": true
+    },
+    {
+      "source": "/category/politics",
+      "destination": "/section.html?section=Politics",
+      "permanent": true
+    },
+    {
+      "source": "/category/politics/",
+      "destination": "/section.html?section=Politics",
+      "permanent": true
+    },
+    {
+      "source": "/category/political",
+      "destination": "/section.html?section=Politics",
+      "permanent": true
+    },
+    {
+      "source": "/category/political/",
+      "destination": "/section.html?section=Politics",
+      "permanent": true
+    },
+    {
+      "source": "/category/madhya-pradesh",
+      "destination": "/section.html?section=Madhya%20Pradesh",
+      "permanent": true
+    },
+    {
+      "source": "/category/madhya-pradesh/",
+      "destination": "/section.html?section=Madhya%20Pradesh",
+      "permanent": true
+    },
+    {
+      "source": "/category/mp",
+      "destination": "/section.html?section=Madhya%20Pradesh",
+      "permanent": true
+    },
+    {
+      "source": "/category/mp/",
+      "destination": "/section.html?section=Madhya%20Pradesh",
+      "permanent": true
+    },
+    {
+      "source": "/category/opinion",
+      "destination": "/section.html?section=Opinion",
+      "permanent": true
+    },
+    {
+      "source": "/category/opinion/",
+      "destination": "/section.html?section=Opinion",
+      "permanent": true
+    },
+    {
+      "source": "/category/lifestyle",
+      "destination": "/section.html?section=Opinion",
+      "permanent": true
+    },
+    {
+      "source": "/category/lifestyle/",
+      "destination": "/section.html?section=Opinion",
+      "permanent": true
+    },
+    {
+      "source": "/category",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/category/",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/category/:slug",
+      "destination": "/search.html?q=:slug",
+      "permanent": true
+    },
+    {
+      "source": "/category/:slug/",
+      "destination": "/search.html?q=:slug",
+      "permanent": true
     }
   ]
 }

@@ -107,6 +107,45 @@ export default async function handler(req, res) {
     html = setMeta(html, "name", "twitter:title", story.headline);
     html = setMeta(html, "name", "twitter:description", description);
     html = setMeta(html, "name", "twitter:image", image);
+    html = setMeta(html, "property", "og:site_name", "The Reports");
+    html = setMeta(html, "property", "og:type", "article");
+
+    // Real NewsArticle structured data on the server: the shell
+    // ships a generic placeholder ("Article headline", launch date)
+    // that page JS later replaces, but search crawlers may read the
+    // raw HTML, so inject this story's own data here.
+    const jsonLd = {
+      "@context": "https://schema.org",
+      "@type": "NewsArticle",
+      headline: story.headline,
+      description,
+      url: canonical,
+      mainEntityOfPage: { "@type": "WebPage", "@id": canonical },
+      datePublished: story.publishedAt || undefined,
+      dateModified: story.updatedAt || story.publishedAt || undefined,
+      author: { "@type": "Organization", name: story.author || "The Reports Desk" },
+      publisher: {
+        "@type": "NewsMediaOrganization",
+        name: "The Reports",
+        url: SITE + "/",
+        logo: { "@type": "ImageObject", url: SITE + "/logo.png" },
+      },
+      image: [image],
+      articleSection: story.category || undefined,
+      inLanguage: "en-IN",
+    };
+    const jsonLdTag =
+      '<script type="application/ld+json" id="newsarticle-jsonld">\n' +
+      JSON.stringify(jsonLd, null, 2).replace(/</g, "\\u003c") +
+      "\n</script>";
+    if (/<script type="application\/ld\+json" id="newsarticle-jsonld">[\s\S]*?<\/script>/i.test(html)) {
+      html = html.replace(
+        /<script type="application\/ld\+json" id="newsarticle-jsonld">[\s\S]*?<\/script>/i,
+        jsonLdTag
+      );
+    } else {
+      html = html.replace("</head>", jsonLdTag + "\n</head>");
+    }
   }
 
   res.writeHead(200, {

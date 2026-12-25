@@ -737,14 +737,22 @@
     return storyPhoto(story) ? String((story && (story.imageCaption || story.image_caption)) || "").trim() : "";
   }
   function dbPhoto(story) { return storyPhoto(story); }
+  /* Existing uploads display resized via free weserv image proxy
+     (Supabase transforms are paid); original stays in storage and is
+     the onerror fallback + share image. New uploads are compressed
+     in admin before upload. */
+  function displayPhoto(url, width) {
+    return "https://images.weserv.nl/?url=" + encodeURIComponent(url.replace(/^https:\/\//, "")) +
+      "&w=" + width + "&q=75&output=webp";
+  }
   function photoFigure(story, cls, eager) {
     var url = storyPhoto(story);
     if (!url) return "";
     var caption = storyPhotoCaption(story);
     return '<figure class="story-photo ' + esc(cls || "") + '">' +
-      '<img src="' + esc(url) + '" alt="' + esc(story.headline || "Story photo") + '"' +
-      (eager ? ' loading="eager"' : ' loading="lazy"') +
-      ' onerror="this.closest(\'figure\').remove()">' +
+      '<img src="' + esc(displayPhoto(url, eager ? 1200 : 800)) + '" alt="' + esc(story.headline || "Story photo") + '"' +
+      (eager ? ' loading="eager" fetchpriority="high"' : ' loading="lazy" fetchpriority="low"') + ' decoding="async" width="1200" height="675"' +
+      ' onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src=\'' + esc(url) + '\';}else{this.closest(\'figure\').remove();}">' +
       (caption ? "<figcaption>" + esc(caption) + "</figcaption>" : "") + "</figure>";
   }
 

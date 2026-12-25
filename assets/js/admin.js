@@ -134,6 +134,7 @@
       (current ? '<img src="' + esc(current) + '" alt="Current story photo">' :
         '<span class="photo-none">No photo</span>') + "</div>" +
       '<label>Upload photo<input type="file" name="photo" accept="image/*"></label>' +
+      '<span class="photo-status" data-photo-status>Photo upload par apne aap chhoti (max 1200px, ~300 KB) ho jayegi.</span>' +
       (current ? '<button type="button" class="btn-ghost" data-action="remove-photo">Remove photo</button>' : "") +
       '<input type="hidden" name="removePhoto" value="">' +
       '<label>Photo caption<input name="imageCaption" value="' +
@@ -143,6 +144,63 @@
   function safeFileName(name) {
     return String(name || "photo").toLowerCase().replace(/[^a-z0-9.]+/g, "-")
       .replace(/^-+|-+$/g, "") || "photo";
+  }
+
+  /* Auto-compress editor uploads in the browser (free, works on mobile
+     Safari): max 1200px wide, WebP/JPEG quality steps down until
+     ~300 KB. PNG transparency flattens on white for JPEG. */
+  function fmtKB(n){return n>=1048576?(n/1048576).toFixed(1)+" MB":Math.max(1,Math.round(n/1024))+" KB";}
+  function loadBitmap(file){
+    if(window.createImageBitmap){
+      try{return createImageBitmap(file,{imageOrientation:"from-image"}).catch(function(){return createImageBitmap(file);});}
+      catch(e){}
+    }
+    return new Promise(function(resolve,reject){
+      var url=URL.createObjectURL(file),img=new Image();
+      img.onload=function(){resolve(img);};
+      img.onerror=function(){URL.revokeObjectURL(url);reject(new Error("photo padhi nahi gayi"));};
+      img.src=url;
+    });
+  }
+  function canvasBlob(canvas,type,q){
+    return new Promise(function(resolve){
+      if(canvas.toBlob)canvas.toBlob(resolve,type,q);
+      else{try{var d=canvas.toDataURL(type,q),b=atob(d.split(",")[1]),a=new Uint8Array(b.length);
+        for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);resolve(new Blob([a],{type:type}));}catch(e){resolve(null);}}
+    });
+  }
+  function compressPhoto(file){
+    if(file.type==="image/gif")return Promise.resolve(file); // keep animation
+    return loadBitmap(file).then(function(src){
+      var w0=src.width||src.naturalWidth,h0=src.height||src.naturalHeight;
+      if(!w0||!h0)throw new Error("photo size nahi mila");
+      var scale=Math.min(1,1200/w0),w=Math.max(1,Math.round(w0*scale)),h=Math.max(1,Math.round(h0*scale));
+      var canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;
+      var ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,w,h);
+      ctx.drawImage(src,0,0,w,h); if(src.close)src.close();
+      var qualities=[0.82,0.74,0.66,0.58,0.5];
+      function attempt(i){
+        var q=qualities[Math.min(i,qualities.length-1)];
+        return canvasBlob(canvas,"image/webp",q).then(function(blob){
+          if(!blob||blob.type!=="image/webp")return canvasBlob(canvas,"image/jpeg",q);
+          return blob;
+        }).then(function(blob){
+          if(blob&&blob.size<=300*1024)return blob;
+          if(i<qualities.length-1)return attempt(i+1);
+          if(w>800){w=Math.round(w*0.8);h=Math.round(h*0.8);canvas.width=w;canvas.height=h;
+            ctx.fillStyle="#fff";ctx.fillRect(0,0,w,h);
+            return loadBitmap(file).then(function(s2){ctx.drawImage(s2,0,0,w,h);if(s2.close)s2.close();return attempt(2);});}
+          return blob;
+        });
+      }
+      return attempt(0).then(function(blob){
+        if(!blob||blob.size>=file.size&&w0<=1200)return file;
+        var ext=blob.type==="image/webp"?"webp":"jpg";
+        var name=file.name.replace(/\.[^.]+$/,"")+"."+ext;
+        try{return new File([blob],name,{type:blob.type});}
+        catch(e){blob.name=name;return blob;}
+      });
+    }).catch(function(){return file;}); // never block upload on compress failure
   }
   /* Resolve the photo fields of an edit form: upload a newly chosen file
      to Storage, honour Remove, otherwise keep the existing uploaded photo.
@@ -164,9 +222,11 @@
     if (file.size > 10 * 1024 * 1024) {
       return Promise.reject(new Error("photo is larger than 10 MB — choose a smaller photo"));
     }
-    var path = (slug || "story") + "/" + Date.now() + "-" + safeFileName(file.name);
+    var ready = form._compressedPhoto || compressPhoto(file);
+    return ready.then(function (small) {
+    var path = (slug || "story") + "/" + Date.now() + "-" + safeFileName(small.name || file.name);
     return sb.storage.from("story-images")
-      .upload(path, file, { upsert: false, contentType: file.type || undefined })
+      .upload(path, small, { upsert: false, contentType: small.type || undefined, cacheControl: "31536000" })
       .then(function (res) {
         if (res.error) throw new Error("photo upload failed: " + res.error.message);
         var pub = sb.storage.from("story-images").getPublicUrl(path);
@@ -174,6 +234,7 @@
         if (!url) throw new Error("photo uploaded but its public link could not be read");
         return { image_url: url, image_caption: caption };
       });
+    });
   }
 
   /* ---------- rendering ---------- */
@@ -409,6 +470,14 @@
     if (form) form.elements.removePhoto.value = "";
     if (preview && file && window.URL && URL.createObjectURL) {
       preview.innerHTML = '<img src="' + URL.createObjectURL(file) + '" alt="Chosen photo preview">';
+    }
+    if (form && file) {
+      var status = form.querySelector("[data-photo-status]");
+      if (status) status.textContent = "Photo chhoti ho rahi hai\u2026 (" + fmtKB(file.size) + ")";
+      form._compressedPhoto = compressPhoto(file).then(function (small) {
+        if (status) status.textContent = "Photo ready: " + fmtKB(file.size) + " \u2192 " + fmtKB(small.size) + " (apne aap compress ho gayi)";
+        return small;
+      });
     }
   });
 

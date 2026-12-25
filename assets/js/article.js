@@ -136,7 +136,7 @@
         return "<h2>" + esc(item.h) + "</h2>";
       }
       if (item && typeof item === "object" && item.img) {
-        return '<figure class="product-photo"><img src="' + esc(item.img) + '" alt="' + esc(item.alt || "") + '" loading="lazy">' +
+        return '<figure class="product-photo"><img src="' + esc(item.img) + '" alt="' + esc(item.alt || "") + '" loading="lazy" decoding="async" width="1200" height="675">' +
           (item.caption ? "<figcaption>" + esc(item.caption) + "</figcaption>" : "") + "</figure>";
       }
       if (item && typeof item === "object" && item.buy && item.buy.url) {

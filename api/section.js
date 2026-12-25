@@ -29,6 +29,7 @@ export default async function handler(req, res) {
   }
   const section = String((req.query && req.query.section) || "").trim();
   const brand = SECTIONS[section];
+  if (!brand) { sendHtml(res, 404, "<!DOCTYPE html><html lang=\"en-IN\"><head><meta charset=\"utf-8\"><meta name=\"robots\" content=\"noindex\"><title>Section not found | The Reports</title></head><body><h1>Section not found</h1><p><a href=\"/\">The Reports home</a></p></body></html>", "no-store"); return; }
   let html = shell;
   if (brand) {
     const canonical = SITE + "/section.html?section=" + encodeURIComponent(section);

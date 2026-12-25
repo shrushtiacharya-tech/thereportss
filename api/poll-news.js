@@ -346,6 +346,7 @@ const CATEGORY_SIGNALS = {
   India: [
     "india", "indian", "delhi", "mumbai", "bengaluru", "chennai", "kolkata",
     "hyderabad", "supreme court", "high court", "bsf", "army", "isro",
+    ["goa",2], "cab", "cabs", "taxi", "transport", "tourists", "visitors", "airport", "railway", "train", "flight", "flights",
   ],
   World: [
     ["serbia", 2], ["serbian", 2], ["ukraine", 2], ["russia", 2],
@@ -426,6 +427,11 @@ export function resolveCategory({ text, forced = null, hint = "India" }) {
     return "Politics";
   }
   if (forced && CATEGORIES.includes(forced)) {
+    const strongContrary = Object.entries(signals)
+      .filter(([cat]) => cat !== forced)
+      .sort((a, b) => b[1] - a[1])[0];
+    if (strongContrary && strongContrary[1] >= 3 &&
+        strongContrary[1] > (signals[forced] || 0) + 1) return strongContrary[0];
     if ((signals[forced] || 0) >= 1) return forced; // plausible match
     // No supporting keywords: only a strong contrary signal overrules
     // the section-specific feed (Serbian explosives via Business).

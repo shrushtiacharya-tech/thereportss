@@ -137,7 +137,7 @@
   }
 
   render(TR.stories, []);
-  TR.fetchDbStories().then(function (dbStories) {
+  TR.fetchDbStories({ limit: 80 }).then(function (dbStories) {
     if (!dbStories.length) return;
     var merged = TR.mergeStories(dbStories);
     render(merged.all, merged.fresh);

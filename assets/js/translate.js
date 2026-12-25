@@ -62,10 +62,16 @@
       autoDisplay: false
     }, "google_translate_element");
   };
-  var script = document.createElement("script");
-  script.src = "https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
-  script.async = true;
-  document.head.appendChild(script);
+  var scriptLoaded = false;
+  function loadTranslateScript() {
+    if (scriptLoaded) return;
+    scriptLoaded = true;
+    var script = document.createElement("script");
+    script.src = "https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
+    script.async = true;
+    document.head.appendChild(script);
+  }
+  if (currentLang() === "hi") loadTranslateScript();
 
   function applyViaWidget(lang, tries) {
     var select = document.querySelector(".goog-te-combo");
@@ -90,7 +96,8 @@
       location.reload();
       return;
     }
-    if (!applyViaWidget(lang, 10)) location.reload();
+    loadTranslateScript();
+    if (!applyViaWidget(lang, 20)) location.reload();
   }
 
   var buttons = {};

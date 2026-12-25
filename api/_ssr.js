@@ -102,14 +102,14 @@ export function fmtIst(iso) {
 
 export function displayPhoto(url, width) {
   return "https://images.weserv.nl/?url=" + encodeURIComponent(url.replace(/^https:\/\//, "")) +
-    "&w=" + width + "&q=75&output=webp";
+    "&w=" + width + "&q=65&output=webp";
 }
 export function photoFigure(story, cls, eager) {
   const url = editorPhoto(story.image || story.imageUrl || story.image_url);
   if (!url) return "";
   const caption = String(story.imageCaption || story.image_caption || "").trim();
   return '<figure class="story-photo ' + esc(cls || "") + '">' +
-    '<img src="' + esc(displayPhoto(url, eager ? 1200 : 800)) + '" alt="' + esc(story.headline || "Story photo") + '"' +
+    '<img src="' + esc(displayPhoto(url, eager ? 900 : 600)) + '" alt="' + esc(story.headline || "Story photo") + '"' +
     (eager ? ' loading="eager" fetchpriority="high"' : ' loading="lazy" fetchpriority="low"') + ' decoding="async" width="1200" height="675"' +
     ' onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src=\'' + esc(url) + '\';}">' +
     (caption ? "<figcaption>" + esc(caption) + "</figcaption>" : "") + "</figure>";
@@ -191,9 +191,12 @@ export async function fetchShell(site, name) {
 }
 
 export function sendHtml(res, status, html, cache) {
+  const c = cache || "public, s-maxage=300, stale-while-revalidate=86400";
   res.writeHead(status, {
     "Content-Type": "text/html; charset=utf-8",
-    "Cache-Control": cache || "public, s-maxage=300, stale-while-revalidate=86400",
+    "Cache-Control": c,
+    "CDN-Cache-Control": c,
+    "Vercel-CDN-Cache-Control": c,
   });
   res.end(html);
 }

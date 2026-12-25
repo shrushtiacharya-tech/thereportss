@@ -19,7 +19,8 @@
 // On any failure the unmodified shell is served, so the article page
 // itself can never break because of this function.
 
-import { fetchStory, SITE } from "./_story.js";
+import { fetchStory, fetchLatestStories, SITE } from "./_story.js";
+import { renderArticle, renderCards } from "./_ssr.js";
 
 export const config = { maxDuration: 30 };
 
@@ -146,13 +147,61 @@ export default async function handler(req, res) {
     } else {
       html = html.replace("</head>", jsonLdTag + "\n</head>");
     }
+
+    // Server-render the article body and related-story links into
+    // the raw HTML so crawlers see headline, text, photo and
+    // internal links without running JavaScript. Page JS replaces
+    // both containers with its own render, so no duplication.
+    html = html.replace(
+      '<article class="article" id="article-root"></article>',
+      '<article class="article" id="article-root">' + renderArticle(story) + "</article>");
+    let related = story.category
+      ? await fetchLatestStories({ limit: 4, category: story.category, excludeSlug: story.slug })
+      : [];
+    if (!related.length) {
+      related = await fetchLatestStories({ limit: 4, excludeSlug: story.slug });
+    }
+    if (related.length) {
+      html = html.replace(
+        '<div class="cards" id="related-cards"></div>',
+        '<div class="cards" id="related-cards">' + renderCards(related) + "</div>");
+    }
+  } else {
+    // Unknown or missing article id: a real 404 (was a 200 generic
+    // shell, a soft-404). Strip the article JS so it cannot render
+    // the fallback lead story under a wrong URL.
+    html = html.replace(/<title>[^<]*<\/title>/i,
+      "<title>Story not found | The Reports</title>");
+    html = html.replace("</head>",
+      '<meta name="robots" content="noindex">\n</head>');
+    html = html.replace(
+      '<article class="article" id="article-root"></article>',
+      '<article class="article" id="article-root">' +
+      '<p class="eyebrow">The Reports</p><h1>Story not found</h1>' +
+      '<p class="standfirst">This story may have moved or been removed. ' +
+      '<a href="/">Read the latest news</a>.</p></article>');
+    html = html.replace(/<script src="assets\/js\/article\.js[^"]*"><\/script>/, "");
+    const latest = await fetchLatestStories({ limit: 4 });
+    if (latest.length) {
+      html = html.replace(
+        '<div class="cards" id="related-cards"></div>',
+        '<div class="cards" id="related-cards">' + renderCards(latest) + "</div>");
+    }
+    res.writeHead(404, {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "public, s-maxage=60, stale-while-revalidate=3600",
+      "X-Robots-Tag": "noindex",
+    });
+    res.end(html);
+    return;
   }
 
   res.writeHead(200, {
     "Content-Type": "text/html; charset=utf-8",
     // Short CDN cache: share previews stay fresh after an edit,
     // while repeat views do not re-run the function every time.
-    // The article body itself is still fetched live by the page JS.
+    // Body and related links are server-rendered above; page JS
+    // refreshes them live after load.
     "Cache-Control": "public, s-maxage=300, stale-while-revalidate=86400",
   });
   res.end(html);

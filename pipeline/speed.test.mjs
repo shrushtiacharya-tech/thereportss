@@ -10,3 +10,14 @@ const admin=readFileSync("assets/js/admin.js","utf8");
 assert.ok(admin.includes("compressPhoto")&&admin.includes("1200")&&admin.includes("300*1024"));
 assert.ok(admin.includes("data-photo-status"));
 console.log("speed tests ok");
+// Fastest pass (2026-12-25): no blocking ads, light fetch, cached market
+const home=readFileSync("index.html","utf8");
+assert.ok(!home.includes("document.write"),"no document.write ads");
+assert.ok(!home.includes("supabase-js"),"no supabase-js on homepage");
+assert.ok(home.includes("data-ad-key")&&home.includes("assets/js/ads.js?v=41"),"lazy ads");
+const data=readFileSync("assets/js/data.js","utf8");
+assert.ok(!data.includes('select("*")')&&data.includes("LIGHT"),"light story fetch");
+const widgets=readFileSync("assets/js/widgets.js","utf8");
+assert.ok(widgets.includes("/api/market")&&!widgets.includes("api.gold-api.com/price"),"cached market api");
+assert.ok(readFileSync("api/market.js","utf8").includes("s-maxage=900"),"market CDN cache");
+console.log("fastest tests ok");

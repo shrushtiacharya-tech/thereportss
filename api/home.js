@@ -9,14 +9,16 @@ import { renderCards, fetchShell, sendHtml } from "./_ssr.js";
 export const config = { maxDuration: 30 };
 
 export default async function handler(req, res) {
-  const shell = await fetchShell(SITE, "home-shell.html");
+  const [shell, latest] = await Promise.all([
+    fetchShell(SITE, "home-shell.html"),
+    fetchLatestStories({ limit: 12 }),
+  ]);
   if (!shell) {
     res.writeHead(302, { Location: "/home-shell.html" });
     res.end();
     return;
   }
   let html = shell;
-  const latest = await fetchLatestStories({ limit: 12 });
   if (latest.length) {
     html = html.replace(
       '<section class="section-block" id="published-section" hidden>',

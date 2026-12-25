@@ -21,7 +21,11 @@ const SECTIONS = {
 };
 
 export default async function handler(req, res) {
-  const shell = await fetchShell(SITE, "section-shell.html");
+  const sectionEarly = String((req.query && req.query.section) || "").trim();
+  const [shell, earlyStories] = await Promise.all([
+    fetchShell(SITE, "section-shell.html"),
+    SECTIONS[sectionEarly] ? fetchLatestStories({ limit: 12, category: sectionEarly }) : Promise.resolve([]),
+  ]);
   if (!shell) {
     res.writeHead(302, { Location: "/section-shell.html" });
     res.end();
@@ -48,7 +52,7 @@ export default async function handler(req, res) {
     html = html.replace(
       '<h2 id="browse-heading">Section</h2>',
       '<h2 id="browse-heading">' + esc(brand) + "</h2>");
-    const stories = await fetchLatestStories({ limit: 12, category: section });
+    const stories = earlyStories;
     if (stories.length) {
       html = html.replace(
         '<div class="cards browse-results" id="browse-results"></div>',

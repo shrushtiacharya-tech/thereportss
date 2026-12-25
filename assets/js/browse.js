@@ -205,7 +205,10 @@
     if (mode === "search") renderSearch(all); else renderSection(all);
   }
   render(TR.stories);
-  TR.fetchDbStories().then(function (dbStories) {
+  var fetchOpts = mode === "section"
+    ? { limit: 200, category: (params.get("section") || "").trim() }
+    : { limit: 500 };
+  TR.fetchDbStories(fetchOpts).then(function (dbStories) {
     if (dbStories.length) render(TR.mergeStories(dbStories).all);
   });
 })();

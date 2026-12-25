@@ -134,71 +134,50 @@
         change + "</span></span>";
   }
 
-  var usdInr = null, goldUsd = null, silverUsd = null;
-  function renderMetals() {
-    if (!usdInr) return;
-    if (goldUsd) {
-      var per10g = (goldUsd / 31.1034768) * 10 * usdInr;
-      items.gold = chip("Sona 24K", INR(per10g), { unit: "/10 gram", dot: "gold", cls: "tr-chip-gold" });
-      var card = document.getElementById("tr-gold-24k");
-      if (card) {
-        document.getElementById("tr-gold-24k").textContent = INR(per10g);
-        document.getElementById("tr-gold-22k").textContent = INR(per10g * 0.9167);
-        document.getElementById("tr-gold-18k").textContent = INR(per10g * 0.75);
+  /* Market data: one CDN-cached /api/market call after idle, with
+     last-known values from localStorage shown instantly. Previously
+     6 third-party APIs (gold, silver, FX, Sensex, Nifty, weather)
+     were called from every visitor's phone. */
+  var market = null;
+  try { market = JSON.parse(localStorage.getItem("tr-market") || "null"); } catch (e) {}
+  function applyMarket(d) {
+    if (!d) return;
+    if (d.gold24) {
+      items.gold = chip("Sona 24K", INR(d.gold24), { unit: "/10 gram", dot: "gold", cls: "tr-chip-gold" });
+      var g = document.getElementById("tr-gold-24k");
+      if (g) {
+        g.textContent = INR(d.gold24);
+        document.getElementById("tr-gold-22k").textContent = INR(d.gold22);
+        document.getElementById("tr-gold-18k").textContent = INR(d.gold18);
       }
     }
-    if (silverUsd) {
-      var perKg = (silverUsd / 31.1034768) * 1000 * usdInr;
-      items.silver = chip("Chandi", INR(perKg), { unit: "/kg", dot: "silver", cls: "tr-chip-silver" });
+    if (d.silverKg) {
+      items.silver = chip("Chandi", INR(d.silverKg), { unit: "/kg", dot: "silver", cls: "tr-chip-silver" });
       var sc = document.getElementById("tr-silver-kg");
-      if (sc) sc.textContent = INR(perKg);
+      if (sc) sc.textContent = INR(d.silverKg);
+    }
+    if (d.sensex) items.sensex = chip("Sensex", Math.round(d.sensex.price).toLocaleString("en-IN"), { dot: "market", change: d.sensex.change });
+    if (d.nifty) items.nifty = chip("Nifty", Math.round(d.nifty.price).toLocaleString("en-IN"), { dot: "market", change: d.nifty.change });
+    if (d.usdInr) items.usd = chip("Dollar (USD)", "\u20B9" + Number(d.usdInr).toFixed(2), { dot: "market" });
+    if (d.weather) items.weather = chip("Mausam \u00B7 " + d.weather.city, d.weather.temp + "\u00B0C", { unit: WMO[d.weather.code] || "" });
+    var stamp = document.getElementById("tr-market-updated");
+    if (stamp && d.updatedAt) {
+      stamp.textContent = "Updated " + new Date(d.updatedAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }) + " IST";
     }
     renderStrip();
   }
-  fetch("https://open.er-api.com/v6/latest/USD").then(function (r) { return r.json(); })
-    .then(function (d) {
-      usdInr = d && d.rates && d.rates.INR;
-      if (usdInr) items.usd = chip("Dollar (USD)", "₹" + usdInr.toFixed(2), { dot: "market" });
-      renderMetals(); renderStrip();
-    }).catch(function () {});
-  fetch("https://api.gold-api.com/price/XAU").then(function (r) { return r.json(); })
-    .then(function (d) { goldUsd = d && d.price; renderMetals(); }).catch(function () {});
-  fetch("https://api.gold-api.com/price/XAG").then(function (r) { return r.json(); })
-    .then(function (d) { silverUsd = d && d.price; renderMetals(); }).catch(function () {});
-
-  function indexQuote(symbol, key, label) {
-    fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(symbol) + "?interval=1d&range=1d")
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        var m = d && d.chart && d.chart.result && d.chart.result[0] && d.chart.result[0].meta;
-        if (!m || !m.regularMarketPrice) return;
-        var chg = m.regularMarketChangePercent;
-        if (chg == null && m.chartPreviousClose) {
-          chg = ((m.regularMarketPrice - m.chartPreviousClose) / m.chartPreviousClose) * 100;
-        }
-        items[key] = chip(label,
-          Math.round(m.regularMarketPrice).toLocaleString("en-IN"),
-          { dot: "market", change: chg });
-        renderStrip();
-      }).catch(function () {});
-  }
-  indexQuote("^BSESN", "sensex", "Sensex");
-  indexQuote("^NSEI", "nifty", "Nifty");
-
-  // Weather: Indore by default (MP readers), reader can allow location.
   var WMO = { 0: "Saaf aasman", 1: "Halke badal", 2: "Badal", 3: "Ghare badal", 45: "Kohra", 48: "Kohra", 51: "Halki boonda-baandi", 53: "Boonda-baandi", 55: "Boonda-baandi", 61: "Halki baarish", 63: "Baarish", 65: "Tez baarish", 71: "Barf", 80: "Baarish ke jhonke", 81: "Baarish", 82: "Tez baarish", 95: "Aandhi-baarish" };
-  function weather(lat, lon, city) {
-    fetch("https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon + "&current=temperature_2m,weather_code&timezone=Asia%2FKolkata")
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        if (!d || !d.current) return;
-        var t = Math.round(d.current.temperature_2m);
-        var desc = WMO[d.current.weather_code] || "";
-        items.weather = chip("Mausam · " + city, t + "°C", { unit: desc });
-        renderStrip();
-      }).catch(function () {});
+  if (market) applyMarket(market);
+  function loadMarket() {
+    fetch("/api/market").then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || (!d.gold24 && !d.silverKg)) return;
+      market = d;
+      try { localStorage.setItem("tr-market", JSON.stringify(d)); } catch (e) {}
+      applyMarket(d);
+    }).catch(function () {});
   }
-  weather(22.7196, 75.8577, "Indore");
+  if (window.requestIdleCallback) requestIdleCallback(loadMarket, { timeout: 3000 });
+  else setTimeout(loadMarket, 800);
 
   /* ---------- Homepage: gold card + rashifal + newsletter ---------- */
   var main = document.querySelector("main");
@@ -248,7 +227,7 @@
         '<p class="tr-note" id="tr-newsletter-msg"></p>' +
       "</div>";
     main.appendChild(block);
-    renderMetals();
+    if (market) applyMarket(market);
 
     // Rashifal: deterministic daily text per sign (same for all readers that day)
     var signs = ["Mesh", "Vrishabh", "Mithun", "Kark", "Singh", "Kanya", "Tula", "Vrishchik", "Dhanu", "Makar", "Kumbh", "Meen"];

@@ -196,9 +196,10 @@
     box.id = "container-affc937ba3c2262596b9e139e3d8366a";
     var s = document.createElement("script");
     s.async = true;
-    s.setAttribute("fetchpriority", "high");
+    s.setAttribute("fetchpriority", "low");
     s.setAttribute("data-cfasync", "false");
     s.src = "https://bauval.org/21/affc937ba3c2262596b9e139e3d8366a";
+    if (window.TheReportsAds) { slot.dataset.adNative = "affc937ba3c2262596b9e139e3d8366a"; window.TheReportsAds.loadSlot(slot); return; }
     slot.appendChild(box);
     slot.appendChild(s);
   }
@@ -212,7 +213,7 @@
 
   TR.fetchDbStory(slug).then(function (dbStory) {
     if (dbStory) {
-      TR.fetchDbStories().then(function (dbStories) {
+      TR.fetchDbStories({ limit: 40, category: dbStory.category }).then(function (dbStories) {
         render(dbStory, TR.mergeStories(dbStories).all);
       });
     } else if (!staticStory) {

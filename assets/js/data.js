@@ -743,40 +743,45 @@
      in admin before upload. */
   function displayPhoto(url, width) {
     return "https://images.weserv.nl/?url=" + encodeURIComponent(url.replace(/^https:\/\//, "")) +
-      "&w=" + width + "&q=75&output=webp";
+      "&w=" + width + "&q=65&output=webp";
   }
   function photoFigure(story, cls, eager) {
     var url = storyPhoto(story);
     if (!url) return "";
     var caption = storyPhotoCaption(story);
     return '<figure class="story-photo ' + esc(cls || "") + '">' +
-      '<img src="' + esc(displayPhoto(url, eager ? 1200 : 800)) + '" alt="' + esc(story.headline || "Story photo") + '"' +
+      '<img src="' + esc(displayPhoto(url, eager ? 900 : 600)) + '" alt="' + esc(story.headline || "Story photo") + '"' +
       (eager ? ' loading="eager" fetchpriority="high"' : ' loading="lazy" fetchpriority="low"') + ' decoding="async" width="1200" height="675"' +
       ' onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src=\'' + esc(url) + '\';}else{this.closest(\'figure\').remove();}">' +
       (caption ? "<figcaption>" + esc(caption) + "</figcaption>" : "") + "</figure>";
   }
 
-  function fetchDbStories() {
-    var sb = supabase();
-    if (!sb) return Promise.resolve([]);
-    return sb.from("stories").select("*")
-      .order("published_at", { ascending: false })
-      .then(function (res) {
-        if (res.error || !Array.isArray(res.data)) return [];
-        return res.data.map(rowToStory);
-      })
-      .catch(function () { return []; });
+  var LIGHT = "slug,headline,summary,category,author,image_url,image_caption,published_at,updated_at,tags";
+  function rest(path) {
+    var cfg = window.TheReportsConfig;
+    if (!cfg || !window.fetch) return Promise.resolve(null);
+    return fetch(cfg.SUPABASE_URL + "/rest/v1/" + path, {
+      headers: { apikey: cfg.SUPABASE_PUBLISHABLE_KEY, Authorization: "Bearer " + cfg.SUPABASE_PUBLISHABLE_KEY }
+    }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
   }
-
+  /* Light list fetch: no article bodies (was select=* on all stories,
+     ~714KB gz). Homepage needs ~80, section its category, search light. */
+  function fetchDbStories(opts) {
+    opts = opts || {};
+    var limit = Math.min(500, opts.limit || 80);
+    var q = "stories?select=" + LIGHT + "&order=published_at.desc&limit=" + limit;
+    if (opts.category) q += "&category=eq." + encodeURIComponent(opts.category);
+    return rest(q).then(function (rows) {
+      return Array.isArray(rows) ? rows.map(rowToStory) : [];
+    });
+  }
   function fetchDbStory(slug) {
-    var sb = supabase();
-    if (!sb || !slug) return Promise.resolve(null);
-    return sb.from("stories").select("*").eq("slug", slug).maybeSingle()
-      .then(function (res) {
-        if (res.error || !res.data) return null;
-        return rowToStory(res.data);
-      })
-      .catch(function () { return null; });
+    if (!slug) return Promise.resolve(null);
+    var q = "stories?select=" + LIGHT + ",body,sources,meta_title,meta_description&slug=eq." +
+      encodeURIComponent(slug) + "&limit=1";
+    return rest(q).then(function (rows) {
+      return Array.isArray(rows) && rows[0] ? rowToStory(rows[0]) : null;
+    });
   }
 
   /* ---- Same-event de-duplication ----

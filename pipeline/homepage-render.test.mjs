@@ -44,7 +44,7 @@ const vantaraRow = {
   tags: ["Vantara", "wildlife"], image_url: "https://example.com/x.jpg", image_caption: "cap",
 };
 
-test("only editor-uploaded story-images photos render, with caption", async () => {
+test("editor-uploaded + credited free-licensed photos render, with caption", async () => {
   const uploaded = "https://avmyhdzoemnpnmrrtfov.supabase.co/storage/v1/object/public/story-images/vantara/123-photo.jpg";
   const row = { ...vantaraRow, image_url: uploaded, image_caption: "Vantara centre. Photo: Editor" };
   const { elements, sandbox } = loadPortal([row]);
@@ -52,7 +52,12 @@ test("only editor-uploaded story-images photos render, with caption", async () =
   const html = Object.values(elements).map((e) => e.innerHTML).join("");
   assert.ok(html.includes(uploaded), "uploaded photo renders on homepage");
   assert.ok(html.includes("<figcaption>Vantara centre. Photo: Editor</figcaption>"), "caption renders");
-  assert.ok(!html.includes("wikimedia.org"), "no file photos");
+  // Credited free-licensed headline photo renders; uncredited does not.
+  const wiki = "https://upload.wikimedia.org/wikipedia/commons/a/ab/X.jpg";
+  assert.equal(sandbox.window.TheReports.storyPhoto(
+    { imageUrl: wiki, imageCaption: "Photo: A / Wikimedia Commons (CC BY 4.0)" }), wiki);
+  assert.equal(sandbox.window.TheReports.storyPhoto(
+    { imageUrl: wiki, imageCaption: "cap" }), "");
   const TR = sandbox.window.TheReports;
   assert.equal(TR.storyPhoto({ imageUrl: uploaded }), uploaded);
   assert.equal(TR.storyPhoto({ image_url: uploaded }), uploaded);
@@ -66,11 +71,12 @@ test("only editor-uploaded story-images photos render, with caption", async () =
   for (const f of ["assets/js/site.js","assets/js/browse.js","assets/js/article.js"])
     assert.ok(read(f).includes("photoFigure"), f + " renders uploaded photo");
   const poll = read("api/poll-news.js");
-  assert.ok(!poll.includes("findCommonsImage"), "pipeline attaches no Commons photo");
-  assert.ok(poll.includes("image_url: null"), "drafts inserted without photo");
+  assert.ok(poll.includes("findFreeImageCandidates"), "pipeline finds free headline photo");
+  assert.ok(poll.includes("pickUniqueCandidate"), "photo unique, never reused");
+  assert.ok(poll.includes("image_url: photo ? photo.url : null"), "draft gets photo or none");
   const admin = read("assets/js/admin.js");
   assert.ok(admin.includes("/storage\\/v1\\/object\\/public\\/story-images\\/"), "admin keeps only uploaded photos");
-  assert.ok(admin.includes("image_url: uploadedPhotoUrl(d.image_url) || null"), "approve preserves uploaded photo");
+  assert.ok(admin.includes("image_url: rowPhotoUrl(d) || null"), "approve preserves photo");
   assert.ok(admin.includes("image_url: photo.image_url"), "edit saves uploaded photo");
 });
 
@@ -108,12 +114,12 @@ test("sources normalise from strings and variant objects", () => {
   );
 });
 
-test("all pages cache-bust local assets at v35", () => {
+test("all pages cache-bust local assets at v37", () => {
   for (const page of ["index.html", "article.html", "admin.html", "about.html",
                       "contact.html", "corrections.html", "privacy.html", "search.html", "section.html"]) {
     const refs = read(page).match(/assets\/(?:css|js)\/[A-Za-z0-9_.-]+\.(?:css|js)(?:\?v=\d+)?/g) || [];
     assert.ok(refs.length, page + " has local assets");
-    for (const ref of refs) assert.ok(ref.endsWith("?v=36"), page + ": " + ref);
+    for (const ref of refs) assert.ok(ref.endsWith("?v=37"), page + ": " + ref);
   }
 });
 
@@ -416,7 +422,7 @@ test("no visible AI branding on public pages; Editorial Policy naming", () => {
 test("Hindi/English translate toggle on public pages only", () => {
   for (const page of ["index.html", "article.html", "about.html", "contact.html",
                       "corrections.html", "privacy.html", "search.html", "section.html"]) {
-    assert.ok(read(page).includes("assets/js/translate.js?v=36"), page + " translate toggle");
+    assert.ok(read(page).includes("assets/js/translate.js?v=37"), page + " translate toggle");
   }
   assert.ok(!read("admin.html").includes("translate.js"), "admin excluded from translate");
   const js = read("assets/js/translate.js");
@@ -464,8 +470,8 @@ test("desktop layout: wide-only CSS, distinct homepage blocks, parent masthead",
   assert.ok(css.includes("@media (min-width: 901px)"), "desktop rules are wide-screen only");
   for (const page of ["index.html", "section.html", "article.html", "search.html"]) {
     const html = read(page);
-    assert.ok(html.includes("assets/css/desktop.css?v=36"), page + " loads desktop.css");
-    assert.ok(html.indexOf("widgets.css?v=36") < html.indexOf("desktop.css?v=36"),
+    assert.ok(html.includes("assets/css/desktop.css?v=37"), page + " loads desktop.css");
+    assert.ok(html.indexOf("widgets.css?v=37") < html.indexOf("desktop.css?v=37"),
       page + " desktop.css loads after widgets.css");
   }
   const browse = read("assets/js/browse.js");

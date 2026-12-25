@@ -60,18 +60,25 @@
   }
 
 
-  /* ---------- story photo: only a photo the editor herself uploaded
-     to Supabase Storage (story-images) is kept/shown. Any other
-     image_url (pipeline/file/static) is dropped on save/approve. ---- */
-  function uploadedPhotoUrl(url) {
+  /* ---------- story photo (editor 2026-12-25): her own upload
+     (Supabase Storage story-images) OR a free-licensed headline
+     photo found by the pipeline (Wikimedia/Openverse, credit in
+     caption) shown here for her approval. Manual upload overrides;
+     Remove clears it. Other image_urls are dropped on save/approve. */
+  function uploadedPhotoUrl(url, caption) {
     var u = String(url || "").trim();
-    return /^https:\/\/[^\s"']+\/storage\/v1\/object\/public\/story-images\//i.test(u) ? u : "";
+    if (/^https:\/\/[^\s"']+\/storage\/v1\/object\/public\/story-images\//i.test(u)) return u;
+    var credited = /\/ (Wikimedia Commons|Openverse) \((CC0|Public domain|CC BY|CC BY-SA)/.test(String(caption || ""));
+    if (credited && /^https:\/\/(upload|thumb)\.wikimedia\.org\//i.test(u)) return u;
+    if (credited && /^https:\/\/live\.staticflickr\.com\//i.test(u)) return u;
+    return "";
   }
-  function hasPhoto(row) { return !!uploadedPhotoUrl(row && row.image_url); }
+  function rowPhotoUrl(row) { return uploadedPhotoUrl(row && row.image_url, row && row.image_caption); }
+  function hasPhoto(row) { return !!rowPhotoUrl(row); }
   /* Clear per-story photo status: thumbnail + badge, so the editor can
      see at a glance which news has her uploaded photo and which not. */
   function photoStatus(row) {
-    var url = uploadedPhotoUrl(row.image_url);
+    var url = rowPhotoUrl(row);
     if (url) {
       return '<div class="photo-status has-photo">' +
         '<img class="photo-thumb" src="' + esc(url) + '" alt="Uploaded photo for this news" loading="lazy" ' +
@@ -83,7 +90,7 @@
     return '<div class="photo-status no-photo">' +
       '<span class="photo-thumb photo-thumb-empty" aria-hidden="true">No photo</span>' +
       '<span class="badge warn photo-badge">\u2715 Photo nahi hai</span>' +
-      '<span class="photo-caption">Edit karke photo upload karo</span></div>';
+      '<span class="photo-caption">Sahi free photo nahi mili — Edit karke upload kar sakti ho</span></div>';
   }
   function applyPhotoFilter(rows, filter) {
     if (filter === "photo") return rows.filter(hasPhoto);
@@ -126,7 +133,7 @@
     if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "start" });
   }
   function photoField(row) {
-    var current = uploadedPhotoUrl(row.image_url);
+    var current = rowPhotoUrl(row);
     return '<div class="photo-field"><span class="photo-label">Photo</span>' +
       '<div class="photo-preview" data-photo-preview>' +
       (current ? '<img src="' + esc(current) + '" alt="Current story photo">' :
@@ -153,7 +160,7 @@
       return Promise.resolve({ image_url: null, image_caption: null });
     }
     if (!file) {
-      var keep = uploadedPhotoUrl(existingUrl) || null;
+      var keep = uploadedPhotoUrl(existingUrl, caption) || null;
       return Promise.resolve({ image_url: keep, image_caption: keep ? caption : null });
     }
     if (file.type && file.type.indexOf("image/") !== 0) {
@@ -341,8 +348,8 @@
         tags: d.tags || [],
         meta_title: d.meta_title || null,
         meta_description: d.meta_description || null,
-        image_url: uploadedPhotoUrl(d.image_url) || null,
-        image_caption: uploadedPhotoUrl(d.image_url) ? (d.image_caption || null) : null,
+        image_url: rowPhotoUrl(d) || null,
+        image_caption: rowPhotoUrl(d) ? (d.image_caption || null) : null,
         ai_assisted: d.ai_assisted !== false,
         published_at: now,
         updated_at: now

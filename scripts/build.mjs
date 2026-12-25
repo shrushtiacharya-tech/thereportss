@@ -23,9 +23,7 @@ const dist = path.join(root, "dist");
 // /article.html (with id) to the function and bare /article.html
 // to the shell, so public URLs are unchanged.
 const files = [
-  "index.html",
   "search.html",
-  "section.html",
   "admin.html",
   "about.html",
   "privacy.html",
@@ -47,6 +45,11 @@ for (const file of files) {
   await cp(src, path.join(dist, file));
 }
 await cp(path.join(root, "article.html"), path.join(dist, "article-shell.html"));
+// Same reason: / and /section.html rewrite to api/home.js and
+// api/section.js, which server-render latest-story links (and, for
+// sections, the per-section title/canonical) into the raw HTML.
+await cp(path.join(root, "index.html"), path.join(dist, "home-shell.html"));
+await cp(path.join(root, "section.html"), path.join(dist, "section-shell.html"));
 for (const dir of dirs) {
   await cp(path.join(root, dir), path.join(dist, dir), { recursive: true });
 }

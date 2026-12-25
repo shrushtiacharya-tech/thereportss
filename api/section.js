@@ -1,0 +1,59 @@
+// The Reports — section page with per-section title/canonical and
+// server-rendered story links. Every section used to serve the same
+// generic title and a canonical stripped of ?section=, telling
+// Google all nine sections were one page with no article links.
+
+import { fetchLatestStories, SITE } from "./_story.js";
+import { esc, renderCards, setMeta, fetchShell, sendHtml } from "./_ssr.js";
+
+export const config = { maxDuration: 30 };
+
+const SECTIONS = {
+  "India": "India Reports",
+  "Madhya Pradesh": "MP Reports",
+  "Politics": "Political Reports",
+  "World": "World Reports",
+  "Business": "Business Reports",
+  "Technology": "Tech Reports",
+  "Sports": "Sports Reports",
+  "Entertainment": "Entertainment Reports",
+  "Opinion": "Opinion Reports",
+};
+
+export default async function handler(req, res) {
+  const shell = await fetchShell(SITE, "section-shell.html");
+  if (!shell) {
+    res.writeHead(302, { Location: "/section-shell.html" });
+    res.end();
+    return;
+  }
+  const section = String((req.query && req.query.section) || "").trim();
+  const brand = SECTIONS[section];
+  let html = shell;
+  if (brand) {
+    const canonical = SITE + "/section.html?section=" + encodeURIComponent(section);
+    const title = brand + " — Latest " + section + " News | The Reports";
+    const description = "Latest " + section +
+      " news from The Reports, updated through the day.";
+    html = html.replace(/<title>[^<]*<\/title>/i, "<title>" + esc(title) + "</title>");
+    html = html.replace(
+      /(<link\s+rel="canonical"\s+href=")[^"]*(")/i, "$1" + canonical + "$2");
+    html = setMeta(html, "name", "description", description);
+    html = setMeta(html, "property", "og:title", title);
+    html = setMeta(html, "property", "og:description", description);
+    html = setMeta(html, "property", "og:url", canonical);
+    html = setMeta(html, "name", "twitter:title", title);
+    html = setMeta(html, "name", "twitter:description", description);
+    html = html.replace(
+      '<h2 id="browse-heading">Section</h2>',
+      '<h2 id="browse-heading">' + esc(brand) + "</h2>");
+    const stories = await fetchLatestStories({ limit: 12, category: section });
+    if (stories.length) {
+      html = html.replace(
+        '<div class="cards browse-results" id="browse-results"></div>',
+        '<div class="cards browse-results" id="browse-results">' +
+        renderCards(stories) + "</div>");
+    }
+  }
+  sendHtml(res, 200, html, "public, s-maxage=300, stale-while-revalidate=86400");
+}

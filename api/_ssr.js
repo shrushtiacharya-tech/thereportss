@@ -1,0 +1,194 @@
+// The Reports — server-rendered article/list HTML for crawlers.
+//
+// Article bodies and homepage/section cards used to render only in
+// page JavaScript, so Google's first crawl saw empty shells with no
+// headline, no body text and no internal article links. These pure
+// helpers render the same content into the raw HTML; page JS then
+// replaces the containers with its identical client render, so
+// readers see no duplication. Everything is escaped, and photos
+// follow the editor policy: only her manual story-images uploads.
+
+import { editorPhoto } from "./_story.js";
+
+export function esc(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+const DISCLOSURE_RE = /(pending (editor|formal editor) verification|based on the linked sources|compiled (directly )?from external media sources|drafted with AI assistance|AI-assisted draft)/i;
+
+/* Mirror of assets/js/data.js normalizeBody. */
+export function normalizeBody(body) {
+  let items = [];
+  if (typeof body === "string") items = body.split(/\n\s*\n/);
+  else if (Array.isArray(body)) items = body;
+  else if (body && typeof body === "object") items = [body];
+  const out = [];
+  for (const item of items) {
+    if (item == null) continue;
+    if (typeof item === "string") {
+      for (const para of item.split(/\n\s*\n/)) {
+        const p = para.trim();
+        if (p && !DISCLOSURE_RE.test(p)) out.push({ p });
+      }
+      continue;
+    }
+    if (typeof item === "object") {
+      if (item.img) {
+        out.push({ img: String(item.img), alt: String(item.alt || ""), caption: String(item.caption || "") });
+        continue;
+      }
+      if (item.buy && item.buy.url) {
+        out.push({ buy: { label: String(item.buy.label || "Amazon par khareedein"), url: String(item.buy.url) } });
+        continue;
+      }
+      const heading = item.h != null ? item.h : item.heading;
+      const para = item.p != null ? item.p : (item.paragraph != null ? item.paragraph : item.text);
+      if (heading != null && String(heading).trim()) {
+        out.push({ h: String(heading).trim() });
+      } else if (para != null && String(para).trim()) {
+        for (const chunk of String(para).split(/\n\s*\n/)) {
+          const p = chunk.trim();
+          if (p && !DISCLOSURE_RE.test(p)) out.push({ p });
+        }
+      }
+    }
+  }
+  return out;
+}
+
+export function normalizeSources(sources) {
+  let items = sources;
+  if (typeof items === "string") {
+    try { items = JSON.parse(items); } catch { items = items.split(","); }
+  }
+  if (!Array.isArray(items)) return [];
+  const out = [];
+  for (const item of items) {
+    if (item == null) continue;
+    if (typeof item === "string") {
+      const name = item.trim();
+      if (name) out.push({ name, url: "" });
+      continue;
+    }
+    if (typeof item === "object") {
+      const url = String(item.url || item.link || item.href || "").trim();
+      let label = String(item.name || item.title || item.source || item.publisher || item.label || "").trim();
+      if (!label && url) {
+        try { label = new URL(url).hostname.replace(/^www\./, ""); } catch { label = ""; }
+      }
+      if (label) out.push({ name: label, url: /^https:\/\//i.test(url) ? url : "" });
+    }
+  }
+  return out;
+}
+
+function bodyText(text) {
+  return esc(text).replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g,
+    '<a class="buy-btn" href="$2" target="_blank" rel="sponsored nofollow noopener">$1</a>');
+}
+
+export function fmtIst(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return String(iso || "");
+  return d.toLocaleString("en-IN", {
+    day: "numeric", month: "long", year: "numeric",
+    hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata",
+  }) + " IST";
+}
+
+export function photoFigure(story, cls, eager) {
+  const url = editorPhoto(story.image || story.imageUrl || story.image_url);
+  if (!url) return "";
+  const caption = String(story.imageCaption || story.image_caption || "").trim();
+  return '<figure class="story-photo ' + esc(cls || "") + '">' +
+    '<img src="' + esc(url) + '" alt="' + esc(story.headline || "Story photo") + '"' +
+    (eager ? ' loading="eager"' : ' loading="lazy"') + ">" +
+    (caption ? "<figcaption>" + esc(caption) + "</figcaption>" : "") + "</figure>";
+}
+
+export function articleUrl(slug) {
+  return "article.html?id=" + encodeURIComponent(slug);
+}
+
+/* Full article markup for #article-root (JS replaces it on load). */
+export function renderArticle(story) {
+  const body = normalizeBody(story.body).map((item) => {
+    if (item.h != null) return "<h2>" + esc(item.h) + "</h2>";
+    if (item.img) {
+      if (!/^(https:\/\/|\/)/.test(item.img)) return "";
+      return '<figure class="product-photo"><img src="' + esc(item.img) + '" alt="' +
+        esc(item.alt || "") + '" loading="lazy">' +
+        (item.caption ? "<figcaption>" + esc(item.caption) + "</figcaption>" : "") + "</figure>";
+    }
+    if (item.buy) {
+      return '<p class="buy-row"><a class="buy-btn" href="' + esc(item.buy.url) +
+        '" target="_blank" rel="sponsored nofollow noopener">' + esc(item.buy.label) + "</a></p>";
+    }
+    return item.p ? "<p>" + bodyText(item.p) + "</p>" : "";
+  }).join("");
+  const sources = normalizeSources(story.sources);
+  const sourceLinks = sources.map((s) => s.url
+    ? '<a href="' + esc(s.url) + '" rel="noopener" target="_blank">' + esc(s.name) + "</a>"
+    : esc(s.name)).join(", ");
+  const tags = Array.isArray(story.tags) ? story.tags : [];
+  const published = story.publishedAt || "";
+  const updated = story.updatedAt || published;
+  return '<p class="eyebrow">' + esc(story.category || "News") + "</p>" +
+    "<h1>" + esc(story.headline) + "</h1>" +
+    '<p class="standfirst">' + esc(story.summaryRaw || story.summary || "") + "</p>" +
+    '<div class="meta"><span>By <strong>' + esc(story.author || "The Reports Desk") + "</strong></span>" +
+    (published ? "<span>Published: " + esc(fmtIst(published)) + "</span>" : "") +
+    (updated ? "<span>Updated: " + esc(fmtIst(updated)) + "</span>" : "") + "</div>" +
+    photoFigure(story, "hero-photo", true) +
+    '<div class="body">' + body + "</div>" +
+    '<div class="disclosure">Edited by <strong>Shrushti Acharya</strong> (editor@thereports.co.in). ' +
+    'Errors can be reported via our <a href="corrections.html">Corrections</a> page.</div>' +
+    '<p class="source-credit"><strong>Sources:</strong> ' + (sourceLinks || "The Reports Desk") + "</p>" +
+    (tags.length
+      ? '<nav class="tags" aria-label="Tags">' + tags.map((t) =>
+          '<a href="search.html?q=' + encodeURIComponent(t) + '">' + esc(t) + "</a>").join("") + "</nav>"
+      : "");
+}
+
+/* Card list markup for homepage / section / related containers. */
+export function renderCards(stories) {
+  return (stories || []).filter((s) => s && s.slug && s.headline).map((s) =>
+    '<article class="card">' + photoFigure(s, "card-photo") +
+    '<p class="eyebrow">' + esc(s.category || "News") + "</p>" +
+    '<h3><a href="' + articleUrl(s.slug) + '">' + esc(s.headline) + "</a></h3>" +
+    "<p>" + esc(s.summaryRaw || s.summary || "") + "</p>" +
+    (s.publishedAt
+      ? '<p class="timestamp"><time datetime="' + esc(s.publishedAt) + '">' +
+        esc(fmtIst(s.publishedAt)) + "</time></p>"
+      : "") +
+    "</article>").join("");
+}
+
+export function setMeta(html, attr, key, value) {
+  const re = new RegExp(
+    "(<meta\\s+" + attr + '="' + key.replace(/[:]/g, "\\:") +
+    '"\\s+content=")[^"]*(")', "i");
+  if (re.test(html)) return html.replace(re, "$1" + esc(value) + "$2");
+  return html.replace("</head>",
+    "<meta " + attr + '="' + key + '" content="' + esc(value) + '">\n</head>');
+}
+
+export async function fetchShell(site, name) {
+  try {
+    const r = await fetch(site + "/" + name);
+    if (r.ok) return await r.text();
+  } catch { /* caller falls back */ }
+  return "";
+}
+
+export function sendHtml(res, status, html, cache) {
+  res.writeHead(status, {
+    "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control": cache || "public, s-maxage=300, stale-while-revalidate=86400",
+  });
+  res.end(html);
+}

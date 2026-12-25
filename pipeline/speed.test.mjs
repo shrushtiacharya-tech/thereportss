@@ -1,0 +1,12 @@
+import assert from "node:assert";
+import { readFileSync } from "node:fs";
+import { displayPhoto, photoFigure } from "../api/_ssr.js";
+const url="https://avmyhdzoemnpnmrrtfov.supabase.co/storage/v1/object/public/story-images/x/1-photo.jpeg";
+assert.ok(displayPhoto(url,800).includes("images.weserv.nl")&&displayPhoto(url,800).includes("w=800"));
+const fig=photoFigure({headline:"H",image_url:url},"",false);
+assert.ok(fig.includes("weserv")&&fig.includes('loading="lazy"')&&fig.includes("decoding=\"async\""));
+assert.ok(fig.includes(url),"original fallback kept");
+const admin=readFileSync("assets/js/admin.js","utf8");
+assert.ok(admin.includes("compressPhoto")&&admin.includes("1200")&&admin.includes("300*1024"));
+assert.ok(admin.includes("data-photo-status"));
+console.log("speed tests ok");

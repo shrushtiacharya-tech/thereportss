@@ -18,7 +18,7 @@ img,table{max-width:100%}
 .topbar .wrap{display:flex;justify-content:space-between;gap:8px 16px;padding-top:8px;padding-bottom:8px;flex-wrap:wrap}
 .masthead{text-align:center;padding:26px 16px 14px}
 .masthead .kicker{font:700 11px var(--sans);letter-spacing:.32em;text-transform:uppercase;color:var(--accent);margin:0}
-.masthead h1{font-family:var(--serif);font-weight:700;font-size:clamp(40px,9vw,84px);line-height:1.02;margin:6px 0 8px;letter-spacing:-.01em}
+.masthead h1,.masthead .site-title{font-family:var(--serif);font-weight:700;font-size:clamp(40px,9vw,84px);line-height:1.02;margin:6px 0 8px;letter-spacing:-.01em}
 .masthead .tagline{font-family:var(--serif);font-style:italic;color:var(--muted);font-size:clamp(14px,3.6vw,16px);margin:0}
 .mainnav{border-top:3px solid var(--rule-dark);border-bottom:1px solid var(--rule-dark);position:sticky;top:0;background:var(--paper);z-index:20}
 .mainnav .wrap{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:0 8px}
@@ -173,7 +173,7 @@ footer li a{display:inline-block;padding:7px 0}
   .copyright .wrap{justify-content:center;text-align:center}
 }
 @media(max-width:390px){
-  .masthead h1{font-size:38px}
+  .masthead h1,.masthead .site-title{font-size:38px}
   .lead h2{font-size:27px}
   .article h1{font-size:29px}
   .stat{min-width:calc(50% - 7px)}
@@ -290,3 +290,5 @@ footer .footer-social .social-inner{display:flex;align-items:center;justify-cont
 .ad-skyscraper{min-height:620px;margin-top:22px}
 .article .ad-native{margin:26px auto}
 @media(max-width:767px){.ad-leaderboard{min-height:70px}}
+
+.skip-link{position:absolute;left:-9999px;top:0;background:#111;color:#fff;padding:8px 14px;z-index:99}.skip-link:focus{left:8px;top:8px}

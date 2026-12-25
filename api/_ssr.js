@@ -100,13 +100,18 @@ export function fmtIst(iso) {
   }) + " IST";
 }
 
+export function displayPhoto(url, width) {
+  return "https://images.weserv.nl/?url=" + encodeURIComponent(url.replace(/^https:\/\//, "")) +
+    "&w=" + width + "&q=75&output=webp";
+}
 export function photoFigure(story, cls, eager) {
   const url = editorPhoto(story.image || story.imageUrl || story.image_url);
   if (!url) return "";
   const caption = String(story.imageCaption || story.image_caption || "").trim();
   return '<figure class="story-photo ' + esc(cls || "") + '">' +
-    '<img src="' + esc(url) + '" alt="' + esc(story.headline || "Story photo") + '"' +
-    (eager ? ' loading="eager"' : ' loading="lazy"') + ">" +
+    '<img src="' + esc(displayPhoto(url, eager ? 1200 : 800)) + '" alt="' + esc(story.headline || "Story photo") + '"' +
+    (eager ? ' loading="eager" fetchpriority="high"' : ' loading="lazy" fetchpriority="low"') + ' decoding="async" width="1200" height="675"' +
+    ' onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src=\'' + esc(url) + '\';}">' +
     (caption ? "<figcaption>" + esc(caption) + "</figcaption>" : "") + "</figure>";
 }
 

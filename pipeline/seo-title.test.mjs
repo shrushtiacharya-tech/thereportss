@@ -26,11 +26,12 @@ test("homepage meta description is complete and 140-160 chars", () => {
   assert.match(desc, /Madhya Pradesh/);
 });
 
-test("sameAs lists only the verified Instagram and X profiles", () => {
+test("sameAs lists only the verified Instagram, X and WhatsApp profiles", () => {
   const ld = JSON.parse(index.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
   const expected = [
     "https://www.instagram.com/thereports.co.in/",
     "https://x.com/TheReportsIndia",
+    "https://whatsapp.com/channel/0029Vb9xYldIiRp1mtIxKP3Z",
   ];
   for (const node of ld["@graph"]) {
     assert.deepEqual(node.sameAs, expected, node["@type"]);
@@ -54,6 +55,8 @@ test("public footers use Hindu-style icon-only social row; admin does not", () =
     assert.ok(footer.indexOf("footer-social") < footer.indexOf('class="copyright"'), page);
     assert.equal(footer.split("instagram.com/thereports.co.in").length - 1, 1, page);
     assert.equal(footer.split("x.com/TheReportsIndia").length - 1, 1, page);
+    assert.match(html, /class="social-tile" href="https:\/\/whatsapp\.com\/channel\/0029Vb9xYldIiRp1mtIxKP3Z" rel="me noopener" target="_blank" aria-label="The Reports on WhatsApp Channel"/, page);
+    assert.equal(footer.split("whatsapp.com/channel/0029Vb9xYldIiRp1mtIxKP3Z").length - 1, 1, page);
   }
   assert.doesNotMatch(read("admin.html"), /footer-social|social-tile|instagram\.com\/thereports/);
 });

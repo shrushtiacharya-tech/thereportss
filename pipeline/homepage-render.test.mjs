@@ -44,7 +44,7 @@ const vantaraRow = {
   tags: ["Vantara", "wildlife"], image_url: "https://example.com/x.jpg", image_caption: "cap",
 };
 
-test("editor-uploaded + credited free-licensed photos render, with caption", async () => {
+test("only editor-uploaded photos render, with caption (auto photo system removed 2026-12-25)", async () => {
   const uploaded = "https://avmyhdzoemnpnmrrtfov.supabase.co/storage/v1/object/public/story-images/vantara/123-photo.jpg";
   const row = { ...vantaraRow, image_url: uploaded, image_caption: "Vantara centre. Photo: Editor" };
   const { elements, sandbox } = loadPortal([row]);
@@ -52,12 +52,13 @@ test("editor-uploaded + credited free-licensed photos render, with caption", asy
   const html = Object.values(elements).map((e) => e.innerHTML).join("");
   assert.ok(html.includes(uploaded), "uploaded photo renders on homepage");
   assert.ok(html.includes("<figcaption>Vantara centre. Photo: Editor</figcaption>"), "caption renders");
-  // Credited free-licensed headline photo renders; uncredited does not.
+  // Auto photos never render, even credited (system removed).
   const wiki = "https://upload.wikimedia.org/wikipedia/commons/a/ab/X.jpg";
   assert.equal(sandbox.window.TheReports.storyPhoto(
-    { imageUrl: wiki, imageCaption: "Photo: A / Wikimedia Commons (CC BY 4.0)" }), wiki);
+    { imageUrl: wiki, imageCaption: "Photo: A / Wikimedia Commons (CC BY 4.0)" }), "");
+  const flickr = "https://live.staticflickr.com/1/2_x.jpg";
   assert.equal(sandbox.window.TheReports.storyPhoto(
-    { imageUrl: wiki, imageCaption: "cap" }), "");
+    { imageUrl: flickr, imageCaption: "Photo: A / Openverse (CC BY 4.0)" }), "");
   const TR = sandbox.window.TheReports;
   assert.equal(TR.storyPhoto({ imageUrl: uploaded }), uploaded);
   assert.equal(TR.storyPhoto({ image_url: uploaded }), uploaded);
@@ -71,9 +72,10 @@ test("editor-uploaded + credited free-licensed photos render, with caption", asy
   for (const f of ["assets/js/site.js","assets/js/browse.js","assets/js/article.js"])
     assert.ok(read(f).includes("photoFigure"), f + " renders uploaded photo");
   const poll = read("api/poll-news.js");
-  assert.ok(poll.includes("findFreeImageCandidates"), "pipeline finds free headline photo");
-  assert.ok(poll.includes("pickUniqueCandidate"), "photo unique, never reused");
-  assert.ok(poll.includes("image_url: photo ? photo.url : null"), "draft gets photo or none");
+  assert.ok(!poll.includes("findFreeImageCandidates"), "no auto photo search in poll");
+  assert.ok(!poll.includes("free-images"), "free-images module removed");
+  assert.ok(poll.includes("image_url: null"), "drafts insert with no auto photo");
+  assert.ok(!read("api/_story.js").includes("wikimedia"), "share preview manual-only");
   const admin = read("assets/js/admin.js");
   assert.ok(admin.includes("/storage\\/v1\\/object\\/public\\/story-images\\/"), "admin keeps only uploaded photos");
   assert.ok(admin.includes("image_url: rowPhotoUrl(d) || null"), "approve preserves photo");

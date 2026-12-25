@@ -12,7 +12,6 @@
 // editor approval queue is the only publishing gate.
 import { createHash, timingSafeEqual } from "node:crypto";
 import { slugify, storyHash, guessCategory, scoreStory } from "../pipeline/lib.mjs";
-import { findFreeImageCandidates, pickUniqueCandidate, imageIdentityKey } from "../pipeline/free-images.mjs";
 
 export const config = { maxDuration: 60 };
 
@@ -600,7 +599,7 @@ function supabaseRpc(env) {
       const [seenResult, headlinesResult] = await Promise.allSettled([
         rpc("poll_seen", { p_secret: secret }),
         fetchJson(
-          `${url}/rest/v1/stories?select=headline,image_url&order=published_at.desc&limit=500`,
+          `${url}/rest/v1/stories?select=headline&order=published_at.desc&limit=500`,
           { headers: { apikey: key, Accept: "application/json" } }, 8000),
       ]);
       if (seenResult.status === "rejected") throw seenResult.reason;
@@ -609,23 +608,10 @@ function supabaseRpc(env) {
           Array.isArray(headlinesResult.value)
         ? headlinesResult.value.map((r) => r?.headline).filter(Boolean)
         : [];
-      // Photo uniqueness (editor 2026-12-25): never reuse a photo.
-      // Used = pending drafts + published (poll_seen image_urls when
-      // the updated RPC is installed) + recent published via REST.
-      const usedPhotoKeys = new Set();
-      for (const u of data?.image_urls || []) {
-        const k = imageIdentityKey(u); if (k) usedPhotoKeys.add(k);
-      }
-      if (headlinesResult.status === "fulfilled" && Array.isArray(headlinesResult.value)) {
-        for (const r of headlinesResult.value) {
-          const k = imageIdentityKey(r?.image_url); if (k) usedPhotoKeys.add(k);
-        }
-      }
       return {
         hashes: new Set(data?.hashes || []),
         slugs: new Set(data?.slugs || []),
         headlines: headlines.slice(0, 50),
-        usedPhotoKeys,
       };
     },
     async insertCandidateDraft(candidate, draft) {
@@ -1036,20 +1022,10 @@ export async function runPoll({ env = process.env, dryRun = false } = {}) {
     // Draft first: if Gemini fails we skip without marking the story seen,
     // so a later run can retry and the queue stays clean.
     const draft = await generateDraft(env, cluster, modelState, runDeadline);
-    // Free-licensed headline photo (editor approved 2026-12-25):
-    // strict entity relevance, CC0/PD/CC BY/CC BY-SA only, credit in
-    // caption, unique across drafts/stories. No confident unique
-    // match -> no photo. Editor sees it in admin before approving
-    // and can replace/remove it. Fail-soft: photo never blocks draft.
-    let photo = null;
-    try {
-      const found = await findFreeImageCandidates(draft.headline, {
-        tags: draft.tags, timeoutMs: 3500,
-      });
-      photo = pickUniqueCandidate(found.candidates, seen.usedPhotoKeys);
-      if (photo) seen.usedPhotoKeys.add(imageIdentityKey(photo.url)); // reserve synchronously
-    } catch { photo = null; }
-    // Reserve the slug synchronously (no await between check and add) so
+    // No auto photo (editor removed the system 2026-12-25:
+    // "Photo bakwas or irrelevant hai sari" / "Hatao yeh system").
+    // Drafts insert with no image; only her manual admin upload
+    // (story-images) ever shows. Reserve the slug synchronously (no await between check and add) so
     // parallel drafts cannot claim the same slug.
     let slug = draft.slug;
     if (seen.slugs.has(slug)) slug = `${slug}-${cluster.lead.hash.slice(0, 6)}`;
@@ -1081,8 +1057,8 @@ export async function runPoll({ env = process.env, dryRun = false } = {}) {
         meta_description: draft.meta_description,
         tags: draft.tags,
         image_prompt: draft.image_prompt,
-        image_url: photo ? photo.url : null,
-        image_caption: photo ? photo.caption : null,
+        image_url: null,
+        image_caption: null,
         ai_assisted: true,
       },
     );
@@ -1097,7 +1073,6 @@ export async function runPoll({ env = process.env, dryRun = false } = {}) {
       score: cluster.score,
       crossChecked: cluster.crossChecked,
       status: "pending",
-      photo: photo ? photo.caption : null,
     };
   };
 

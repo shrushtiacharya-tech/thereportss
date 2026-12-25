@@ -60,17 +60,12 @@
   }
 
 
-  /* ---------- story photo (editor 2026-12-25): her own upload
-     (Supabase Storage story-images) OR a free-licensed headline
-     photo found by the pipeline (Wikimedia/Openverse, credit in
-     caption) shown here for her approval. Manual upload overrides;
+  /* ---------- story photo (editor 2026-12-25, auto photo system
+     removed): ONLY her own upload (Supabase Storage story-images).
      Remove clears it. Other image_urls are dropped on save/approve. */
   function uploadedPhotoUrl(url, caption) {
     var u = String(url || "").trim();
     if (/^https:\/\/[^\s"']+\/storage\/v1\/object\/public\/story-images\//i.test(u)) return u;
-    var credited = /\/ (Wikimedia Commons|Openverse) \((CC0|Public domain|CC BY|CC BY-SA)/.test(String(caption || ""));
-    if (credited && /^https:\/\/(upload|thumb)\.wikimedia\.org\//i.test(u)) return u;
-    if (credited && /^https:\/\/live\.staticflickr\.com\//i.test(u)) return u;
     return "";
   }
   function rowPhotoUrl(row) { return uploadedPhotoUrl(row && row.image_url, row && row.image_caption); }
@@ -90,7 +85,7 @@
     return '<div class="photo-status no-photo">' +
       '<span class="photo-thumb photo-thumb-empty" aria-hidden="true">No photo</span>' +
       '<span class="badge warn photo-badge">\u2715 Photo nahi hai</span>' +
-      '<span class="photo-caption">Sahi free photo nahi mili — Edit karke upload kar sakti ho</span></div>';
+      '<span class="photo-caption">Photo nahi hai — Edit karke upload kar sakti ho</span></div>';
   }
   function applyPhotoFilter(rows, filter) {
     if (filter === "photo") return rows.filter(hasPhoto);

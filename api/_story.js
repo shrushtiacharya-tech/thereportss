@@ -5,7 +5,6 @@
 // into the HTML on the server for share previews to show them.
 //
 // Photo policy (editor, 2026-12-25): her own admin upload (Supabase
-// Storage "story-images") OR a credited free-licensed headline photo
 // (Wikimedia Commons/Openverse) she approved in admin counts as the
 // article image. Other asset/stock/agency URLs never appear.
 
@@ -20,9 +19,6 @@ export const SITE = "https://www.thereports.co.in";
 export function editorPhoto(url, caption) {
   const u = String(url || "").trim();
   if (/^https:\/\/[^\s"']+\/storage\/v1\/object\/public\/story-images\//i.test(u)) return u;
-  const credited = /\/ (Wikimedia Commons|Openverse) \((CC0|Public domain|CC BY|CC BY-SA)/.test(String(caption || ""));
-  if (credited && /^https:\/\/(upload|thumb)\.wikimedia\.org\//i.test(u)) return u;
-  if (credited && /^https:\/\/live\.staticflickr\.com\//i.test(u)) return u;
   return "";
 }
 

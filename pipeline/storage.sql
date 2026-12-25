@@ -18,7 +18,7 @@ create policy "editor uploads story images"
   to authenticated
   with check (
     bucket_id = 'story-images'
-    and (auth.jwt() ->> 'email') = 'shrushtiacharya@gmail.com'
+    and (auth.jwt() ->> 'email') in ('shrushtiacharya@gmail.com', 'h4rsvardhan@gmail.com')
   );
 
 drop policy if exists "editor updates story images" on storage.objects;
@@ -27,11 +27,11 @@ create policy "editor updates story images"
   to authenticated
   using (
     bucket_id = 'story-images'
-    and (auth.jwt() ->> 'email') = 'shrushtiacharya@gmail.com'
+    and (auth.jwt() ->> 'email') in ('shrushtiacharya@gmail.com', 'h4rsvardhan@gmail.com')
   )
   with check (
     bucket_id = 'story-images'
-    and (auth.jwt() ->> 'email') = 'shrushtiacharya@gmail.com'
+    and (auth.jwt() ->> 'email') in ('shrushtiacharya@gmail.com', 'h4rsvardhan@gmail.com')
   );
 
 drop policy if exists "editor deletes story images" on storage.objects;
@@ -40,5 +40,5 @@ create policy "editor deletes story images"
   to authenticated
   using (
     bucket_id = 'story-images'
-    and (auth.jwt() ->> 'email') = 'shrushtiacharya@gmail.com'
+    and (auth.jwt() ->> 'email') in ('shrushtiacharya@gmail.com', 'h4rsvardhan@gmail.com')
   );

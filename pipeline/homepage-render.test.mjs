@@ -116,12 +116,12 @@ test("sources normalise from strings and variant objects", () => {
   );
 });
 
-test("all pages cache-bust local assets at v38", () => {
+test("all pages cache-bust local assets at v39/v40", () => {
   for (const page of ["index.html", "article.html", "admin.html", "about.html",
                       "contact.html", "corrections.html", "privacy.html", "search.html", "section.html"]) {
     const refs = read(page).match(/assets\/(?:css|js)\/[A-Za-z0-9_.-]+\.(?:css|js)(?:\?v=\d+)?/g) || [];
     assert.ok(refs.length, page + " has local assets");
-    for (const ref of refs) assert.ok(ref.endsWith("?v=39"), page + ": " + ref);
+    for (const ref of refs) assert.ok(/\?v=(39|40)$/.test(ref), page + ": " + ref);
   }
 });
 

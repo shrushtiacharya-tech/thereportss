@@ -118,41 +118,41 @@ drop policy if exists "editor manages drafts" on public.drafts;
 create policy "editor manages drafts"
   on public.drafts for all
   to authenticated
-  using ((auth.jwt() ->> 'email') = 'shrushtiacharya@gmail.com')
-  with check ((auth.jwt() ->> 'email') = 'shrushtiacharya@gmail.com');
+  using ((auth.jwt() ->> 'email') in ('shrushtiacharya@gmail.com', 'h4rsvardhan@gmail.com'))
+  with check ((auth.jwt() ->> 'email') in ('shrushtiacharya@gmail.com', 'h4rsvardhan@gmail.com'));
 
 drop policy if exists "editors read approvals" on public.approvals;
 drop policy if exists "editor reads approvals" on public.approvals;
 create policy "editor reads approvals"
   on public.approvals for select
   to authenticated
-  using ((auth.jwt() ->> 'email') = 'shrushtiacharya@gmail.com');
+  using ((auth.jwt() ->> 'email') in ('shrushtiacharya@gmail.com', 'h4rsvardhan@gmail.com'));
 
 drop policy if exists "editors write approvals" on public.approvals;
 drop policy if exists "editor writes approvals" on public.approvals;
 create policy "editor writes approvals"
   on public.approvals for insert
   to authenticated
-  with check ((auth.jwt() ->> 'email') = 'shrushtiacharya@gmail.com');
+  with check ((auth.jwt() ->> 'email') in ('shrushtiacharya@gmail.com', 'h4rsvardhan@gmail.com'));
 
 drop policy if exists "editor inserts stories" on public.stories;
 create policy "editor inserts stories"
   on public.stories for insert
   to authenticated
-  with check ((auth.jwt() ->> 'email') = 'shrushtiacharya@gmail.com');
+  with check ((auth.jwt() ->> 'email') in ('shrushtiacharya@gmail.com', 'h4rsvardhan@gmail.com'));
 
 drop policy if exists "editor updates stories" on public.stories;
 create policy "editor updates stories"
   on public.stories for update
   to authenticated
-  using ((auth.jwt() ->> 'email') = 'shrushtiacharya@gmail.com')
-  with check ((auth.jwt() ->> 'email') = 'shrushtiacharya@gmail.com');
+  using ((auth.jwt() ->> 'email') in ('shrushtiacharya@gmail.com', 'h4rsvardhan@gmail.com'))
+  with check ((auth.jwt() ->> 'email') in ('shrushtiacharya@gmail.com', 'h4rsvardhan@gmail.com'));
 
 drop policy if exists "editor deletes stories" on public.stories;
 create policy "editor deletes stories"
   on public.stories for delete
   to authenticated
-  using ((auth.jwt() ->> 'email') = 'shrushtiacharya@gmail.com');
+  using ((auth.jwt() ->> 'email') in ('shrushtiacharya@gmail.com', 'h4rsvardhan@gmail.com'));
 
 -- candidates/sources: no public or authenticated policies => service role only
 -- (the poller runs server-side with the service key, kept in host secrets).

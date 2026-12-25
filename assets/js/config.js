@@ -7,5 +7,5 @@
 window.TheReportsConfig = {
   SUPABASE_URL: "https://avmyhdzoemnpnmrrtfov.supabase.co",
   SUPABASE_PUBLISHABLE_KEY: "sb_publishable_0TCyluwNGkS0eiI5ChWIQA_xMZSaV2S",
-  EDITOR_EMAIL: "shrushtiacharya@gmail.com"
+  EDITOR_EMAILS: ["shrushtiacharya@gmail.com", "h4rsvardhan@gmail.com"]
 };

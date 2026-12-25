@@ -720,21 +720,17 @@
   /* Published stories from the database, newest first.
      Resolves to [] on any failure so callers fall back to static stories. */
 
-  /* Story photos (editor decision 2026-12-25): a photo the editor
-     uploaded herself (Supabase Storage "story-images"), OR a
-     free-licensed headline photo the pipeline found (Wikimedia
-     Commons / Openverse, credit caption required) that she saw in
-     admin before approving. Anything else (old asset/stock/agency
-     URLs) never renders. */
+  /* Story photos (editor decision 2026-12-25, auto photo system
+     removed): ONLY a photo the editor uploaded herself (Supabase
+     Storage "story-images") renders. Anything else (auto/stock/
+     agency URLs) never renders. Static Opinion buying-guide product
+     photos in this bundle are separate, editor-directed content. */
   function beginPhotoRender() {}
   function withPhotoFallback(story) { return story; }
   function storyPhoto(story) {
     var url = String((story && (story.imageUrl || story.image_url)) || "").trim();
     if (/^https:\/\/[^\s"']+\/storage\/v1\/object\/public\/story-images\//i.test(url)) return url;
     var caption = String((story && (story.imageCaption || story.image_caption)) || "");
-    var credited = /\/ (Wikimedia Commons|Openverse) \((CC0|Public domain|CC BY|CC BY-SA)/.test(caption);
-    if (credited && /^https:\/\/(upload|thumb)\.wikimedia\.org\//i.test(url)) return url;
-    if (credited && /^https:\/\/live\.staticflickr\.com\//i.test(url)) return url;
     return "";
   }
   function storyPhotoCaption(story) {

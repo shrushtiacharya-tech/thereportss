@@ -709,7 +709,10 @@
       show("auth-view");
       return;
     }
-    if (email.toLowerCase() !== String(cfg.EDITOR_EMAIL || "").toLowerCase()) {
+    var editorEmails = (cfg.EDITOR_EMAILS || [cfg.EDITOR_EMAIL]).map(function (e) {
+      return String(e || "").toLowerCase();
+    });
+    if (editorEmails.indexOf(email.toLowerCase()) === -1) {
       editorEmail = null;
       document.getElementById("denied-email").textContent = email;
       show("denied-view");

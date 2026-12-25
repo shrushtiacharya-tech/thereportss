@@ -4,10 +4,10 @@
 // page JavaScript, so the article's own headline/photo must be put
 // into the HTML on the server for share previews to show them.
 //
-// Photo policy (editor, 2026-12-21): only a photo the editor herself
-// uploaded in admin (Supabase Storage bucket "story-images") counts
-// as the article image. Pipeline/asset/stock image_url values never
-// render on the site and must not appear in share previews either.
+// Photo policy (editor, 2026-12-25): her own admin upload (Supabase
+// Storage "story-images") OR a credited free-licensed headline photo
+// (Wikimedia Commons/Openverse) she approved in admin counts as the
+// article image. Other asset/stock/agency URLs never appear.
 
 const ENV = typeof process !== "undefined" && process.env ? process.env : {};
 export const SUPABASE_URL = (ENV.SUPABASE_URL ||
@@ -17,11 +17,13 @@ export const PUBLISHABLE_KEY = (ENV.SUPABASE_PUBLISHABLE_KEY ||
 
 export const SITE = "https://www.thereports.co.in";
 
-export function editorPhoto(url) {
+export function editorPhoto(url, caption) {
   const u = String(url || "").trim();
-  return /^https:\/\/[^\s"']+\/storage\/v1\/object\/public\/story-images\//i.test(u)
-    ? u
-    : "";
+  if (/^https:\/\/[^\s"']+\/storage\/v1\/object\/public\/story-images\//i.test(u)) return u;
+  const credited = /\/ (Wikimedia Commons|Openverse) \((CC0|Public domain|CC BY|CC BY-SA)/.test(String(caption || ""));
+  if (credited && /^https:\/\/(upload|thumb)\.wikimedia\.org\//i.test(u)) return u;
+  if (credited && /^https:\/\/live\.staticflickr\.com\//i.test(u)) return u;
+  return "";
 }
 
 async function fetchDbStory(slug) {
@@ -45,7 +47,7 @@ async function fetchDbStory(slug) {
     summary: s.meta_description || s.summary || "",
     category: s.category || "",
     author: s.author || "The Reports Desk",
-    image: editorPhoto(s.image_url),
+    image: editorPhoto(s.image_url, s.image_caption),
     imageCaption: s.image_caption || "",
     publishedAt: s.published_at || "",
     updatedAt: s.updated_at || s.published_at || "",

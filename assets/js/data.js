@@ -720,14 +720,22 @@
   /* Published stories from the database, newest first.
      Resolves to [] on any failure so callers fall back to static stories. */
 
-  /* Editor-uploaded photos only (2026-12-21): a photo Rashi herself
-     uploaded in admin (Supabase Storage bucket "story-images") renders
-     with the news. Pipeline/file/static/fallback photos never render. */
+  /* Story photos (editor decision 2026-12-25): a photo the editor
+     uploaded herself (Supabase Storage "story-images"), OR a
+     free-licensed headline photo the pipeline found (Wikimedia
+     Commons / Openverse, credit caption required) that she saw in
+     admin before approving. Anything else (old asset/stock/agency
+     URLs) never renders. */
   function beginPhotoRender() {}
   function withPhotoFallback(story) { return story; }
   function storyPhoto(story) {
     var url = String((story && (story.imageUrl || story.image_url)) || "").trim();
-    return /^https:\/\/[^\s"']+\/storage\/v1\/object\/public\/story-images\//i.test(url) ? url : "";
+    if (/^https:\/\/[^\s"']+\/storage\/v1\/object\/public\/story-images\//i.test(url)) return url;
+    var caption = String((story && (story.imageCaption || story.image_caption)) || "");
+    var credited = /\/ (Wikimedia Commons|Openverse) \((CC0|Public domain|CC BY|CC BY-SA)/.test(caption);
+    if (credited && /^https:\/\/(upload|thumb)\.wikimedia\.org\//i.test(url)) return url;
+    if (credited && /^https:\/\/live\.staticflickr\.com\//i.test(url)) return url;
+    return "";
   }
   function storyPhotoCaption(story) {
     return storyPhoto(story) ? String((story && (story.imageCaption || story.image_caption)) || "").trim() : "";

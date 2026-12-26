@@ -8,7 +8,7 @@
   var TR = window.TheReports;
   var esc = TR.esc;
   var params = new URLSearchParams(window.location.search);
-  var slug = params.get("id") || "chinakuri-mine-blast-42-bodies-located";
+  var slug = params.get("id") || decodeURIComponent((window.location.pathname.match(/^\/news\/(.+?)\/?$/) || [])[1] || "") || "chinakuri-mine-blast-42-bodies-located";
 
   function fmt(iso) {
     var d = new Date(iso);
@@ -72,7 +72,7 @@
   }
 
   function render(story, pool) {
-    var canonical = "https://www.thereports.co.in/article.html?id=" +
+    var canonical = "https://www.thereports.co.in/news/" +
       encodeURIComponent(story.slug || story.id);
     var description = story.metaDescription || story.summary || "";
 
@@ -179,7 +179,7 @@
     document.getElementById("related-cards").innerHTML = related.map(function (s) {
       return '<article class="card">' + TR.photoFigure(s, "card-photo") +
         '<p class="eyebrow">' + esc(s.category) + "</p>" +
-        '<h3><a href="article.html?id=' + encodeURIComponent(s.slug || s.id) + '">' + esc(s.headline) + "</a></h3>" +
+        '<h3><a href="/news/' + encodeURIComponent(s.slug || s.id) + '">' + esc(s.headline) + "</a></h3>" +
         "<p>" + esc(s.summary || "") + "</p>" + stamp(s) + "</article>";
     }).join("");
     wireShare(story);

@@ -6,6 +6,7 @@
   var TR = window.TheReports;
   var esc = TR.esc;
   var params = new URLSearchParams(window.location.search);
+  function sectionFromPath() { var m = window.location.pathname.match(/^\/section\/(.+?)\/?$/); if (!m) return ""; var slug = decodeURIComponent(m[1]).toLowerCase(); var map = {"india":"India","madhya-pradesh":"Madhya Pradesh","politics":"Politics","world":"World","business":"Business","technology":"Technology","tech":"Technology","sports":"Sports","entertainment":"Entertainment","opinion":"Opinion"}; return map[slug] || ""; }
   var mode = document.body.getAttribute("data-browse"); // "search" | "section"
   /* Day-wise pages (2026-12-21): one IST day's news per page.
      Page 1 is the newest day; Next goes to the next (older) day page,
@@ -64,7 +65,7 @@
   if (dateEl) dateEl.textContent = new Date().toLocaleDateString("en-IN",
     { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + " | New Delhi";
 
-  function articleUrl(s) { return "article.html?id=" + encodeURIComponent(s.slug || s.id); }
+  function articleUrl(s) { return "/news/" + encodeURIComponent(s.slug || s.id); }
   function stamp(s) {
     var iso = s.publishedAt || s.updatedAt || "";
     var d = new Date(iso);
@@ -111,7 +112,7 @@
   }
 
   function renderSection(all) {
-    var wanted = (params.get("section") || "").trim();
+    var wanted = (params.get("section") || sectionFromPath()).trim();
     var section = TR.sections.filter(function (s) {
       return s.toLowerCase() === wanted.toLowerCase();
     })[0];
@@ -150,7 +151,7 @@
       setMeta('meta[property="og:description"]', desc);
       setMeta('meta[name="twitter:title"]', document.title);
       setMeta('meta[name="twitter:description"]', desc);
-      var canon = "https://www.thereports.co.in/section.html?section=" + encodeURIComponent(section);
+      var canon = "https://www.thereports.co.in/section/" + section.toLowerCase().replace(/\s+/g, "-");
       var link = document.querySelector('link[rel="canonical"]');
       if (link) link.setAttribute("href", canon);
       setMeta('meta[property="og:url"]', canon);
@@ -206,7 +207,7 @@
   }
   render(TR.stories);
   var fetchOpts = mode === "section"
-    ? { limit: 200, category: (params.get("section") || "").trim() }
+    ? { limit: 200, category: (params.get("section") || sectionFromPath()).trim() }
     : { limit: 500 };
   TR.fetchDbStories(fetchOpts).then(function (dbStories) {
     if (dbStories.length) render(TR.mergeStories(dbStories).all);

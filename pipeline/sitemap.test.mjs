@@ -46,17 +46,17 @@ test("sitemap lists static pages, sections, guides and all stories once", () => 
   assert.ok(xml.includes("<loc>https://www.thereports.co.in/</loc>"));
   for (const section of SECTIONS) {
     assert.ok(
-      xml.includes("/section.html?section=" + encodeURIComponent(section).replace(/%20/g, "%20")),
+      xml.includes("/section/" + section.toLowerCase().replace(/\s+/g, "-")),
       section + " section listed"
     );
   }
   for (const slug of GUIDE_SLUGS) {
-    assert.ok(xml.includes("article.html?id=" + slug), slug + " guide listed");
+    assert.ok(xml.includes("/news/" + slug), slug + " guide listed");
   }
   for (const story of stories) {
-    assert.ok(xml.includes("article.html?id=" + story.slug), story.slug + " listed");
+    assert.ok(xml.includes("/news/" + story.slug), story.slug + " listed");
   }
-  const guideCount = xml.split("article.html?id=best-phones-under-20000-india").length - 1;
+  const guideCount = xml.split("news/best-phones-under-20000-india").length - 1;
   assert.equal(guideCount, 1, "guide slug not duplicated");
   assert.ok(xml.includes("<lastmod>2026-12-24T20:05:00+05:30</lastmod>"), "IST lastmod");
 });
@@ -64,7 +64,7 @@ test("sitemap lists static pages, sections, guides and all stories once", () => 
 test("sitemap falls back to static pages when no stories load", () => {
   const xml = buildSitemapXml([], now);
   assert.ok(xml.includes("<loc>https://www.thereports.co.in/</loc>"));
-  assert.ok(xml.includes("section.html?section=India"));
+  assert.ok(xml.includes("/section/india"));
   assert.ok(xml.trimEnd().endsWith("</urlset>"));
 });
 

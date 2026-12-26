@@ -19,6 +19,8 @@ export default async function handler(req, res) {
     return;
   }
   let html = shell;
+  const istDate = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
+  html = html.replace('<span id="today-line">New Delhi</span>', '<span id="today-line">' + istDate + " | New Delhi</span>");
   if (latest.length) {
     /* Match site.js render order (fresh 4, then lead + secondary) so
        the first paint already shows the latest lead story instead of

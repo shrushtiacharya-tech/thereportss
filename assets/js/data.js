@@ -308,7 +308,7 @@
     },
     {
           "id": "best-phones-under-20000-india",
-          "category": "Opinion",
+          "category": "Technology",
           "author": "The Reports Desk",
           "publishedAt": "2026-12-22T21:32:00+05:30",
           "headline": "5 Best Phones Under ₹20,000 in India (December 2026)",
@@ -368,7 +368,7 @@
     },
     {
           "id": "best-laptops-under-50000-india",
-          "category": "Opinion",
+          "category": "Technology",
           "author": "The Reports Desk",
           "publishedAt": "2026-12-22T21:31:00+05:30",
           "headline": "Best Laptops Under ₹50,000 in India for Students & Office Work (December 2026)",
@@ -428,7 +428,7 @@
     },
     {
           "id": "best-camera-phones-under-30000-india",
-          "category": "Opinion",
+          "category": "Technology",
           "author": "The Reports Desk",
           "publishedAt": "2026-12-22T21:30:00+05:30",
           "headline": "Best Camera Phones Under ₹30,000 in India (December 2026)",
@@ -488,7 +488,7 @@
     },
     {
           "id": "best-earbuds-under-2000-india",
-          "category": "Opinion",
+          "category": "Technology",
           "author": "The Reports Desk",
           "publishedAt": "2026-12-22T21:29:00+05:30",
           "headline": "Best Earbuds Under ₹2,000 in India (December 2026)",
@@ -548,7 +548,7 @@
     },
     {
           "id": "best-smartwatches-under-5000-india",
-          "category": "Opinion",
+          "category": "Technology",
           "author": "The Reports Desk",
           "publishedAt": "2026-12-22T21:28:00+05:30",
           "headline": "Best Smartwatches Under ₹5,000 in India (December 2026)",
@@ -1000,7 +1000,7 @@
   }
 
   function canonicalUrl(story) {
-    return "https://www.thereports.co.in/article.html?id=" +
+    return "https://www.thereports.co.in/news/" +
       encodeURIComponent(story.slug || story.id);
   }
 

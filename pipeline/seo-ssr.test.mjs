@@ -86,8 +86,8 @@ test("single h1: masthead is site-title except homepage; headline/section/search
   assert.equal(h1s(read("article.html")), 0);
   assert.equal(h1s(renderArticle(story)), 1);
   for (const page of ["article.html", "section.html", "search.html"]) {
-    assert.match(read(page), /<p class="site-title"><a href="index\.html">The Reports<\/a><\/p>/, page);
-    assert.doesNotMatch(read(page), /<h1><a href="index\.html">The Reports<\/a><\/h1>/, page);
+    assert.match(read(page), /<p class="site-title"><a href="/index\.html">The Reports<\/a><\/p>/, page);
+    assert.doesNotMatch(read(page), /<h1><a href="/index\.html">The Reports<\/a><\/h1>/, page);
   }
   assert.equal(h1s(read("section.html")), 1);
   assert.match(read("section.html"), /<h1 id="browse-heading">Section<\/h1>/);
@@ -96,7 +96,7 @@ test("single h1: masthead is site-title except homepage; headline/section/search
   assert.match(read("api/section.js"), /'<h1 id="browse-heading">Section<\/h1>'/);
   // Homepage keeps the masthead as its only h1.
   assert.equal(h1s(read("index.html")), 1);
-  assert.match(read("index.html"), /<h1><a href="index\.html">The Reports<\/a>/);
+  assert.match(read("index.html"), /<h1><a href="/index\.html">The Reports<\/a>/);
   // Identical masthead look for the demoted element, incl. desktop.
   assert.match(read("assets/css/styles.css"), /\.masthead h1,\.masthead \.site-title\{/);
   assert.match(read("assets/css/desktop.css"), /\.masthead h1, \.masthead \.site-title \{ font-size: 76px; \}/);

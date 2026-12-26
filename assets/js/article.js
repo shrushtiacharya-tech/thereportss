@@ -163,10 +163,10 @@
       TR.photoFigure(story, "hero-photo", true) +
       '<div class="body">' + body + "</div>" +
       '<div class="disclosure">Edited by <strong>Shrushti Acharya</strong> (editor@thereports.co.in). ' +
-        'Errors can be reported via our <a href="corrections.html">Corrections</a> page.</div>' +
+        'Errors can be reported via our <a href="/corrections.html">Corrections</a> page.</div>' +
       '<p class="source-credit"><strong>Sources:</strong> ' + (sourceLinks || "The Reports Desk") + "</p>" +
       '<nav class="tags" aria-label="Tags">' + tags.map(function (t) {
-        return '<a href="search.html?q=' + encodeURIComponent(t) + '">' + esc(t) + "</a>";
+        return '<a href="/search.html?q=' + encodeURIComponent(t) + '">' + esc(t) + "</a>";
       }).join("") + "</nav>";
 
     var others = (TR.dedupeStories ? TR.dedupeStories(pool) : pool).filter(function (s) {

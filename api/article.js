@@ -50,11 +50,12 @@ function dropMeta(html, attr, key) {
 
 export default async function handler(req, res) {
   const slug = String((req.query && req.query.id) || "").trim();
+  const [shellRes, story] = await Promise.all([
+    fetch(SITE + "/article-shell.html").catch(() => null),
+    slug ? fetchStory(slug).catch(() => null) : Promise.resolve(null),
+  ]);
   let shell = "";
-  try {
-    const r = await fetch(SITE + "/article-shell.html");
-    if (r.ok) shell = await r.text();
-  } catch { /* fall through to redirect below */ }
+  try { if (shellRes && shellRes.ok) shell = await shellRes.text(); } catch { /* redirect below */ }
 
   if (!shell) {
     res.writeHead(302, {
@@ -66,7 +67,6 @@ export default async function handler(req, res) {
   }
 
   let html = shell;
-  const story = slug ? await fetchStory(slug) : null;
   if (story) {
     const canonical = SITE + "/news/" + encodeURIComponent(story.slug);
     const title = story.headline + " | The Reports";
@@ -83,6 +83,7 @@ export default async function handler(req, res) {
     html = html.replace(
       /(<link\s+rel="canonical"\s+href=")[^"]*(")/i, "$1" + canonical + "$2");
     html = setMeta(html, "name", "description", description);
+    html = setMeta(html, "name", "robots", "max-image-preview:large");
     html = setMeta(html, "property", "og:title", story.headline);
     html = setMeta(html, "property", "og:description", description);
     html = setMeta(html, "property", "og:url", canonical);
@@ -113,6 +114,9 @@ export default async function handler(req, res) {
     html = setMeta(html, "name", "twitter:image", image);
     html = setMeta(html, "property", "og:site_name", "The Reports");
     html = setMeta(html, "property", "og:type", "article");
+    if (story.image) html = html.replace("</head>",
+      '<link rel="preload" as="image" fetchpriority="high" href="' +
+      esc(image.replace(SITE, "")) + '">\n</head>');
 
     // Real NewsArticle structured data on the server: the shell
     // ships a generic placeholder ("Article headline", launch date)
@@ -128,6 +132,7 @@ export default async function handler(req, res) {
       datePublished: story.publishedAt || undefined,
       dateModified: story.updatedAt || story.publishedAt || undefined,
       author: { "@type": "Organization", name: story.author || "The Reports Desk" },
+      editor: { "@type": "Person", name: "Shrushti Acharya", url: SITE + "/author.html" },
       publisher: {
         "@type": "NewsMediaOrganization",
         name: "The Reports",
@@ -206,6 +211,8 @@ export default async function handler(req, res) {
     // Body and related links are server-rendered above; page JS
     // refreshes them live after load.
     "Cache-Control": "public, s-maxage=300, stale-while-revalidate=86400",
+    "CDN-Cache-Control": "public, s-maxage=300, stale-while-revalidate=86400",
+    "Vercel-CDN-Cache-Control": "public, s-maxage=300, stale-while-revalidate=86400",
   });
   res.end(html);
 }

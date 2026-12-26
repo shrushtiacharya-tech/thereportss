@@ -44,6 +44,8 @@ const STATIC_PAGES = [
   { path: "/contact.html", priority: "0.5", changefreq: "monthly" },
   { path: "/corrections.html", priority: "0.5", changefreq: "monthly" },
   { path: "/privacy.html", priority: "0.5", changefreq: "monthly" },
+  { path: "/editorial-policy.html", priority: "0.5", changefreq: "monthly" },
+  { path: "/author.html", priority: "0.5", changefreq: "monthly" },
 ];
 
 export const MAX_SITEMAP_STORIES = 5000;

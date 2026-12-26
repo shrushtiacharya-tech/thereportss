@@ -439,7 +439,10 @@
       }).then(function (res) {
         if (res.error) throw new Error("story published, but draft status update failed: " + res.error.message);
         return recordApproval(d.id, "approved");
-      }).then(function () { editingId = null; }),
+      }).then(function () { editingId = null;
+        fetch("/api/indexnow", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ slug: d.slug }) }).catch(function () {});
+      }),
       "Approved and published to the homepage."
     );
   }

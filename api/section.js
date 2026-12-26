@@ -50,8 +50,8 @@ export default async function handler(req, res) {
     html = setMeta(html, "name", "twitter:title", title);
     html = setMeta(html, "name", "twitter:description", description);
     html = html.replace(
-      '<h2 id="browse-heading">Section</h2>',
-      '<h2 id="browse-heading">' + esc(brand) + "</h2>");
+      '<h1 id="browse-heading">Section</h1>',
+      '<h1 id="browse-heading">' + esc(brand) + "</h1>");
     const stories = earlyStories;
     if (stories.length) {
       html = html.replace(

@@ -18,7 +18,7 @@
   .topbar .tr-theme-btn { flex: 0 0 auto; margin-left: 10px; }
   .topbar .tr-theme-btn { min-height: 30px; }
   .masthead { padding: 24px 24px 16px; }
-  .masthead h1 { font-size: 76px; }
+  .masthead h1, .masthead .site-title { font-size: 76px; }
 
   /* Navigation wraps inside the page instead of running off the right edge. */
   .mainnav .wrap {

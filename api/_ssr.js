@@ -162,7 +162,7 @@ export function renderArticle(story) {
     photoFigure(story, "hero-photo", true) +
     '<div class="body">' + body + "</div>" +
     '<div class="disclosure">Edited by <strong><a href="/author.html">Shrushti Acharya</a></strong> (editor@thereports.co.in). ' +
-    'Errors can be reported via our <a href="corrections.html">Corrections</a> page.</div>' +
+    'Errors can be reported via our <a href="/corrections.html">Corrections</a> page.</div>' +
     '<p class="source-credit"><strong>Sources:</strong> ' + (sourceLinks || "The Reports Desk") + "</p>" +
     (tags.length
       ? '<nav class="tags" aria-label="Tags">' + tags.map((t) =>

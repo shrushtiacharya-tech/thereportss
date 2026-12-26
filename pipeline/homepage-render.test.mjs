@@ -260,25 +260,25 @@ test("google logo/favicon: raster icons, organization logo, og fallback", async 
   const pages = ["index.html","article.html","admin.html","about.html","contact.html","corrections.html","privacy.html","search.html","section.html"];
   for (const page of pages) {
     const html = read(page);
-    assert.ok(html.includes('<link rel="icon" href="/favicon.ico" sizes="48x48">'), page + " ico");
-    assert.ok(html.includes('sizes="48x48" href="/favicon-48.png"'), page + " png48");
-    assert.ok(html.includes('rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"'), page + " apple");
+    assert.ok(html.includes('<link rel="icon" href="/favicon.ico?v=2" sizes="48x48">'), page + " ico");
+    assert.ok(html.includes('sizes="48x48" href="/favicon-48.png?v=2"'), page + " png48");
+    assert.ok(html.includes('rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2"'), page + " apple");
     assert.ok(html.includes('rel="manifest"'), page + " manifest");
-    assert.ok(!html.includes("logo.svg\"") || html.includes("favicon.svg"), page);
+    assert.ok(!html.includes("logo.svg\"") || html.includes("favicon.svg?v=2"), page);
   }
   for (const page of ["index.html","article.html","search.html","section.html"]) {
     const html = read(page);
-    assert.ok(html.includes('og:image" content="https://www.thereports.co.in/og-image.png"'), page + " og");
-    assert.ok(html.includes('twitter:image" content="https://www.thereports.co.in/og-image.png"'), page + " twitter image");
+    assert.ok(html.includes('og:image" content="https://www.thereports.co.in/og-image.png?v=2"'), page + " og");
+    assert.ok(html.includes('twitter:image" content="https://www.thereports.co.in/og-image.png?v=2"'), page + " twitter image");
   }
   const index = read("index.html");
   assert.ok(index.includes('"@type": "NewsMediaOrganization"'));
-  assert.ok(index.includes('"url": "https://www.thereports.co.in/logo.png"'));
+  assert.ok(index.includes('"url": "https://www.thereports.co.in/logo.png?v=2"'));
   assert.ok(index.includes('"@type": "WebSite"') && index.includes("SearchAction"));
-  assert.ok(read("assets/js/article.js").includes("https://www.thereports.co.in/logo.png"));
+  assert.ok(read("assets/js/article.js").includes("https://www.thereports.co.in/logo.png?v=2"));
   const manifest = JSON.parse(read("manifest.webmanifest"));
-  assert.ok(manifest.icons.some((i) => i.src === "/icon-192.png" && i.sizes === "192x192"));
-  assert.ok(manifest.icons.some((i) => i.src === "/icon-512.png" && i.sizes === "512x512"));
+  assert.ok(manifest.icons.some((i) => i.src === "/icon-192.png?v=2" && i.sizes === "192x192"));
+  assert.ok(manifest.icons.some((i) => i.src === "/icon-512.png?v=2" && i.sizes === "512x512"));
   const robots = read("robots.txt");
   for (const p of ["/favicon.ico", "/logo.png", "/og-image.png"]) assert.ok(robots.includes("Allow: " + p), p);
   // Embedded raster icons decode to real PNG/ICO with expected dimensions.

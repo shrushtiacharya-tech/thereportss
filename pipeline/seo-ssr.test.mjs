@@ -31,7 +31,7 @@ test("article SSR has h1, summary, body, byline, editor, photo, sources", () => 
   assert.match(html, /<p>Doosra paragraph\.<\/p>/);
   assert.doesNotMatch(html, /AI-assisted draft/);
   assert.match(html, /Shrushti Acharya/);
-  assert.match(html, /story-images\/x\.jpg/);
+  assert.match(html, /\/images\/badi-khabar-headline--test-khabar\.webp/);
   assert.match(html, /<figcaption>Badi &lt;khabar&gt; &amp; &quot;headline&quot;<\/figcaption>/, "caption = headline");
   assert.match(html, /alt="Badi &lt;khabar&gt; &amp; &quot;headline&quot;"/, "alt = headline");
   assert.doesNotMatch(html, /Editor photo/, "manual caption not shown, headline caption instead");
@@ -100,4 +100,19 @@ test("single h1: masthead is site-title except homepage; headline/section/search
   // Identical masthead look for the demoted element, incl. desktop.
   assert.match(read("assets/css/styles.css"), /\.masthead h1,\.masthead \.site-title\{/);
   assert.match(read("assets/css/desktop.css"), /\.masthead h1, \.masthead \.site-title \{ font-size: 76px; \}/);
+});
+
+test("homepage SSR fills Top Stories and every section block with links", () => {
+  const home = readFileSync(new URL("../api/home.js", import.meta.url), "utf8");
+  assert.match(home, /fetchLatestStories\(\{ limit: 50 \}\)/);
+  assert.match(home, /most-read/);
+  for (const s of ["India", "Madhya Pradesh", "Politics", "World", "Business", "Technology", "Sports", "Entertainment", "Opinion"]) {
+    assert.ok(home.includes('"' + s + '"'), s);
+  }
+  assert.match(home, /renderCards\(inSection\)/);
+  const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  for (const id of ["section-india", "section-madhya-pradesh", "section-politics", "section-world", "section-business", "section-technology", "section-sports", "section-entertainment", "section-opinion"]) {
+    assert.ok(index.includes('id="' + id + '"'), id);
+    assert.ok(index.includes('id="' + id + '-block"'), id + "-block");
+  }
 });

@@ -66,7 +66,8 @@ export default async function handler(req, res) {
   let urlSections = [];
   try { urlSections = new URL(req.url || "", SITE).searchParams.getAll("section"); } catch { /* ignore */ }
   const legacySection = [].concat((req.query && req.query.section) || [], urlSections)
-    .map(String).find((v) => SECTIONS[v.trim()]);
+    .map(String).find((v) => SECTIONS[v.trim()]) ||
+    ((req.query && req.query.from === "legacy") ? slugMap[rawSection.toLowerCase().split(",")[0]] : "");
   if (legacySection) {
     res.writeHead(301, { Location: "/section/" +
       legacySection.trim().toLowerCase().replace(/\s+/g, "-") });

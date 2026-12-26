@@ -164,7 +164,7 @@
           "value": "India"
         }
       ],
-      "destination": "/section/india?",
+      "destination": "/section/india?from=legacy",
       "permanent": true
     },
     {
@@ -176,7 +176,7 @@
           "value": "Madhya Pradesh"
         }
       ],
-      "destination": "/section/madhya-pradesh?",
+      "destination": "/section/madhya-pradesh?from=legacy",
       "permanent": true
     },
     {
@@ -188,7 +188,7 @@
           "value": "Politics"
         }
       ],
-      "destination": "/section/politics?",
+      "destination": "/section/politics?from=legacy",
       "permanent": true
     },
     {
@@ -200,7 +200,7 @@
           "value": "World"
         }
       ],
-      "destination": "/section/world?",
+      "destination": "/section/world?from=legacy",
       "permanent": true
     },
     {
@@ -212,7 +212,7 @@
           "value": "Business"
         }
       ],
-      "destination": "/section/business?",
+      "destination": "/section/business?from=legacy",
       "permanent": true
     },
     {
@@ -224,7 +224,7 @@
           "value": "Technology"
         }
       ],
-      "destination": "/section/technology?",
+      "destination": "/section/technology?from=legacy",
       "permanent": true
     },
     {
@@ -236,7 +236,7 @@
           "value": "Sports"
         }
       ],
-      "destination": "/section/sports?",
+      "destination": "/section/sports?from=legacy",
       "permanent": true
     },
     {
@@ -248,7 +248,7 @@
           "value": "Entertainment"
         }
       ],
-      "destination": "/section/entertainment?",
+      "destination": "/section/entertainment?from=legacy",
       "permanent": true
     },
     {
@@ -260,7 +260,7 @@
           "value": "Opinion"
         }
       ],
-      "destination": "/section/opinion?",
+      "destination": "/section/opinion?from=legacy",
       "permanent": true
     },
     {

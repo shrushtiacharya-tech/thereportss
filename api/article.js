@@ -50,6 +50,10 @@ function dropMeta(html, attr, key) {
 
 export default async function handler(req, res) {
   const slug = String((req.query && req.query.id) || "").trim();
+  if (slug && req.query && req.query.from === "legacy") {
+    res.writeHead(301, { Location: "/news/" + encodeURIComponent(slug) });
+    res.end(); return;
+  }
   const [shellRes, story] = await Promise.all([
     fetch(SITE + "/article-shell.html").catch(() => null),
     slug ? fetchStory(slug).catch(() => null) : Promise.resolve(null),

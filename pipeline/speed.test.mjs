@@ -14,7 +14,7 @@ console.log("speed tests ok");
 const home=readFileSync("index.html","utf8");
 assert.ok(!home.includes("document.write"),"no document.write ads");
 assert.ok(!home.includes("supabase-js"),"no supabase-js on homepage");
-assert.ok(home.includes("data-ad-key")&&home.includes("assets/js/ads.js?v=42"),"lazy ads");
+assert.ok(home.includes("data-ad-key")&&home.includes("assets/js/ads.js?v=43"),"lazy ads");
 const data=readFileSync("assets/js/data.js","utf8");
 assert.ok(!data.includes('select("*")')&&data.includes("LIGHT"),"light story fetch");
 const widgets=readFileSync("assets/js/widgets.js","utf8");

@@ -75,3 +75,26 @@ test("routing: news redirect, index redirect, SSR rewrites, search noindex", () 
 test("esc escapes quotes and angle brackets", () => {
   assert.equal(esc('<a href="x">&'), "&lt;a href=&quot;x&quot;&gt;&amp;");
 });
+
+test("single h1: masthead is site-title except homepage; headline/section/search is the h1", () => {
+  const read = (f) => readFileSync(new URL("../" + f, import.meta.url), "utf8");
+  const h1s = (html) => (html.match(/<h1[\s>]/g) || []).length;
+  // Article shell has no h1; SSR injects exactly one, the headline.
+  assert.equal(h1s(read("article.html")), 0);
+  assert.equal(h1s(renderArticle(story)), 1);
+  for (const page of ["article.html", "section.html", "search.html"]) {
+    assert.match(read(page), /<p class="site-title"><a href="index\.html">The Reports<\/a><\/p>/, page);
+    assert.doesNotMatch(read(page), /<h1><a href="index\.html">The Reports<\/a><\/h1>/, page);
+  }
+  assert.equal(h1s(read("section.html")), 1);
+  assert.match(read("section.html"), /<h1 id="browse-heading">Section<\/h1>/);
+  assert.equal(h1s(read("search.html")), 1);
+  assert.match(read("search.html"), /<h1 id="browse-heading">Search<\/h1>/);
+  assert.match(read("api/section.js"), /'<h1 id="browse-heading">Section<\/h1>'/);
+  // Homepage keeps the masthead as its only h1.
+  assert.equal(h1s(read("index.html")), 1);
+  assert.match(read("index.html"), /<h1><a href="index\.html">The Reports<\/a>/);
+  // Identical masthead look for the demoted element, incl. desktop.
+  assert.match(read("assets/css/styles.css"), /\.masthead h1,\.masthead \.site-title\{/);
+  assert.match(read("assets/css/desktop.css"), /\.masthead h1, \.masthead \.site-title \{ font-size: 76px; \}/);
+});

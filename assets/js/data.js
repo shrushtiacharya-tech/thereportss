@@ -764,14 +764,30 @@
       headers: { apikey: cfg.SUPABASE_PUBLISHABLE_KEY, Authorization: "Bearer " + cfg.SUPABASE_PUBLISHABLE_KEY }
     }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
   }
+  /* Public lists go through the CDN-cached /api/stories proxy so each
+     visitor does not cost a direct Supabase read (egress quota).
+     Direct Supabase remains only as a fallback if the proxy fails. */
+  function proxyStories(params, fallbackPath) {
+    return fetch("/api/stories?" + params)
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (rows) {
+        if (Array.isArray(rows) && rows.length) return rows;
+        return rest(fallbackPath);
+      });
+  }
   /* Light list fetch: no article bodies (was select=* on all stories,
      ~714KB gz). Homepage needs ~80, section its category, search light. */
   function fetchDbStories(opts) {
     opts = opts || {};
     var limit = Math.min(500, opts.limit || 80);
     var q = "stories?select=" + LIGHT + "&order=published_at.desc&limit=" + limit;
-    if (opts.category) q += "&category=eq." + encodeURIComponent(opts.category);
-    return rest(q).then(function (rows) {
+    var params = "limit=" + limit;
+    if (opts.category) {
+      q += "&category=eq." + encodeURIComponent(opts.category);
+      params += "&category=" + encodeURIComponent(opts.category);
+    }
+    return proxyStories(params, q).then(function (rows) {
       return Array.isArray(rows) ? rows.map(rowToStory) : [];
     });
   }
@@ -779,7 +795,7 @@
     if (!slug) return Promise.resolve(null);
     var q = "stories?select=" + LIGHT + ",body,sources,meta_title,meta_description&slug=eq." +
       encodeURIComponent(slug) + "&limit=1";
-    return rest(q).then(function (rows) {
+    return proxyStories("slug=" + encodeURIComponent(slug), q).then(function (rows) {
       return Array.isArray(rows) && rows[0] ? rowToStory(rows[0]) : null;
     });
   }

@@ -60,6 +60,14 @@ export default async function handler(req, res) {
   }
   const slugMap = {"india":"India","madhya-pradesh":"Madhya Pradesh","politics":"Politics","world":"World","business":"Business","technology":"Technology","tech":"Technology","sports":"Sports","entertainment":"Entertainment","opinion":"Opinion"};
   const rawSection = String((req.query && req.query.section) || "").trim();
+  /* Legacy /section.html?section=World redirects here with the
+     query preserved; canonical section names (capitalised) only
+     arrive that way, clean rewrites pass the lowercase slug. */
+  if (SECTIONS[rawSection]) {
+    res.writeHead(301, { Location: "/section/" +
+      rawSection.toLowerCase().replace(/\s+/g, "-") });
+    res.end(); return;
+  }
   const sectionEarly = slugMap[rawSection.toLowerCase()] || rawSection;
   const [shell, earlyStories] = await Promise.all([
     fetchShell(SITE, "section-shell.html"),

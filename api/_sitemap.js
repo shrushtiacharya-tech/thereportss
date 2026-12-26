@@ -131,7 +131,7 @@ export function buildSitemapXml(stories = [], now = new Date()) {
     .sort((a, b) => b - a)[0];
   const siteLastmod = formatIst(newest || now);
 
-  const add = (loc, lastmod, changefreq, priority, image) => {
+  const add = (loc, lastmod, changefreq, priority, image, news) => {
     if (seen.has(loc)) return;
     seen.add(loc);
     entries.push(
@@ -142,6 +142,12 @@ export function buildSitemapXml(stories = [], now = new Date()) {
       (priority ? "    <priority>" + priority + "</priority>\n" : "") +
       (image ? "    <image:image>\n      <image:loc>" + escapeXml(image.loc) + "</image:loc>\n" +
         "      <image:caption>" + escapeXml(image.caption) + "</image:caption>\n    </image:image>\n" : "") +
+      (news ? "    <news:news>\n      <news:publication>\n" +
+        "        <news:name>The Reports</news:name>\n" +
+        "        <news:language>en</news:language>\n" +
+        "      </news:publication>\n" +
+        "      <news:publication_date>" + escapeXml(news.date) + "</news:publication_date>\n" +
+        "      <news:title>" + escapeXml(news.title) + "</news:title>\n    </news:news>\n" : "") +
       "  </url>"
     );
   };
@@ -160,16 +166,25 @@ export function buildSitemapXml(stories = [], now = new Date()) {
   for (const slug of GUIDE_SLUGS) {
     add(articleUrl(slug), "", "weekly", "0.7");
   }
+  /* One merged sitemap (editor, 2026-12-26): every story, with
+     Google News tags inline for stories from the last 48 hours, so
+     there is a single sitemap.xml to submit and read. */
+  const newsCutoff = now.getTime() - NEWS_WINDOW_MS;
   for (const story of stories.slice(0, MAX_SITEMAP_STORIES)) {
     const modified = validDate(story.updated_at || story.published_at);
+    const published = validDate(story.published_at);
+    const news = published && published.getTime() >= newsCutoff &&
+      published.getTime() <= now.getTime()
+      ? { date: formatIst(published), title: story.headline } : null;
     add(articleUrl(story.slug), modified ? formatIst(modified) : "", "daily", "0.8",
-      storyImage(story));
+      storyImage(story), news);
   }
 
   return (
     '<?xml version="1.0" encoding="UTF-8"?>\n' +
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"\n' +
-    '        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n' +
+    '        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"\n' +
+    '        xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">\n' +
     entries.join("\n") +
     "\n</urlset>\n"
   );
@@ -211,18 +226,11 @@ export async function serveSitemap(kind, res) {
   const now = new Date();
   let stories = [];
   try {
-    stories = kind === "news"
-      ? await fetchPublishedStories({
-          since: new Date(now.getTime() - NEWS_WINDOW_MS),
-          cap: MAX_NEWS_STORIES,
-        })
-      : await fetchPublishedStories();
+    stories = await fetchPublishedStories();
   } catch {
     stories = []; // fall back to static pages; never 500 a sitemap
   }
-  const xml = kind === "news"
-    ? buildNewsSitemapXml(stories, now)
-    : buildSitemapXml(stories, now);
+  const xml = buildSitemapXml(stories, now);
   res.writeHead(200, {
     "Content-Type": "application/xml; charset=utf-8",
     "Cache-Control": "public, s-maxage=900, stale-while-revalidate=86400",

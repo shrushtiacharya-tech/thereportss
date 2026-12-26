@@ -136,10 +136,14 @@
     });
   }
 
-  render(TR.stories, []);
+  /* No static-first render: TR.stories is the frozen launch bundle
+     (MC Stan lead), so painting it first flashed stale news before
+     the database render replaced it. The server already renders the
+     latest lead/cards into the HTML; only fall back to the static
+     bundle if the database read comes back empty. */
   TR.fetchDbStories({ limit: 80 }).then(function (dbStories) {
-    if (!dbStories.length) return;
+    if (!dbStories.length) { render(TR.stories, []); return; }
     var merged = TR.mergeStories(dbStories);
     render(merged.all, merged.fresh);
-  });
+  }).catch(function () { render(TR.stories, []); });
 })();

@@ -63,7 +63,9 @@ export default async function handler(req, res) {
   /* Legacy /section.html?section=World redirects here with the
      query preserved; canonical section names (capitalised) only
      arrive that way, clean rewrites pass the lowercase slug. */
-  const legacySection = [].concat((req.query && req.query.section) || [])
+  let urlSections = [];
+  try { urlSections = new URL(req.url || "", SITE).searchParams.getAll("section"); } catch { /* ignore */ }
+  const legacySection = [].concat((req.query && req.query.section) || [], urlSections)
     .map(String).find((v) => SECTIONS[v.trim()]);
   if (legacySection) {
     res.writeHead(301, { Location: "/section/" +

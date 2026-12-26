@@ -91,7 +91,7 @@
     if (url) {
       return '<div class="photo-status has-photo">' +
         '<img class="photo-thumb" src="' + esc(displayPhotoUrl(row, 200)) + '" alt="' + esc(row.headline || "Uploaded photo for this news") + '" loading="lazy" ' +
-        'onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src=\'' + esc(url) + '\';}else{this.style.display=\'none\';}">' +
+        'onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src=\'' + esc(displayPhotoUrl(row, 1200)) + '\';}else{this.style.display=\'none\';}">' +
         '<span class="badge ok photo-badge">\u2713 Photo hai</span>' +
         (row.image_caption ? '<span class="photo-caption">' + esc(row.image_caption) + "</span>" : "") +
         "</div>";
@@ -145,7 +145,7 @@
     var current = rowPhotoUrl(row);
     return '<div class="photo-field"><span class="photo-label">Photo</span>' +
       '<div class="photo-preview" data-photo-preview>' +
-      (current ? '<img src="' + esc(displayPhotoUrl(row, 600)) + '" alt="' + esc(row.headline || "Current story photo") + '" onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src=\'' + esc(current) + '\';}">' :
+      (current ? '<img src="' + esc(displayPhotoUrl(row, 600)) + '" alt="' + esc(row.headline || "Current story photo") + '" onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src=\'' + esc(displayPhotoUrl(row, 1200)) + '\';}">' :
         '<span class="photo-none">No photo</span>') + "</div>" +
       '<label>Upload photo<input type="file" name="photo" accept="image/*"></label>' +
       '<span class="photo-status" data-photo-status>Photo upload par apne aap chhoti (max 1200px, ~300 KB) ho jayegi.</span>' +

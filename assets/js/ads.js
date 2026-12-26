@@ -25,7 +25,7 @@
     var f = document.createElement("iframe");
     f.width = w; f.height = h; f.title = "Advertisement";
     f.setAttribute("scrolling", "no"); f.setAttribute("frameborder", "0");
-    f.style.cssText = "border:0;max-width:100%;display:block;margin:0 auto";
+    f.style.cssText = "border:0;max-width:100%;height:auto;aspect-ratio:" + w + "/" + h + ";display:block;margin:0 auto";
     f.srcdoc = "<!doctype html><body style='margin:0;text-align:center'>" +
       "<script>atOptions={'key':'" + key + "','format':'iframe','height':" + h + ",'width':" + w + ",'params':{}};<\/script>" +
       "<script src='https://bauval.org/22/" + key + "'><\/script></body>";

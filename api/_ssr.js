@@ -166,7 +166,7 @@ export function renderArticle(story) {
     '<p class="source-credit"><strong>Sources:</strong> ' + (sourceLinks || "The Reports Desk") + "</p>" +
     (tags.length
       ? '<nav class="tags" aria-label="Tags">' + tags.map((t) =>
-          '<a href="search.html?q=' + encodeURIComponent(t) + '">' + esc(t) + "</a>").join("") + "</nav>"
+          '<a href="/topic/' + encodeURIComponent(String(t).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"")) + '">' + esc(t) + "</a>").join("") + "</nav>"
       : "");
 }
 

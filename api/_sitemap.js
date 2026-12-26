@@ -83,7 +83,7 @@ export async function fetchPublishedStories({ since = null, cap = MAX_SITEMAP_ST
   const pageSize = 1000;
   for (let offset = 0; offset < cap; offset += pageSize) {
     const params = new URLSearchParams({
-      select: "slug,headline,published_at,updated_at,image_url",
+      select: "slug,headline,summary,category,author,tags,published_at,updated_at,image_url",
       order: "published_at.desc",
       limit: String(Math.min(pageSize, cap - offset)),
       offset: String(offset),
@@ -171,6 +171,22 @@ export function buildSitemapXml(stories = [], now = new Date()) {
   /* One merged sitemap (editor, 2026-12-26): every story, with
      Google News tags inline for stories from the last 48 hours, so
      there is a single sitemap.xml to submit and read. */
+  const topics = new Map();
+  for (const story of stories) {
+    for (const t of Array.isArray(story.tags) ? story.tags : []) {
+      const slug = String(t).toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+      if (!slug) continue;
+      const cur = topics.get(slug) || { count: 0, lastmod: "" };
+      cur.count++;
+      const m = validDate(story.updated_at || story.published_at);
+      if (m && (!cur.lastmod || m > new Date(cur.lastmod))) cur.lastmod = formatIst(m);
+      topics.set(slug, cur);
+    }
+  }
+  for (const [slug, info] of [...topics.entries()].filter(([, v]) => v.count >= 2).slice(0, 200)) {
+    add(SITE + "/topic/" + slug, info.lastmod, "daily", "0.6");
+  }
   const newsCutoff = now.getTime() - NEWS_WINDOW_MS;
   for (const story of stories.slice(0, MAX_SITEMAP_STORIES)) {
     const modified = validDate(story.updated_at || story.published_at);
@@ -236,6 +252,54 @@ export async function serveSitemap(kind, res) {
   res.writeHead(200, {
     "Content-Type": "application/xml; charset=utf-8",
     "Cache-Control": "public, s-maxage=900, stale-while-revalidate=86400",
+  });
+  res.end(xml);
+}
+
+/* RSS 2.0 feeds (main + per-section), folded into the sitemap
+   function to stay under the free-plan function limit. */
+export function buildRssXml(stories = [], { title, link, description } = {}, now = new Date()) {
+  const items = stories.filter((s) => s && s.slug && s.headline).slice(0, 50).map((s) => {
+    const url = articleUrl(s.slug);
+    const pub = validDate(s.published_at);
+    const img = storyImage(s);
+    return "    <item>\n" +
+      "      <title>" + escapeXml(s.headline) + "</title>\n" +
+      "      <link>" + escapeXml(url) + "</link>\n" +
+      '      <guid isPermaLink="true">' + escapeXml(url) + "</guid>\n" +
+      (pub ? "      <pubDate>" + pub.toUTCString() + "</pubDate>\n" : "") +
+      (s.author ? "      <dc:creator>" + escapeXml(s.author) + "</dc:creator>\n" : "") +
+      (s.category ? "      <category>" + escapeXml(s.category) + "</category>\n" : "") +
+      "      <description>" + escapeXml(String(s.summary || "").slice(0, 500)) + "</description>\n" +
+      (img ? '      <media:content url="' + escapeXml(img.loc) + '" medium="image"/>\n' : "") +
+      "    </item>";
+  });
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" ' +
+    'xmlns:media="http://search.yahoo.com/mrss/" xmlns:atom="http://www.w3.org/2005/Atom">\n' +
+    "  <channel>\n" +
+    "    <title>" + escapeXml(title || "The Reports — Latest News") + "</title>\n" +
+    "    <link>" + escapeXml(link || SITE + "/") + "</link>\n" +
+    "    <description>" + escapeXml(description || "Latest news from The Reports.") + "</description>\n" +
+    "    <language>en-IN</language>\n" +
+    "    <lastBuildDate>" + now.toUTCString() + "</lastBuildDate>\n" +
+    items.join("\n") + (items.length ? "\n" : "") +
+    "  </channel>\n</rss>\n";
+}
+export async function serveFeed(res, sectionSlug = "") {
+  const section = SECTIONS.find((x) => x.toLowerCase().replace(/\s+/g, "-") === sectionSlug) || "";
+  let stories = [];
+  try { stories = await fetchPublishedStories({ cap: 500 }); } catch { stories = []; }
+  if (section) stories = stories.filter((s) => s.category === section);
+  const xml = buildRssXml(stories, section ? {
+    title: section + " News | The Reports",
+    link: SITE + "/section/" + sectionSlug,
+    description: "Latest " + section + " news from The Reports.",
+  } : {});
+  res.writeHead(200, {
+    "Content-Type": "application/rss+xml; charset=utf-8",
+    "Cache-Control": "public, s-maxage=300, stale-while-revalidate=86400",
+    "Last-Modified": new Date().toUTCString(),
   });
   res.end(xml);
 }

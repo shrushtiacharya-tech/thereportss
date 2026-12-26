@@ -95,7 +95,7 @@
     var canonEl = document.querySelector('link[rel="canonical"]');
     if (canonEl) canonEl.setAttribute("href", canonical);
 
-    var publishedAt = story.publishedAt || story.createdAt || new Date().toISOString();
+    var publishedAt = story.publishedAt || story.createdAt || "";
     var updatedAt = story.updatedAt || publishedAt;
     var tags = story.tags || [];
 
@@ -104,8 +104,8 @@
       "@type": "NewsArticle",
       "headline": story.headline,
       "description": description,
-      "datePublished": publishedAt,
-      "dateModified": updatedAt,
+      "datePublished": publishedAt || undefined,
+      "dateModified": (updatedAt && (!publishedAt || updatedAt >= publishedAt) ? updatedAt : publishedAt) || undefined,
       "author": { "@type": "Organization", "name": story.author || "The Reports Desk" },
       "publisher": {
         "@type": "Organization",

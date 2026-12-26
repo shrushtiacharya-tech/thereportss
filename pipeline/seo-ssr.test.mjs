@@ -36,7 +36,7 @@ test("article SSR has h1, summary, body, byline, editor, photo, sources", () => 
   assert.match(html, /alt="Badi &lt;khabar&gt; &amp; &quot;headline&quot;"/, "alt = headline");
   assert.doesNotMatch(html, /Editor photo/, "manual caption not shown, headline caption instead");
   assert.match(html, /href="https:\/\/pib\.gov\.in\/x"/);
-  assert.match(html, /search\.html\?q=india%20news/);
+  assert.match(html, /\/topic\/india-news/);
 });
 
 test("non-editor photo never renders", () => {

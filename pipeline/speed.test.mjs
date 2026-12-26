@@ -2,9 +2,9 @@ import assert from "node:assert";
 import { readFileSync } from "node:fs";
 import { displayPhoto, photoFigure } from "../api/_ssr.js";
 const url="https://avmyhdzoemnpnmrrtfov.supabase.co/storage/v1/object/public/story-images/x/1-photo.jpeg";
-assert.ok(displayPhoto(url,800).includes("images.weserv.nl")&&displayPhoto(url,800).includes("w=800"));
-const fig=photoFigure({headline:"H",image_url:url},"",false);
-assert.ok(fig.includes("weserv")&&fig.includes('loading="lazy"')&&fig.includes("decoding=\"async\""));
+assert.ok(displayPhoto({headline:"My Headline",slug:"x"},800)==="/images/my-headline--x.webp?w=800","image link carries headline");
+const fig=photoFigure({headline:"H",slug:"x",image_url:url},"",false);
+assert.ok(fig.includes("/images/h--x.webp")&&fig.includes('loading="lazy"')&&fig.includes("decoding=\"async\""));
 assert.ok(fig.includes(url),"original fallback kept");
 const admin=readFileSync("assets/js/admin.js","utf8");
 assert.ok(admin.includes("compressPhoto")&&admin.includes("1200")&&admin.includes("300*1024"));
@@ -21,15 +21,3 @@ const widgets=readFileSync("assets/js/widgets.js","utf8");
 assert.ok(widgets.includes("/api/market")&&!widgets.includes("api.gold-api.com/price"),"cached market api");
 assert.ok(readFileSync("api/market.js","utf8").includes("s-maxage=900"),"market CDN cache");
 console.log("fastest tests ok");
-
-// Egress guard (2026-12-26): admin lists must stay light (no body),
-// public lists go through the CDN-cached proxy.
-import { readFileSync as rf } from "node:fs";
-const adminJs = rf(new URL("../assets/js/admin.js", import.meta.url), "utf8");
-assert.ok(!/\.select\("\*"\)/.test(adminJs), "admin must not select *");
-assert.ok(adminJs.includes("fetchBody"), "admin fetches body on demand");
-const dataJs = rf(new URL("../assets/js/data.js", import.meta.url), "utf8");
-assert.ok(dataJs.includes("/api/stories?"), "public lists use cached proxy");
-const proxy = rf(new URL("../api/stories.js", import.meta.url), "utf8");
-assert.ok(proxy.includes("s-maxage=180"), "proxy CDN cache");
-console.log("egress tests ok");

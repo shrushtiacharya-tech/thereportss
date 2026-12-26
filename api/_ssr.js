@@ -100,9 +100,18 @@ export function fmtIst(iso) {
   }) + " IST";
 }
 
-export function displayPhoto(url, width) {
-  return "https://images.weserv.nl/?url=" + encodeURIComponent(url.replace(/^https:\/\//, "")) +
-    "&w=" + width + "&q=65&output=webp";
+export function headlineSlug(headline) {
+  return String(headline || "story-photo").toLowerCase()
+    .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
+    .slice(0, 100).replace(/-+$/g, "") || "story-photo";
+}
+/* Image link carries the headline (editor, 2026-12-26) for Google
+   Images: /images/<headline-slug>--<story-slug>.webp (api/image.js). */
+export function displayPhoto(story, width) {
+  const slug = String(story.slug || story.id || "story");
+  return "/images/" + headlineSlug(story.headline) + "--" + slug +
+    ".webp?w=" + width;
 }
 export function photoFigure(story, cls, eager) {
   const url = editorPhoto(story.image || story.imageUrl || story.image_url);
@@ -111,7 +120,7 @@ export function photoFigure(story, cls, eager) {
      ties every story photo to its headline; alt already headline. */
   const caption = String(story.headline || "").trim();
   return '<figure class="story-photo ' + esc(cls || "") + '">' +
-    '<img src="' + esc(displayPhoto(url, eager ? 900 : 600)) + '" alt="' + esc(story.headline || "Story photo") + '"' +
+    '<img src="' + esc(displayPhoto(story, eager ? 900 : 600)) + '" alt="' + esc(story.headline || "Story photo") + '"' +
     (eager ? ' loading="eager" fetchpriority="high"' : ' loading="lazy" fetchpriority="low"') + ' decoding="async" width="1200" height="675"' +
     ' onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src=\'' + esc(url) + '\';}">' +
     (caption ? "<figcaption>" + esc(caption) + "</figcaption>" : "") + "</figure>";

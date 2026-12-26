@@ -49,6 +49,10 @@
   },
   "rewrites": [
     {
+      "source": "/images/:file",
+      "destination": "/api/image?file=:file"
+    },
+    {
       "source": "/",
       "destination": "/api/home"
     },

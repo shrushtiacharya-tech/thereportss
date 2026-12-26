@@ -742,16 +742,25 @@
      (Supabase transforms are paid); original stays in storage and is
      the onerror fallback + share image. New uploads are compressed
      in admin before upload. */
-  function displayPhoto(url, width) {
-    return "https://images.weserv.nl/?url=" + encodeURIComponent(url.replace(/^https:\/\//, "")) +
-      "&w=" + width + "&q=65&output=webp";
+  function headlineSlug(headline) {
+    return String(headline || "story-photo").toLowerCase()
+      .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
+      .slice(0, 100).replace(/-+$/g, "") || "story-photo";
+  }
+  /* Image link carries the headline (editor, 2026-12-26) for Google
+     Images: /images/<headline-slug>--<story-slug>.webp. */
+  function displayPhoto(story, width) {
+    var slug = String(story.slug || story.id || "story");
+    return "/images/" + headlineSlug(story.headline) + "--" + slug +
+      ".webp?w=" + width;
   }
   function photoFigure(story, cls, eager) {
     var url = storyPhoto(story);
     if (!url) return "";
     var caption = storyPhotoCaption(story);
     return '<figure class="story-photo ' + esc(cls || "") + '">' +
-      '<img src="' + esc(displayPhoto(url, eager ? 900 : 600)) + '" alt="' + esc(story.headline || "Story photo") + '"' +
+      '<img src="' + esc(displayPhoto(story, eager ? 900 : 600)) + '" alt="' + esc(story.headline || "Story photo") + '"' +
       (eager ? ' loading="eager" fetchpriority="high"' : ' loading="lazy" fetchpriority="low"') + ' decoding="async" width="1200" height="675"' +
       ' onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src=\'' + esc(url) + '\';}else{this.closest(\'figure\').remove();}">' +
       (caption ? "<figcaption>" + esc(caption) + "</figcaption>" : "") + "</figure>";
@@ -765,30 +774,14 @@
       headers: { apikey: cfg.SUPABASE_PUBLISHABLE_KEY, Authorization: "Bearer " + cfg.SUPABASE_PUBLISHABLE_KEY }
     }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
   }
-  /* Public lists go through the CDN-cached /api/stories proxy so each
-     visitor does not cost a direct Supabase read (egress quota).
-     Direct Supabase remains only as a fallback if the proxy fails. */
-  function proxyStories(params, fallbackPath) {
-    return fetch("/api/stories?" + params)
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .catch(function () { return null; })
-      .then(function (rows) {
-        if (Array.isArray(rows) && rows.length) return rows;
-        return rest(fallbackPath);
-      });
-  }
   /* Light list fetch: no article bodies (was select=* on all stories,
      ~714KB gz). Homepage needs ~80, section its category, search light. */
   function fetchDbStories(opts) {
     opts = opts || {};
     var limit = Math.min(500, opts.limit || 80);
     var q = "stories?select=" + LIGHT + "&order=published_at.desc&limit=" + limit;
-    var params = "limit=" + limit;
-    if (opts.category) {
-      q += "&category=eq." + encodeURIComponent(opts.category);
-      params += "&category=" + encodeURIComponent(opts.category);
-    }
-    return proxyStories(params, q).then(function (rows) {
+    if (opts.category) q += "&category=eq." + encodeURIComponent(opts.category);
+    return rest(q).then(function (rows) {
       return Array.isArray(rows) ? rows.map(rowToStory) : [];
     });
   }
@@ -796,7 +789,7 @@
     if (!slug) return Promise.resolve(null);
     var q = "stories?select=" + LIGHT + ",body,sources,meta_title,meta_description&slug=eq." +
       encodeURIComponent(slug) + "&limit=1";
-    return proxyStories("slug=" + encodeURIComponent(slug), q).then(function (rows) {
+    return rest(q).then(function (rows) {
       return Array.isArray(rows) && rows[0] ? rowToStory(rows[0]) : null;
     });
   }

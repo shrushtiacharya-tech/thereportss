@@ -20,7 +20,7 @@
 // itself can never break because of this function.
 
 import { fetchStory, fetchLatestStories, SITE } from "./_story.js";
-import { renderArticle, renderCards } from "./_ssr.js";
+import { renderArticle, renderCards, headlineSlug } from "./_ssr.js";
 
 export const config = { maxDuration: 30 };
 
@@ -72,8 +72,11 @@ export default async function handler(req, res) {
     const title = story.headline + " | The Reports";
     const description = String(story.summary || "").slice(0, 300) ||
       "A report from The Reports newsroom.";
-    const image = story.image ||
-      SITE + "/api/og-image?slug=" + encodeURIComponent(story.slug);
+    /* Share/Google image link carries the headline (editor, 2026-12-26). */
+    const image = story.image
+      ? SITE + "/images/" + headlineSlug(story.headline) + "--" +
+        story.slug + ".webp?w=1200"
+      : SITE + "/api/og-image?slug=" + encodeURIComponent(story.slug);
 
     html = html.replace(/<title>[^<]*<\/title>/i,
       "<title>" + esc(title) + "</title>");

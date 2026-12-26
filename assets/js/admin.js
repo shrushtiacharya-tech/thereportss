@@ -72,19 +72,11 @@
   function hasPhoto(row) { return !!rowPhotoUrl(row); }
   /* Clear per-story photo status: thumbnail + badge, so the editor can
      see at a glance which news has her uploaded photo and which not. */
-  /* Admin thumbnails via the same free weserv proxy as the public
-     site: originals are ~200 KB with no-cache headers, so loading
-     them for every queue row burned Supabase egress. */
-  function thumbUrl(url) {
-    if (!url || url.indexOf("/storage/v1/object/public/story-images/") < 0) return url;
-    return "https://images.weserv.nl/?url=" + encodeURIComponent(url.replace(/^https:\/\//, "")) +
-      "&w=400&q=65&output=webp";
-  }
   function photoStatus(row) {
     var url = rowPhotoUrl(row);
     if (url) {
       return '<div class="photo-status has-photo">' +
-        '<img class="photo-thumb" src="' + esc(thumbUrl(url)) + '" alt="Uploaded photo for this news" loading="lazy" ' +
+        '<img class="photo-thumb" src="' + esc(url) + '" alt="Uploaded photo for this news" loading="lazy" ' +
         'onerror="this.style.display=\'none\'">' +
         '<span class="badge ok photo-badge">\u2713 Photo hai</span>' +
         (row.image_caption ? '<span class="photo-caption">' + esc(row.image_caption) + "</span>" : "") +
@@ -139,7 +131,7 @@
     var current = rowPhotoUrl(row);
     return '<div class="photo-field"><span class="photo-label">Photo</span>' +
       '<div class="photo-preview" data-photo-preview>' +
-      (current ? '<img src="' + esc(thumbUrl(current)) + '" alt="Current story photo">' :
+      (current ? '<img src="' + esc(current) + '" alt="Current story photo">' :
         '<span class="photo-none">No photo</span>') + "</div>" +
       '<label>Upload photo<input type="file" name="photo" accept="image/*"></label>' +
       '<span class="photo-status" data-photo-status>Photo upload par apne aap chhoti (max 1200px, ~300 KB) ho jayegi.</span>' +
@@ -232,7 +224,16 @@
     }
     var ready = form._compressedPhoto || compressPhoto(file);
     return ready.then(function (small) {
-    var path = (slug || "story") + "/" + Date.now() + "-" + safeFileName(small.name || file.name);
+    /* Image link carries the headline (editor, 2026-12-26): the stored
+       filename is the headline slug, not the phone's IMG_1234 name. */
+    var headline = form.elements.headline ? form.elements.headline.value : "";
+    var nameSlug = String(headline || slug || "story-photo").toLowerCase()
+      .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
+      .slice(0, 100).replace(/-+$/g, "") || "story-photo";
+    var extMatch = String(small.name || file.name).match(/\.([a-z0-9]+)$/i);
+    var ext = extMatch ? extMatch[1].toLowerCase() : "jpg";
+    var path = (slug || "story") + "/" + nameSlug + "-" + Date.now() + "." + ext;
     return sb.storage.from("story-images")
       .upload(path, small, { upsert: false, contentType: small.type || undefined, cacheControl: "31536000" })
       .then(function (res) {
@@ -360,12 +361,8 @@
 
   function loadAll() {
     return Promise.all([
-      /* Light lists only (no article bodies): select("*") on ~600
-         stories + the whole queue after every approve/reject was a
-         major Supabase egress cost. Body is fetched on demand for
-         the one row being edited/approved (fetchBody below). */
-      sb.from("drafts").select("id,slug,headline,summary,category,author,sources,tags,meta_title,meta_description,image_url,image_caption,cross_checked,score,status,ai_assisted,created_at").order("created_at", { ascending: false }),
-      sb.from("stories").select("id,draft_id,slug,headline,summary,category,author,tags,image_url,image_caption,published_at").order("published_at", { ascending: false })
+      sb.from("drafts").select("*").order("created_at", { ascending: false }),
+      sb.from("stories").select("*").order("published_at", { ascending: false })
     ]).then(function (results) {
       var dRes = results[0], sRes = results[1];
       if (dRes.error) throw new Error("Could not load drafts: " + dRes.error.message);
@@ -374,16 +371,6 @@
       published = sRes.data || [];
       render();
     });
-  }
-
-  function fetchBody(table, row) {
-    if (!row || row.body) return Promise.resolve(row);
-    return sb.from(table).select("body").eq("id", row.id).single()
-      .then(function (res) {
-        if (res.error) throw new Error("could not load article body: " + res.error.message);
-        row.body = res.data ? res.data.body : [];
-        return row;
-      });
   }
 
   function recordApproval(draftId, action, note) {
@@ -414,8 +401,7 @@
       "This draft has a single source and is flagged for cross-check. Publish anyway?")) return;
     var now = new Date().toISOString();
     guard(
-      fetchBody("drafts", d).then(function () {
-        return sb.from("stories").insert({
+      sb.from("stories").insert({
         draft_id: d.id,
         slug: d.slug,
         headline: d.headline,
@@ -432,7 +418,6 @@
         ai_assisted: d.ai_assisted !== false,
         published_at: now,
         updated_at: now
-        });
       }).then(function (res) {
         if (res.error) throw new Error("publish failed: " + res.error.message);
         return sb.from("drafts")
@@ -535,17 +520,9 @@
     if (action === "approve") approve(id);
     else if (action === "reject") reject(id);
     else if (action === "unpublish") unpublish(id);
-    else if (action === "edit") {
-      var dRow = drafts.find(function (x) { return x.id === id; });
-      fetchBody("drafts", dRow).then(function () { editingId = id; render(); })
-        .catch(function (err) { toast("Something went wrong — " + err.message); });
-    }
+    else if (action === "edit") { editingId = id; render(); }
     else if (action === "cancel-edit") { editingId = null; render(); }
-    else if (action === "edit-published") {
-      var sRow = published.find(function (x) { return x.id === id; });
-      fetchBody("stories", sRow).then(function () { editingPublishedId = id; render(); })
-        .catch(function (err) { toast("Something went wrong — " + err.message); });
-    }
+    else if (action === "edit-published") { editingPublishedId = id; render(); }
     else if (action === "cancel-edit-published") { editingPublishedId = null; render(); }
   });
 

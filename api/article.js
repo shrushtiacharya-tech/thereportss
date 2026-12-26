@@ -199,7 +199,7 @@ export default async function handler(req, res) {
       '<p class="eyebrow">The Reports</p><h1>Story not found</h1>' +
       '<p class="standfirst">This story may have moved or been removed. ' +
       '<a href="/">Read the latest news</a>.</p></article>');
-    html = html.replace(/<script src="/?assets\/js\/article\.js[^"]*"><\/script>/, "");
+    html = html.replace(/<script src="\/?assets\/js\/article\.js[^"]*"><\/script>/, "");
     const latest = await fetchLatestStories({ limit: 4 });
     if (latest.length) {
       html = html.replace(

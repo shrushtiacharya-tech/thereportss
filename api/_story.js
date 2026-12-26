@@ -119,6 +119,39 @@ export async function fetchStory(slug) {
   }
 }
 
+export function topicSlug(tag) {
+  return String(tag || "").toLowerCase().normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "").slice(0, 80);
+}
+/* Topic hub stories: match a tag slug against recent published tags. */
+export async function fetchTopicStories(slug, limit = 24) {
+  try {
+    const q = SUPABASE_URL + "/rest/v1/stories?select=" +
+      "slug,headline,summary,category,author,tags,image_url,image_caption,published_at,updated_at" +
+      "&order=published_at.desc&limit=500";
+    const r = await fetch(q, { headers: { apikey: PUBLISHABLE_KEY, Authorization: "Bearer " + PUBLISHABLE_KEY } });
+    if (!r.ok) return { tag: "", stories: [] };
+    const rows = await r.json().catch(() => []);
+    let tag = "";
+    const stories = [];
+    for (const row of Array.isArray(rows) ? rows : []) {
+      const tags = Array.isArray(row.tags) ? row.tags : [];
+      const hit = tags.find((t) => topicSlug(t) === slug);
+      if (!hit || !row.slug || !row.headline) continue;
+      if (!tag) tag = String(hit);
+      stories.push({ slug: row.slug, headline: row.headline, summary: row.summary || "",
+        summaryRaw: row.summary || "", category: row.category || "",
+        author: row.author || "The Reports Desk", tags,
+        image: editorPhoto(row.image_url, row.image_caption),
+        imageCaption: row.image_caption || "",
+        publishedAt: row.published_at || "", updatedAt: row.updated_at || row.published_at || "" });
+      if (stories.length >= limit) break;
+    }
+    return { tag, stories };
+  } catch { return { tag: "", stories: [] }; }
+}
+
 /* Latest published stories for server-rendered homepage/section/
    related link blocks. Optional category filter and slug exclusion. */
 export async function fetchLatestStories({ limit = 12, category = "", excludeSlug = "" } = {}) {

@@ -3,7 +3,7 @@
 // generic title and a canonical stripped of ?section=, telling
 // Google all nine sections were one page with no article links.
 
-import { fetchLatestStories, SITE } from "./_story.js";
+import { fetchLatestStories, fetchTopicStories, SITE } from "./_story.js";
 import { esc, renderCards, setMeta, fetchShell, sendHtml } from "./_ssr.js";
 
 export const config = { maxDuration: 30 };
@@ -21,6 +21,43 @@ const SECTIONS = {
 };
 
 export default async function handler(req, res) {
+  const topicSlug = String((req.query && req.query.topic) || "").trim().toLowerCase();
+  if (topicSlug) {
+    const [shell, hub] = await Promise.all([
+      fetchShell(SITE, "section-shell.html"),
+      fetchTopicStories(topicSlug),
+    ]);
+    if (!shell) { res.writeHead(302, { Location: "/section-shell.html" }); res.end(); return; }
+    if (!hub.stories.length) {
+      sendHtml(res, 404, "<!DOCTYPE html><html lang=\"en-IN\"><head><meta charset=\"utf-8\"><meta name=\"robots\" content=\"noindex\"><title>Topic not found | The Reports</title></head><body><h1>Topic not found</h1><p><a href=\"/\">The Reports home</a></p></body></html>", "no-store");
+      return;
+    }
+    const name = hub.tag || topicSlug.replace(/-/g, " ");
+    const canonical = SITE + "/topic/" + topicSlug;
+    const title = name + " — Latest News & Updates | The Reports";
+    const description = "Latest " + name + " news, updates and related stories from The Reports.";
+    let html = shell;
+    html = html.replace(/<title>[^<]*<\/title>/i, "<title>" + esc(title) + "</title>");
+    html = html.replace(/(<link\s+rel="canonical"\s+href=")[^"]*(")/i, "$1" + canonical + "$2");
+    html = setMeta(html, "name", "description", description);
+    html = setMeta(html, "property", "og:title", title);
+    html = setMeta(html, "property", "og:description", description);
+    html = setMeta(html, "property", "og:url", canonical);
+    html = html.replace('<h1 id="browse-heading">Section</h1>',
+      '<h1 id="browse-heading">' + esc(name) + "</h1>");
+    html = html.replace('<div class="cards browse-results" id="browse-results"></div>',
+      '<div class="cards browse-results" id="browse-results">' + renderCards(hub.stories) + "</div>");
+    const ld = { "@context": "https://schema.org", "@type": "CollectionPage",
+      name: title, description, url: canonical, inLanguage: "en-IN",
+      isPartOf: { "@type": "WebSite", name: "The Reports", url: SITE + "/" },
+      mainEntity: { "@type": "ItemList", itemListElement: hub.stories.slice(0, 24).map((st, i) => ({
+        "@type": "ListItem", position: i + 1, url: SITE + "/news/" + encodeURIComponent(st.slug),
+        name: st.headline })) } };
+    html = html.replace("</head>", '<script type="application/ld+json">' +
+      JSON.stringify(ld).replace(/</g, "\\u003c") + "</script>\n</head>");
+    sendHtml(res, 200, html, "public, s-maxage=300, stale-while-revalidate=86400");
+    return;
+  }
   const slugMap = {"india":"India","madhya-pradesh":"Madhya Pradesh","politics":"Politics","world":"World","business":"Business","technology":"Technology","tech":"Technology","sports":"Sports","entertainment":"Entertainment","opinion":"Opinion"};
   const rawSection = String((req.query && req.query.section) || "").trim();
   const sectionEarly = slugMap[rawSection.toLowerCase()] || rawSection;
@@ -51,6 +88,9 @@ export default async function handler(req, res) {
     html = setMeta(html, "property", "og:url", canonical);
     html = setMeta(html, "name", "twitter:title", title);
     html = setMeta(html, "name", "twitter:description", description);
+    html = html.replace('href="https://www.thereports.co.in/rss.xml"',
+      'href="https://www.thereports.co.in/section/' +
+      section.toLowerCase().replace(/\s+/g, "-") + '/rss.xml"');
     html = html.replace(
       '<h1 id="browse-heading">Section</h1>',
       '<h1 id="browse-heading">' + esc(brand) + "</h1>");

@@ -122,6 +122,11 @@ export default async function handler(req, res) {
     // ships a generic placeholder ("Article headline", launch date)
     // that page JS later replaces, but search crawlers may read the
     // raw HTML, so inject this story's own data here.
+    const pubDate = story.publishedAt && !isNaN(new Date(story.publishedAt))
+      ? new Date(story.publishedAt) : null;
+    const modDateRaw = story.updatedAt && !isNaN(new Date(story.updatedAt))
+      ? new Date(story.updatedAt) : pubDate;
+    const modDate = pubDate && modDateRaw && modDateRaw < pubDate ? pubDate : modDateRaw;
     const jsonLd = {
       "@context": "https://schema.org",
       "@type": "NewsArticle",
@@ -129,9 +134,9 @@ export default async function handler(req, res) {
       description,
       url: canonical,
       mainEntityOfPage: { "@type": "WebPage", "@id": canonical },
-      datePublished: story.publishedAt || undefined,
-      dateModified: story.updatedAt || story.publishedAt || undefined,
-      author: { "@type": "Organization", name: story.author || "The Reports Desk" },
+      datePublished: pubDate ? pubDate.toISOString() : undefined,
+      dateModified: modDate ? modDate.toISOString() : undefined,
+      author: { "@type": "Organization", name: story.author || "The Reports Desk", url: SITE + "/" },
       editor: { "@type": "Person", name: "Shrushti Acharya", url: SITE + "/author.html" },
       publisher: {
         "@type": "NewsMediaOrganization",
@@ -141,6 +146,8 @@ export default async function handler(req, res) {
       },
       image: [image],
       articleSection: story.category || undefined,
+      keywords: Array.isArray(story.tags) && story.tags.length ? story.tags.join(", ") : undefined,
+      isAccessibleForFree: true,
       inLanguage: "en-IN",
     };
     const jsonLdTag =
@@ -204,8 +211,13 @@ export default async function handler(req, res) {
     return;
   }
 
+  const lastMod = story && (story.updatedAt || story.publishedAt) &&
+    !isNaN(new Date(story.updatedAt || story.publishedAt))
+    ? new Date(story.updatedAt || story.publishedAt) : null;
   res.writeHead(200, {
     "Content-Type": "text/html; charset=utf-8",
+    ...(lastMod ? { "Last-Modified": lastMod.toUTCString(),
+      ETag: 'W/"' + story.slug + "-" + lastMod.getTime() + '"' } : {}),
     // Short CDN cache: share previews stay fresh after an edit,
     // while repeat views do not re-run the function every time.
     // Body and related links are server-rendered above; page JS

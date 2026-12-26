@@ -10,6 +10,11 @@ Allow: /logo.png
 Allow: /logo.svg
 Allow: /og-image.png
 Disallow: /admin.html
+Disallow: /search.html
+Disallow: /home-shell.html
+Disallow: /section-shell.html
+Disallow: /article-shell.html
+Disallow: /api/
 Disallow: /pipeline/
 
 Sitemap: https://www.thereports.co.in/sitemap.xml

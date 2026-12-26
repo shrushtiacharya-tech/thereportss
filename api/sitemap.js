@@ -1,7 +1,7 @@
 // Dynamic /sitemap.xml — see api/_sitemap.js.
 // POST {slug} (admin, after approve): IndexNow ping for that story,
 // folded in here to stay under the free-plan function limit.
-import { serveSitemap } from "./_sitemap.js";
+import { serveSitemap, serveFeed } from "./_sitemap.js";
 import { fetchStory } from "./_story.js";
 import { pingIndexNow } from "./_indexnow.js";
 
@@ -20,6 +20,10 @@ export default async function handler(req, res) {
     const out = await pingIndexNow([story.slug]);
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify(out)); return;
+  }
+  if (req.query && req.query.feed) {
+    await serveFeed(res, String(req.query.section || "").toLowerCase());
+    return;
   }
   await serveSitemap("sitemap", res);
 }

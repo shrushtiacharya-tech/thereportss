@@ -59,7 +59,7 @@
         var hasContent = Array.prototype.some.call(clone.children, function (el) {
           return (el.textContent || "").trim() && !/your ad here/i.test(el.textContent);
         });
-        if (!hasContent || /your ad here/i.test(text)) slot.style.display = "none";
+        if (!hasContent || /your ad here/i.test(text)) slot.style.visibility = "hidden"; /* keep reserved height: no CLS */
       });
     }, 10000);
   }

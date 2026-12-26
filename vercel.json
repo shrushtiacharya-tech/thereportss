@@ -33,6 +33,15 @@
           "value": "noindex, nofollow"
         }
       ]
+    },
+    {
+      "source": "/search.html",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
     }
   ],
   "outputDirectory": "dist",
@@ -48,6 +57,18 @@
     }
   },
   "rewrites": [
+    {
+      "source": "/rss.xml",
+      "destination": "/api/sitemap?feed=rss"
+    },
+    {
+      "source": "/section/:slug/rss.xml",
+      "destination": "/api/sitemap?feed=rss&section=:slug"
+    },
+    {
+      "source": "/topic/:slug",
+      "destination": "/api/section?topic=:slug"
+    },
     {
       "source": "/images/:file",
       "destination": "/api/image?file=:file"
@@ -83,6 +104,46 @@
   ],
   "redirects": [
     {
+      "source": "/feed.xml",
+      "destination": "/rss.xml?",
+      "permanent": true
+    },
+    {
+      "source": "/feed",
+      "destination": "/rss.xml?",
+      "permanent": true
+    },
+    {
+      "source": "/news/:slug/",
+      "destination": "/news/:slug?",
+      "permanent": true
+    },
+    {
+      "source": "/section/:slug/",
+      "destination": "/section/:slug?",
+      "permanent": true
+    },
+    {
+      "source": "/topic/:slug/",
+      "destination": "/topic/:slug?",
+      "permanent": true
+    },
+    {
+      "source": "/section/tech",
+      "destination": "/section/technology?",
+      "permanent": true
+    },
+    {
+      "source": "/tag/:slug",
+      "destination": "/topic/:slug?",
+      "permanent": true
+    },
+    {
+      "source": "/tags/:slug",
+      "destination": "/topic/:slug?",
+      "permanent": true
+    },
+    {
       "source": "/article.html",
       "has": [
         {
@@ -91,7 +152,7 @@
           "value": "(?<id>.*)"
         }
       ],
-      "destination": "/news/:id",
+      "destination": "/news/:id?",
       "permanent": true
     },
     {
@@ -103,7 +164,7 @@
           "value": "India"
         }
       ],
-      "destination": "/section/india",
+      "destination": "/section/india?",
       "permanent": true
     },
     {
@@ -115,7 +176,7 @@
           "value": "Madhya Pradesh"
         }
       ],
-      "destination": "/section/madhya-pradesh",
+      "destination": "/section/madhya-pradesh?",
       "permanent": true
     },
     {
@@ -127,7 +188,7 @@
           "value": "Politics"
         }
       ],
-      "destination": "/section/politics",
+      "destination": "/section/politics?",
       "permanent": true
     },
     {
@@ -139,7 +200,7 @@
           "value": "World"
         }
       ],
-      "destination": "/section/world",
+      "destination": "/section/world?",
       "permanent": true
     },
     {
@@ -151,7 +212,7 @@
           "value": "Business"
         }
       ],
-      "destination": "/section/business",
+      "destination": "/section/business?",
       "permanent": true
     },
     {
@@ -163,7 +224,7 @@
           "value": "Technology"
         }
       ],
-      "destination": "/section/technology",
+      "destination": "/section/technology?",
       "permanent": true
     },
     {
@@ -175,7 +236,7 @@
           "value": "Sports"
         }
       ],
-      "destination": "/section/sports",
+      "destination": "/section/sports?",
       "permanent": true
     },
     {
@@ -187,7 +248,7 @@
           "value": "Entertainment"
         }
       ],
-      "destination": "/section/entertainment",
+      "destination": "/section/entertainment?",
       "permanent": true
     },
     {
@@ -199,7 +260,7 @@
           "value": "Opinion"
         }
       ],
-      "destination": "/section/opinion",
+      "destination": "/section/opinion?",
       "permanent": true
     },
     {
@@ -231,132 +292,132 @@
     },
     {
       "source": "/category/india",
-      "destination": "/section/india",
+      "destination": "/section/india?",
       "permanent": true
     },
     {
       "source": "/category/india/",
-      "destination": "/section/india",
+      "destination": "/section/india?",
       "permanent": true
     },
     {
       "source": "/category/world",
-      "destination": "/section/world",
+      "destination": "/section/world?",
       "permanent": true
     },
     {
       "source": "/category/world/",
-      "destination": "/section/world",
+      "destination": "/section/world?",
       "permanent": true
     },
     {
       "source": "/category/business",
-      "destination": "/section/business",
+      "destination": "/section/business?",
       "permanent": true
     },
     {
       "source": "/category/business/",
-      "destination": "/section/business",
+      "destination": "/section/business?",
       "permanent": true
     },
     {
       "source": "/category/technology",
-      "destination": "/section/technology",
+      "destination": "/section/technology?",
       "permanent": true
     },
     {
       "source": "/category/technology/",
-      "destination": "/section/technology",
+      "destination": "/section/technology?",
       "permanent": true
     },
     {
       "source": "/category/tech",
-      "destination": "/section/technology",
+      "destination": "/section/technology?",
       "permanent": true
     },
     {
       "source": "/category/tech/",
-      "destination": "/section/technology",
+      "destination": "/section/technology?",
       "permanent": true
     },
     {
       "source": "/category/sports",
-      "destination": "/section/sports",
+      "destination": "/section/sports?",
       "permanent": true
     },
     {
       "source": "/category/sports/",
-      "destination": "/section/sports",
+      "destination": "/section/sports?",
       "permanent": true
     },
     {
       "source": "/category/entertainment",
-      "destination": "/section/entertainment",
+      "destination": "/section/entertainment?",
       "permanent": true
     },
     {
       "source": "/category/entertainment/",
-      "destination": "/section/entertainment",
+      "destination": "/section/entertainment?",
       "permanent": true
     },
     {
       "source": "/category/politics",
-      "destination": "/section/politics",
+      "destination": "/section/politics?",
       "permanent": true
     },
     {
       "source": "/category/politics/",
-      "destination": "/section/politics",
+      "destination": "/section/politics?",
       "permanent": true
     },
     {
       "source": "/category/political",
-      "destination": "/section/politics",
+      "destination": "/section/politics?",
       "permanent": true
     },
     {
       "source": "/category/political/",
-      "destination": "/section/politics",
+      "destination": "/section/politics?",
       "permanent": true
     },
     {
       "source": "/category/madhya-pradesh",
-      "destination": "/section/madhya-pradesh",
+      "destination": "/section/madhya-pradesh?",
       "permanent": true
     },
     {
       "source": "/category/madhya-pradesh/",
-      "destination": "/section/madhya-pradesh",
+      "destination": "/section/madhya-pradesh?",
       "permanent": true
     },
     {
       "source": "/category/mp",
-      "destination": "/section/madhya-pradesh",
+      "destination": "/section/madhya-pradesh?",
       "permanent": true
     },
     {
       "source": "/category/mp/",
-      "destination": "/section/madhya-pradesh",
+      "destination": "/section/madhya-pradesh?",
       "permanent": true
     },
     {
       "source": "/category/opinion",
-      "destination": "/section/opinion",
+      "destination": "/section/opinion?",
       "permanent": true
     },
     {
       "source": "/category/opinion/",
-      "destination": "/section/opinion",
+      "destination": "/section/opinion?",
       "permanent": true
     },
     {
       "source": "/category/lifestyle",
-      "destination": "/section/opinion",
+      "destination": "/section/opinion?",
       "permanent": true
     },
     {
       "source": "/category/lifestyle/",
-      "destination": "/section/opinion",
+      "destination": "/section/opinion?",
       "permanent": true
     },
     {
@@ -371,12 +432,12 @@
     },
     {
       "source": "/category/:slug",
-      "destination": "/search.html?q=:slug",
+      "destination": "/?",
       "permanent": true
     },
     {
       "source": "/category/:slug/",
-      "destination": "/search.html?q=:slug",
+      "destination": "/?",
       "permanent": true
     }
   ]

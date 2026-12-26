@@ -85,7 +85,7 @@ export default async function handler(req, res) {
     html = setMeta(html, "property", "og:url", canonical);
     html = setMeta(html, "property", "og:image", image);
     html = setMeta(html, "property", "og:image:alt",
-      story.imageCaption || story.headline);
+      story.headline);
     if (story.image) {
       // Uploaded photo dimensions are unknown; wrong width/height
       // tags make some crawlers crop or reject the preview.

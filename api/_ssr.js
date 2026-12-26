@@ -107,7 +107,9 @@ export function displayPhoto(url, width) {
 export function photoFigure(story, cls, eager) {
   const url = editorPhoto(story.image || story.imageUrl || story.image_url);
   if (!url) return "";
-  const caption = String(story.imageCaption || story.image_caption || "").trim();
+  /* Caption = headline (editor decision 2026-12-26) so Google Images
+     ties every story photo to its headline; alt already headline. */
+  const caption = String(story.headline || "").trim();
   return '<figure class="story-photo ' + esc(cls || "") + '">' +
     '<img src="' + esc(displayPhoto(url, eager ? 900 : 600)) + '" alt="' + esc(story.headline || "Story photo") + '"' +
     (eager ? ' loading="eager" fetchpriority="high"' : ' loading="lazy" fetchpriority="low"') + ' decoding="async" width="1200" height="675"' +

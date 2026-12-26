@@ -47,7 +47,7 @@ test("only editor-uploaded photos render, with caption (auto photo system remove
   await new Promise((r) => setTimeout(r, 20));
   const html = Object.values(elements).map((e) => e.innerHTML).join("");
   assert.ok(html.includes(uploaded), "uploaded photo renders on homepage");
-  assert.ok(html.includes("<figcaption>Vantara centre. Photo: Editor</figcaption>"), "caption renders");
+  assert.ok(html.includes("<figcaption>" + row.headline + "</figcaption>"), "caption = headline renders");
   // Auto photos never render, even credited (system removed).
   const wiki = "https://upload.wikimedia.org/wikipedia/commons/a/ab/X.jpg";
   assert.equal(sandbox.window.TheReports.storyPhoto(
@@ -58,7 +58,7 @@ test("only editor-uploaded photos render, with caption (auto photo system remove
   const TR = sandbox.window.TheReports;
   assert.equal(TR.storyPhoto({ imageUrl: uploaded }), uploaded);
   assert.equal(TR.storyPhoto({ image_url: uploaded }), uploaded);
-  assert.equal(TR.storyPhotoCaption({ imageUrl: uploaded, imageCaption: "cap" }), "cap");
+  assert.equal(TR.storyPhotoCaption({ imageUrl: uploaded, imageCaption: "cap", headline: "Headline cap" }), "Headline cap");
   for (const bad of ["https://example.com/x.jpg", "https://upload.wikimedia.org/x.jpg",
                      "assets/img/stories/x.jpg", "http://x.supabase.co/storage/v1/object/public/story-images/a.jpg",
                      "https://x.supabase.co/storage/v1/object/public/other/a.jpg", ""])
@@ -112,12 +112,12 @@ test("sources normalise from strings and variant objects", () => {
   );
 });
 
-test("all pages cache-bust local assets at v43", () => {
+test("all pages cache-bust local assets at v44", () => {
   for (const page of ["index.html", "article.html", "admin.html", "about.html",
                       "contact.html", "corrections.html", "privacy.html", "search.html", "section.html"]) {
     const refs = read(page).match(/assets\/(?:css|js)\/[A-Za-z0-9_.-]+\.(?:css|js)(?:\?v=\d+)?/g) || [];
     assert.ok(refs.length, page + " has local assets");
-    for (const ref of refs) assert.ok(/\?v=43$/.test(ref), page + ": " + ref);
+    for (const ref of refs) assert.ok(/\?v=44$/.test(ref), page + ": " + ref);
   }
 });
 
@@ -420,7 +420,7 @@ test("no visible AI branding on public pages; Editorial Policy naming", () => {
 test("Hindi/English translate toggle on public pages only", () => {
   for (const page of ["index.html", "article.html", "about.html", "contact.html",
                       "corrections.html", "privacy.html", "search.html", "section.html"]) {
-    assert.ok(read(page).includes("assets/js/translate.js?v=43"), page + " translate toggle");
+    assert.ok(read(page).includes("assets/js/translate.js?v=44"), page + " translate toggle");
   }
   assert.ok(!read("admin.html").includes("translate.js"), "admin excluded from translate");
   const js = read("assets/js/translate.js");
@@ -468,8 +468,8 @@ test("desktop layout: wide-only CSS, distinct homepage blocks, parent masthead",
   assert.ok(css.includes("@media (min-width: 901px)"), "desktop rules are wide-screen only");
   for (const page of ["index.html", "section.html", "article.html", "search.html"]) {
     const html = read(page);
-    assert.ok(html.includes("assets/css/desktop.css?v=43"), page + " loads desktop.css");
-    assert.ok(html.indexOf("widgets.css?v=43") < html.indexOf("desktop.css?v=43"),
+    assert.ok(html.includes("assets/css/desktop.css?v=44"), page + " loads desktop.css");
+    assert.ok(html.indexOf("widgets.css?v=44") < html.indexOf("desktop.css?v=44"),
       page + " desktop.css loads after widgets.css");
   }
   const browse = read("assets/js/browse.js");

@@ -47,7 +47,7 @@ test("only editor-uploaded photos render, with caption (auto photo system remove
   await new Promise((r) => setTimeout(r, 20));
   const html = Object.values(elements).map((e) => e.innerHTML).join("");
   assert.ok(html.includes(uploaded), "uploaded photo renders on homepage");
-  assert.ok(html.includes("<figcaption>Vantara centre. Photo: Editor</figcaption>"), "caption renders");
+  assert.ok(html.includes("<figcaption>" + row.headline + "</figcaption>"), "caption = headline renders");
   // Auto photos never render, even credited (system removed).
   const wiki = "https://upload.wikimedia.org/wikipedia/commons/a/ab/X.jpg";
   assert.equal(sandbox.window.TheReports.storyPhoto(
@@ -58,7 +58,7 @@ test("only editor-uploaded photos render, with caption (auto photo system remove
   const TR = sandbox.window.TheReports;
   assert.equal(TR.storyPhoto({ imageUrl: uploaded }), uploaded);
   assert.equal(TR.storyPhoto({ image_url: uploaded }), uploaded);
-  assert.equal(TR.storyPhotoCaption({ imageUrl: uploaded, imageCaption: "cap" }), "cap");
+  assert.equal(TR.storyPhotoCaption({ imageUrl: uploaded, imageCaption: "cap", headline: "Headline cap" }), "Headline cap");
   for (const bad of ["https://example.com/x.jpg", "https://upload.wikimedia.org/x.jpg",
                      "assets/img/stories/x.jpg", "http://x.supabase.co/storage/v1/object/public/story-images/a.jpg",
                      "https://x.supabase.co/storage/v1/object/public/other/a.jpg", ""])

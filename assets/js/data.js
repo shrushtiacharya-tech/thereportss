@@ -734,7 +734,8 @@
     return "";
   }
   function storyPhotoCaption(story) {
-    return storyPhoto(story) ? String((story && (story.imageCaption || story.image_caption)) || "").trim() : "";
+    /* Caption = headline (editor decision 2026-12-26) for Google Images. */
+    return storyPhoto(story) ? String((story && story.headline) || "").trim() : "";
   }
   function dbPhoto(story) { return storyPhoto(story); }
   /* Existing uploads display resized via free weserv image proxy

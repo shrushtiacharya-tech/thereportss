@@ -32,7 +32,9 @@ test("article SSR has h1, summary, body, byline, editor, photo, sources", () => 
   assert.doesNotMatch(html, /AI-assisted draft/);
   assert.match(html, /Shrushti Acharya/);
   assert.match(html, /story-images\/x\.jpg/);
-  assert.match(html, /Editor photo &lt;caption&gt;/);
+  assert.match(html, /<figcaption>Badi &lt;khabar&gt; &amp; &quot;headline&quot;<\/figcaption>/, "caption = headline");
+  assert.match(html, /alt="Badi &lt;khabar&gt; &amp; &quot;headline&quot;"/, "alt = headline");
+  assert.doesNotMatch(html, /Editor photo/, "manual caption not shown, headline caption instead");
   assert.match(html, /href="https:\/\/pib\.gov\.in\/x"/);
   assert.match(html, /search\.html\?q=india%20news/);
 });

@@ -19,6 +19,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 
 export const config = { maxDuration: 60 };
 
+import { pingIndexNow } from "./_indexnow.js";
 const SUPABASE_URL = (process.env.SUPABASE_URL ||
   "https://avmyhdzoemnpnmrrtfov.supabase.co").replace(/\/$/, "");
 const PUBLISHABLE_KEY = (process.env.SUPABASE_PUBLISHABLE_KEY ||
@@ -347,6 +348,7 @@ export default async function handler(req, res) {
     if (dry) return send(200, { ok: true, dry: true, stories: [s] });
     try {
       const r = await publishStory(s, cronSecret);
+      await pingIndexNow([r.slug]);
       return send(200, { ok: true, published: [r] });
     } catch (e) {
       return send(500, { ok: false, error: e.message });
@@ -389,6 +391,7 @@ export default async function handler(req, res) {
       failures.push({ slug: s.slug, error: e.message });
     }
   }
+  await pingIndexNow(published.map((p) => p.slug));
   return send(failures.length && !published.length ? 500 : 200, {
     ok: published.length > 0,
     date: dp.label,

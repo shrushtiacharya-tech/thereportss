@@ -120,7 +120,7 @@ export function photoFigure(story, cls, eager) {
      ties every story photo to its headline; alt already headline. */
   const caption = String(story.headline || "").trim();
   return '<figure class="story-photo ' + esc(cls || "") + '">' +
-    '<img src="' + esc(displayPhoto(story, eager ? 900 : 600)) + '" alt="' + esc(story.headline || "Story photo") + '"' +
+    '<img src="' + esc(displayPhoto(story, eager ? 1200 : 600)) + '" alt="' + esc(story.headline || "Story photo") + '"' +
     (eager ? ' loading="eager" fetchpriority="high"' : ' loading="lazy" fetchpriority="low"') + ' decoding="async" width="1200" height="675"' +
     ' onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src=\'' + esc(displayPhoto(story, 1200)) + '\';}">' +
     (caption ? "<figcaption>" + esc(caption) + "</figcaption>" : "") + "</figure>";
@@ -161,7 +161,7 @@ export function renderArticle(story) {
     (updated ? "<span>Updated: " + esc(fmtIst(updated)) + "</span>" : "") + "</div>" +
     photoFigure(story, "hero-photo", true) +
     '<div class="body">' + body + "</div>" +
-    '<div class="disclosure">Edited by <strong>Shrushti Acharya</strong> (editor@thereports.co.in). ' +
+    '<div class="disclosure">Edited by <strong><a href="/author.html">Shrushti Acharya</a></strong> (editor@thereports.co.in). ' +
     'Errors can be reported via our <a href="corrections.html">Corrections</a> page.</div>' +
     '<p class="source-credit"><strong>Sources:</strong> ' + (sourceLinks || "The Reports Desk") + "</p>" +
     (tags.length

@@ -11,7 +11,7 @@ assert.ok(readFileSync("api/_ssr.js","utf8").includes("eager ? 1200"), "hero 120
 const key = readFileSync("api/_indexnow.js","utf8").match(/INDEXNOW_KEY = "([a-f0-9]+)"/)[1];
 assert.ok(readFileSync(key + ".txt","utf8").trim() === key, "key file");
 assert.ok(readFileSync("scripts/build.mjs","utf8").includes(key + ".txt"));
-assert.ok(readFileSync("assets/js/admin.js","utf8").includes("/api/indexnow"));
+assert.ok(readFileSync("assets/js/admin.js","utf8").includes("/api/sitemap"));
 assert.ok(readFileSync("api/daily-utility.js","utf8").includes("pingIndexNow"));
 assert.ok(readFileSync("api/article.js","utf8").includes("CDN-Cache-Control"));
 console.log("trust/indexnow tests ok");

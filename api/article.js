@@ -129,7 +129,7 @@ export default async function handler(req, res) {
         "@type": "NewsMediaOrganization",
         name: "The Reports",
         url: SITE + "/",
-        logo: { "@type": "ImageObject", url: SITE + "/logo.png" },
+        logo: { "@type": "ImageObject", url: SITE + "/logo.png?v=2" },
       },
       image: [image],
       articleSection: story.category || undefined,

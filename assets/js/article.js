@@ -110,7 +110,7 @@
       "publisher": {
         "@type": "Organization",
         "name": "The Reports",
-        "logo": { "@type": "ImageObject", "url": "https://www.thereports.co.in/logo.png" }
+        "logo": { "@type": "ImageObject", "url": "https://www.thereports.co.in/logo.png?v=2" }
       },
       "mainEntityOfPage": { "@type": "WebPage", "@id": canonical },
       "articleSection": story.category || "News",

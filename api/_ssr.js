@@ -127,7 +127,7 @@ export function photoFigure(story, cls, eager) {
 }
 
 export function articleUrl(slug) {
-  return "article.html?id=" + encodeURIComponent(slug);
+  return "/news/" + encodeURIComponent(slug);
 }
 
 /* Full article markup for #article-root (JS replaces it on load). */

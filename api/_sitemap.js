@@ -60,7 +60,7 @@ export function escapeXml(s) {
 }
 
 export function articleUrl(slug) {
-  return SITE + "/article.html?id=" + encodeURIComponent(slug);
+  return SITE + "/news/" + encodeURIComponent(slug);
 }
 
 // ISO timestamp in IST (+05:30), e.g. 2026-12-24T20:11:02+05:30.
@@ -157,7 +157,7 @@ export function buildSitemapXml(stories = [], now = new Date()) {
   }
   for (const section of SECTIONS) {
     add(
-      SITE + "/section.html?section=" + encodeURIComponent(section),
+      SITE + "/section/" + section.toLowerCase().replace(/\s+/g, "-"),
       siteLastmod,
       "hourly",
       "0.8"

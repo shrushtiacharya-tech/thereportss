@@ -359,7 +359,7 @@
               esc(s.id) + '">Cancel</button></div></form>';
           }
           return '<article class="draft"><p class="eyebrow">' + esc(s.category) + "</p>" + photoStatus(s) +
-            '<h3><a href="article.html?id=' + encodeURIComponent(s.slug) + '">' + esc(s.headline) + "</a></h3>" +
+            '<h3><a href="/news/' + encodeURIComponent(s.slug) + '">' + esc(s.headline) + "</a></h3>" +
             '<p class="summary">' + esc(s.summary) + "</p>" +
             '<p><span class="badge ok">Published ' + esc(fmt(s.published_at)) + "</span></p>" +
             '<div class="actions">' +

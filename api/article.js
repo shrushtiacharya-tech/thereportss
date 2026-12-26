@@ -68,7 +68,7 @@ export default async function handler(req, res) {
   let html = shell;
   const story = slug ? await fetchStory(slug) : null;
   if (story) {
-    const canonical = SITE + "/article.html?id=" + encodeURIComponent(story.slug);
+    const canonical = SITE + "/news/" + encodeURIComponent(story.slug);
     const title = story.headline + " | The Reports";
     const description = String(story.summary || "").slice(0, 300) ||
       "A report from The Reports newsroom.";

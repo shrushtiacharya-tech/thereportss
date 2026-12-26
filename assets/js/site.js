@@ -9,12 +9,12 @@
   var esc = TR.esc;
 
   function fmtDate(d) {
-    return d.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    return d.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
   }
   var dateEl = document.getElementById("today-line");
   if (dateEl) dateEl.textContent = fmtDate(new Date()) + " | New Delhi";
 
-  function articleUrl(story) { return "article.html?id=" + encodeURIComponent(story.slug || story.id); }
+  function articleUrl(story) { return "/news/" + encodeURIComponent(story.slug || story.id); }
 
   /* Fresh stories read as "x mins ago"; older stories keep the full
      IST date/time. The full IST time stays in the title either way. */

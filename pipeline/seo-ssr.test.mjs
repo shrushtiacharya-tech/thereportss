@@ -47,8 +47,8 @@ test("non-editor photo never renders", () => {
 
 test("cards carry real article links and escape headlines", () => {
   const html = renderCards([story, { slug: "doosri", headline: "Doosri khabar", category: "Sports" }]);
-  assert.match(html, /href="article\.html\?id=test-khabar"/);
-  assert.match(html, /href="article\.html\?id=doosri"/);
+  assert.match(html, /href="\/news\/test-khabar"/);
+  assert.match(html, /href="\/news\/doosri"/);
   assert.match(html, /Badi &lt;khabar&gt;/);
 });
 
@@ -60,10 +60,11 @@ test("normalizeBody handles string and object bodies", () => {
 test("routing: news redirect, index redirect, SSR rewrites, search noindex", () => {
   const v = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8"));
   const red = Object.fromEntries(v.redirects.map((r) => [r.source, r.destination]));
-  assert.equal(red["/news/:slug"], "/article.html?id=:slug");
   assert.equal(red["/index.html"], "/");
   const rew = Object.fromEntries(v.rewrites.map((r) => [r.source, r.destination]));
   assert.equal(rew["/"], "/api/home");
+  assert.equal(rew["/news/:slug"], "/api/article?id=:slug");
+  assert.equal(rew["/section/:slug"], "/api/section?section=:slug");
   assert.equal(rew["/section.html"], "/api/section");
   assert.equal(rew["/article.html"], "/api/article");
   const search = readFileSync(new URL("../search.html", import.meta.url), "utf8");

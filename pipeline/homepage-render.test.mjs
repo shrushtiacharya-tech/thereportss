@@ -232,12 +232,12 @@ test("section fronts list deduped section stories newest first", () => {
   assert.ok(section.includes('data-browse="section"') && section.includes('id="section-lead"'));
   for (const page of ["index.html","article.html","about.html","search.html","section.html"]) {
     const html = read(page);
-    assert.ok(html.includes('href="section.html?section=India"'), page + " section links");
+    assert.ok(html.includes('href="/section/india"'), page + " section links");
     assert.ok(html.includes('class="nav-search" href="search.html"'), page + " search nav");
     assert.ok(!html.includes("#section-india-block\">"), page + " no anchor section links");
   }
-  assert.ok(read("index.html").includes('<h2><a href="section.html?section=India">India Reports</a></h2>'));
-  assert.ok(read("sitemap.xml").includes("section.html?section=Sports"));
+  assert.ok(read("index.html").includes('<h2><a href="/section/india">India Reports</a></h2>'));
+  assert.ok(read("sitemap.xml").includes("/section/sports"));
   assert.ok(read("scripts/build.mjs").includes('"search.html"'));
 });
 
@@ -245,7 +245,7 @@ test("article share buttons use encoded canonical URL", () => {
   const { sandbox } = loadPortal([]);
   const TR = sandbox.window.TheReports;
   const links = TR.shareUrls({ slug: "a b", headline: "Hello & welcome" });
-  assert.equal(links.url, "https://www.thereports.co.in/article.html?id=a%20b");
+  assert.equal(links.url, "https://www.thereports.co.in/news/a%20b");
   assert.ok(links.whatsapp.startsWith("https://wa.me/?text="));
   assert.ok(links.whatsapp.includes(encodeURIComponent(links.url)));
   assert.ok(links.x.includes("twitter.com/intent/tweet"));
@@ -303,7 +303,7 @@ test("MP Reports sub-brand: nav/footer, homepage block, section branding, sitema
   for (const page of ["index.html","article.html","about.html","contact.html","corrections.html","privacy.html","search.html","section.html"]) {
     const html = read(page);
     assert.ok((html.match(/MP Reports<\/a>/g) || []).length >= 2, page + " nav+footer MP Reports");
-    assert.ok(html.includes("section.html?section=Madhya%20Pradesh"), page + " MP link");
+    assert.ok(html.includes("/section/madhya-pradesh"), page + " MP link");
   }
   const index = read("index.html");
   assert.ok(index.includes('id="section-madhya-pradesh-block" hidden'), "MP block hidden until stories");
@@ -315,7 +315,7 @@ test("MP Reports sub-brand: nav/footer, homepage block, section branding, sitema
   assert.ok(browse.includes("MP Reports — Latest MP & Indore News | The Reports"), "MP SEO title");
   assert.ok(browse.includes('link[rel="canonical"]'), "MP canonical");
   assert.ok(read("assets/js/admin.js").includes('"India", "Madhya Pradesh", "Politics", "World"'), "admin category");
-  assert.ok(read("sitemap.xml").includes("section.html?section=Madhya%20Pradesh"), "sitemap MP");
+  assert.ok(read("sitemap.xml").includes("/section/madhya-pradesh"), "sitemap MP");
 });
 
 test("SEO titles and news blocks without keyword stuffing or fake exclusives", () => {
@@ -340,7 +340,7 @@ test("all sections sub-branded incl. new Political Reports", () => {
   for (const page of ["index.html","article.html","about.html","contact.html","corrections.html","privacy.html","search.html","section.html"]) {
     const html = read(page);
     for (const b of brands) assert.ok((html.match(new RegExp(b + "</a>", "g")) || []).length >= 2, page + " nav+footer " + b);
-    assert.ok(html.includes("section.html?section=Politics"), page + " Politics link");
+    assert.ok(html.includes("/section/politics"), page + " Politics link");
     // Political Reports sits after MP Reports in nav
     assert.ok(html.indexOf("MP Reports</a>") < html.indexOf("Political Reports</a>"), page + " order");
   }
@@ -349,7 +349,7 @@ test("all sections sub-branded incl. new Political Reports", () => {
   assert.ok(index.includes('id="section-politics-block" hidden'), "politics block hidden until stories");
   const data = read("assets/js/data.js");
   for (const b of brands) assert.ok(data.includes('brand: "' + b + '"'), "brand meta " + b);
-  assert.ok(read("sitemap.xml").includes("section.html?section=Politics"), "sitemap Politics");
+  assert.ok(read("sitemap.xml").includes("/section/politics"), "sitemap Politics");
   assert.ok(read("api/poll-news.js").includes('"Politics"'), "poll category");
   assert.ok(read("pipeline/lib.mjs").includes("Politics:"), "lib politics keywords");
 });

@@ -21,7 +21,9 @@ const SECTIONS = {
 };
 
 export default async function handler(req, res) {
-  const sectionEarly = String((req.query && req.query.section) || "").trim();
+  const slugMap = {"india":"India","madhya-pradesh":"Madhya Pradesh","politics":"Politics","world":"World","business":"Business","technology":"Technology","tech":"Technology","sports":"Sports","entertainment":"Entertainment","opinion":"Opinion"};
+  const rawSection = String((req.query && req.query.section) || "").trim();
+  const sectionEarly = slugMap[rawSection.toLowerCase()] || rawSection;
   const [shell, earlyStories] = await Promise.all([
     fetchShell(SITE, "section-shell.html"),
     SECTIONS[sectionEarly] ? fetchLatestStories({ limit: 12, category: sectionEarly }) : Promise.resolve([]),
@@ -31,12 +33,12 @@ export default async function handler(req, res) {
     res.end();
     return;
   }
-  const section = String((req.query && req.query.section) || "").trim();
+  const section = sectionEarly;
   const brand = SECTIONS[section];
   if (!brand) { sendHtml(res, 404, "<!DOCTYPE html><html lang=\"en-IN\"><head><meta charset=\"utf-8\"><meta name=\"robots\" content=\"noindex\"><title>Section not found | The Reports</title></head><body><h1>Section not found</h1><p><a href=\"/\">The Reports home</a></p></body></html>", "no-store"); return; }
   let html = shell;
   if (brand) {
-    const canonical = SITE + "/section.html?section=" + encodeURIComponent(section);
+    const canonical = SITE + "/section/" + section.toLowerCase().replace(/\s+/g, "-");
     const title = brand + " — Latest " + section + " News | The Reports";
     const description = "Latest " + section +
       " news from The Reports, updated through the day.";

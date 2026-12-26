@@ -183,7 +183,7 @@
   var main = document.querySelector("main");
   var isHome = /(^|\/)index\.html$/.test(location.pathname) || location.pathname === "/";
   if (main && isHome) {
-    var today = new Date().toLocaleDateString("hi-IN", { day: "numeric", month: "long", year: "numeric" });
+    var today = new Date().toLocaleDateString("hi-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
     var block = document.createElement("section");
     block.className = "tr-home-widgets";
     block.innerHTML =

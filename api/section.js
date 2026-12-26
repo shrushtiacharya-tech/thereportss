@@ -63,12 +63,14 @@ export default async function handler(req, res) {
   /* Legacy /section.html?section=World redirects here with the
      query preserved; canonical section names (capitalised) only
      arrive that way, clean rewrites pass the lowercase slug. */
-  if (SECTIONS[rawSection]) {
+  const legacySection = [].concat((req.query && req.query.section) || [])
+    .map(String).find((v) => SECTIONS[v.trim()]);
+  if (legacySection) {
     res.writeHead(301, { Location: "/section/" +
-      rawSection.toLowerCase().replace(/\s+/g, "-") });
+      legacySection.trim().toLowerCase().replace(/\s+/g, "-") });
     res.end(); return;
   }
-  const sectionEarly = slugMap[rawSection.toLowerCase()] || rawSection;
+  const sectionEarly = slugMap[rawSection.toLowerCase().split(",")[0]] || rawSection;
   const [shell, earlyStories] = await Promise.all([
     fetchShell(SITE, "section-shell.html"),
     SECTIONS[sectionEarly] ? fetchLatestStories({ limit: 12, category: sectionEarly }) : Promise.resolve([]),

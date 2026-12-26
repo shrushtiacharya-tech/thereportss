@@ -69,6 +69,20 @@
     return "";
   }
   function rowPhotoUrl(row) { return uploadedPhotoUrl(row && row.image_url, row && row.image_caption); }
+  /* Visible photo link carries the headline (editor, 2026-12-26):
+     /images/<headline-slug>--<story-slug>.webp everywhere, admin too.
+     Raw storage URL is only the onerror fallback. */
+  function headlineSlug(headline) {
+    return String(headline || "story-photo").toLowerCase()
+      .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
+      .slice(0, 100).replace(/-+$/g, "") || "story-photo";
+  }
+  function displayPhotoUrl(row, width) {
+    if (!rowPhotoUrl(row)) return "";
+    return "/images/" + headlineSlug(row.headline) + "--" +
+      String(row.slug || "story") + ".webp?w=" + width;
+  }
   function hasPhoto(row) { return !!rowPhotoUrl(row); }
   /* Clear per-story photo status: thumbnail + badge, so the editor can
      see at a glance which news has her uploaded photo and which not. */
@@ -76,8 +90,8 @@
     var url = rowPhotoUrl(row);
     if (url) {
       return '<div class="photo-status has-photo">' +
-        '<img class="photo-thumb" src="' + esc(url) + '" alt="Uploaded photo for this news" loading="lazy" ' +
-        'onerror="this.style.display=\'none\'">' +
+        '<img class="photo-thumb" src="' + esc(displayPhotoUrl(row, 200)) + '" alt="' + esc(row.headline || "Uploaded photo for this news") + '" loading="lazy" ' +
+        'onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src=\'' + esc(url) + '\';}else{this.style.display=\'none\';}">' +
         '<span class="badge ok photo-badge">\u2713 Photo hai</span>' +
         (row.image_caption ? '<span class="photo-caption">' + esc(row.image_caption) + "</span>" : "") +
         "</div>";
@@ -131,7 +145,7 @@
     var current = rowPhotoUrl(row);
     return '<div class="photo-field"><span class="photo-label">Photo</span>' +
       '<div class="photo-preview" data-photo-preview>' +
-      (current ? '<img src="' + esc(current) + '" alt="Current story photo">' :
+      (current ? '<img src="' + esc(displayPhotoUrl(row, 600)) + '" alt="' + esc(row.headline || "Current story photo") + '" onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src=\'' + esc(current) + '\';}">' :
         '<span class="photo-none">No photo</span>') + "</div>" +
       '<label>Upload photo<input type="file" name="photo" accept="image/*"></label>' +
       '<span class="photo-status" data-photo-status>Photo upload par apne aap chhoti (max 1200px, ~300 KB) ho jayegi.</span>' +

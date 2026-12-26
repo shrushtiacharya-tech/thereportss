@@ -81,7 +81,7 @@ export async function fetchPublishedStories({ since = null, cap = MAX_SITEMAP_ST
   const pageSize = 1000;
   for (let offset = 0; offset < cap; offset += pageSize) {
     const params = new URLSearchParams({
-      select: "slug,headline,published_at,updated_at",
+      select: "slug,headline,published_at,updated_at,image_url",
       order: "published_at.desc",
       limit: String(Math.min(pageSize, cap - offset)),
       offset: String(offset),
@@ -104,6 +104,24 @@ export async function fetchPublishedStories({ since = null, cap = MAX_SITEMAP_ST
   return stories;
 }
 
+/* Photo link carries the headline (editor, 2026-12-26) so Google
+   Images ties the photo to the headline; caption = headline too.
+   Only the editor's own uploads (story-images) are listed. */
+export function headlineSlug(headline) {
+  return String(headline || "story-photo").toLowerCase()
+    .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
+    .slice(0, 100).replace(/-+$/g, "") || "story-photo";
+}
+export function storyImage(story) {
+  const url = String((story && story.image_url) || "").trim();
+  if (!/^https:\/\/[^\s"']+\/storage\/v1\/object\/public\/story-images\//i.test(url)) return null;
+  return {
+    loc: SITE + "/images/" + headlineSlug(story.headline) + "--" + story.slug + ".webp?w=1200",
+    caption: String(story.headline || "").trim(),
+  };
+}
+
 export function buildSitemapXml(stories = [], now = new Date()) {
   const seen = new Set();
   const entries = [];
@@ -113,7 +131,7 @@ export function buildSitemapXml(stories = [], now = new Date()) {
     .sort((a, b) => b - a)[0];
   const siteLastmod = formatIst(newest || now);
 
-  const add = (loc, lastmod, changefreq, priority) => {
+  const add = (loc, lastmod, changefreq, priority, image) => {
     if (seen.has(loc)) return;
     seen.add(loc);
     entries.push(
@@ -122,6 +140,8 @@ export function buildSitemapXml(stories = [], now = new Date()) {
       (lastmod ? "    <lastmod>" + escapeXml(lastmod) + "</lastmod>\n" : "") +
       (changefreq ? "    <changefreq>" + changefreq + "</changefreq>\n" : "") +
       (priority ? "    <priority>" + priority + "</priority>\n" : "") +
+      (image ? "    <image:image>\n      <image:loc>" + escapeXml(image.loc) + "</image:loc>\n" +
+        "      <image:caption>" + escapeXml(image.caption) + "</image:caption>\n    </image:image>\n" : "") +
       "  </url>"
     );
   };
@@ -142,12 +162,14 @@ export function buildSitemapXml(stories = [], now = new Date()) {
   }
   for (const story of stories.slice(0, MAX_SITEMAP_STORIES)) {
     const modified = validDate(story.updated_at || story.published_at);
-    add(articleUrl(story.slug), modified ? formatIst(modified) : "", "daily", "0.8");
+    add(articleUrl(story.slug), modified ? formatIst(modified) : "", "daily", "0.8",
+      storyImage(story));
   }
 
   return (
     '<?xml version="1.0" encoding="UTF-8"?>\n' +
-    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"\n' +
+    '        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n' +
     entries.join("\n") +
     "\n</urlset>\n"
   );

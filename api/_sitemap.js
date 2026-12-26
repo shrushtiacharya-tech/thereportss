@@ -184,7 +184,7 @@ export function buildSitemapXml(stories = [], now = new Date()) {
       topics.set(slug, cur);
     }
   }
-  for (const [slug, info] of [...topics.entries()].filter(([, v]) => v.count >= 2).slice(0, 200)) {
+  for (const [slug, info] of [...topics.entries()].filter(([, v]) => v.count >= 2).sort((a, b) => b[1].count - a[1].count).slice(0, 100)) {
     add(SITE + "/topic/" + slug, info.lastmod, "daily", "0.6");
   }
   const newsCutoff = now.getTime() - NEWS_WINDOW_MS;

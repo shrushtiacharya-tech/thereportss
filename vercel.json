@@ -152,7 +152,7 @@
           "value": "(?<id>.*)"
         }
       ],
-      "destination": "/news/:id?",
+      "destination": "/news/:id?from=legacy",
       "permanent": true
     },
     {

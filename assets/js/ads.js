@@ -13,9 +13,60 @@
    iframe) cannot redirect the news page, and allow-popups +
    allow-popups-to-escape-sandbox keeps normal ad clicks opening
    the advertiser in a new tab. Same keys/sizes/slots; still no
-   popunder/social bar unit. */
+   popunder/social bar unit.
+   Empty-slot collapse (28 Dec night, editor-approved): a slot keeps
+   its reserved space while the ad loads (so fill/viewability are
+   unaffected), ad-frame.html postMessages when a creative renders,
+   and a slot with no fill after a few seconds collapses smoothly
+   (label included) instead of leaving a blank white gap. A late
+   fill re-opens its slot; a filled slot is never hidden. */
 (function () {
   "use strict";
+  var slotSeq = 0;
+  var watched = {}; /* token -> {slot, filled} */
+  function expand(slot) {
+    slot.classList.remove("ad-collapsed");
+    slot.style.height = ""; slot.style.marginTop = ""; slot.style.marginBottom = "";
+    slot.style.opacity = ""; slot.style.transition = "";
+  }
+  function collapse(slot) {
+    if (slot.classList.contains("ad-collapsed")) return;
+    var h = slot.offsetHeight;
+    if (!h) { slot.classList.add("ad-collapsed"); return; }
+    slot.style.height = h + "px";
+    slot.style.transition = "height .35s ease, margin .35s ease, opacity .3s ease";
+    void slot.offsetHeight; /* reflow so the transition runs */
+    slot.style.height = "0px"; slot.style.marginTop = "0px";
+    slot.style.marginBottom = "0px"; slot.style.opacity = "0";
+    setTimeout(function () {
+      slot.classList.add("ad-collapsed");
+      slot.style.height = ""; slot.style.marginTop = ""; slot.style.marginBottom = "";
+      slot.style.opacity = ""; slot.style.transition = "";
+    }, 400);
+  }
+  function watchSlot(slot, frame) {
+    var token = "s" + (++slotSeq);
+    watched[token] = { slot: slot, filled: false };
+    frame.dataset.adToken = token;
+    /* No fill signal within 4.5s of the frame loading: collapse.
+       If the frame itself never loads, collapse after 7s anyway.
+       A fill message arriving later re-opens the slot. */
+    var collapsed = false;
+    function maybeCollapse() {
+      if (watched[token].filled || collapsed) return;
+      collapsed = true; collapse(slot);
+    }
+    frame.addEventListener("load", function () { setTimeout(maybeCollapse, 4500); });
+    setTimeout(maybeCollapse, 7000);
+    return token;
+  }
+  window.addEventListener("message", function (e) {
+    if (e.origin !== window.location.origin) return;
+    var d = e.data;
+    if (!d || d.type !== "tr-ad-filled" || !watched[d.token]) return;
+    watched[d.token].filled = true;
+    expand(watched[d.token].slot);
+  });
   function loadSlot(slot) {
     if (!slot || slot.dataset.adLoaded) return;
     slot.dataset.adLoaded = "1";
@@ -27,7 +78,9 @@
       nf.setAttribute("scrolling", "no"); nf.setAttribute("frameborder", "0");
       nf.setAttribute("sandbox", "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");
       nf.style.cssText = "border:0;width:100%;height:340px;max-width:100%;display:block;margin:0 auto";
-      nf.loading = "eager"; nf.src = "/ad-frame.html?native=" + encodeURIComponent(slot.dataset.adNative);
+      nf.loading = "eager";
+      nf.src = "/ad-frame.html?native=" + encodeURIComponent(slot.dataset.adNative) +
+        "&slot=" + encodeURIComponent(watchSlot(slot, nf));
       slot.appendChild(nf);
       return;
     }
@@ -41,7 +94,9 @@
     f.setAttribute("scrolling", "no"); f.setAttribute("frameborder", "0");
     f.setAttribute("sandbox", "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");
     f.style.cssText = "border:0;width:" + w + "px;max-width:100%;height:auto;aspect-ratio:" + w + "/" + h + ";display:block;margin:0 auto";
-    f.loading = "eager"; f.src = "/ad-frame.html?key=" + encodeURIComponent(key) + "&w=" + w + "&h=" + h;
+    f.loading = "eager";
+    f.src = "/ad-frame.html?key=" + encodeURIComponent(key) + "&w=" + w + "&h=" + h +
+      "&slot=" + encodeURIComponent(watchSlot(slot, f));
     slot.appendChild(f);
   }
   window.TheReportsAds = { loadSlot: loadSlot, loadNative: function (slot) { loadSlot(slot); } };

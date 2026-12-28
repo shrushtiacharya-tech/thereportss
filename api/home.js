@@ -105,5 +105,5 @@ export default async function handler(req, res) {
       }
     }
   }
-  sendHtml(res, 200, html, "public, s-maxage=60, stale-while-revalidate=300");
+  sendHtml(res, 200, html, "public, s-maxage=30, stale-while-revalidate=30");
 }

@@ -333,7 +333,7 @@ export async function serveStoriesJson(req, res) {
     });
     if (r.ok) rows = await r.json();
   } catch { rows = []; }
-  const cache = "public, s-maxage=60, stale-while-revalidate=300";
+  const cache = "public, max-age=0, must-revalidate, s-maxage=30, stale-while-revalidate=30";
   res.writeHead(200, {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": cache,

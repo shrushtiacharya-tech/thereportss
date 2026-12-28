@@ -1,9 +1,13 @@
 /* Lazy Adsterra: units load near viewport, after DOM ready.
-   Banner units load in a same-origin /ad-frame.html iframe so the ad
-   script sees a real thereports.co.in URL + page referrer. The old
-   iframe-srcdoc version gave it location "about:srcdoc" and counted
-   impressions collapsed 795/day -> single digits (23-24 Dec 2026).
-   Same keys/sizes as before; no popunder/social bar. */
+   Every unit (banner AND native) loads inside a sandboxed
+   /ad-frame.html iframe. 28 Dec 2026: pages auto-redirected to
+   ipee.here with no click — the native script used to run directly
+   in the page and banner frames were unsandboxed same-origin, so ad
+   code could navigate the top window. The sandbox has no
+   allow-top-navigation and no allow-same-origin, so ad code cannot
+   redirect or touch the page; allow-popups keeps normal ad clicks
+   opening in a new tab. Same keys/sizes/slots as before; still no
+   popunder/social bar unit. */
 (function () {
   "use strict";
   function loadSlot(slot) {
@@ -12,12 +16,13 @@
     var min = parseInt(slot.dataset.adMin || "0", 10);
     if (min && !window.matchMedia("(min-width:" + min + "px)").matches) { slot.style.display = "none"; return; }
     if (slot.dataset.adNative) {
-      var box = document.createElement("div");
-      box.id = "container-" + slot.dataset.adNative;
-      var s = document.createElement("script");
-      s.async = true; s.setAttribute("fetchpriority", "low"); s.setAttribute("data-cfasync", "false");
-      s.src = "https://bauval.org/21/" + slot.dataset.adNative;
-      slot.appendChild(box); slot.appendChild(s);
+      var nf = document.createElement("iframe");
+      nf.title = "Advertisement";
+      nf.setAttribute("scrolling", "no"); nf.setAttribute("frameborder", "0");
+      nf.setAttribute("sandbox", "allow-scripts allow-popups allow-popups-to-escape-sandbox");
+      nf.style.cssText = "border:0;width:100%;height:340px;max-width:100%;display:block;margin:0 auto";
+      nf.src = "/ad-frame.html?native=" + encodeURIComponent(slot.dataset.adNative);
+      slot.appendChild(nf);
       return;
     }
     var w = parseInt(slot.dataset.adW, 10), h = parseInt(slot.dataset.adH, 10), key = slot.dataset.adKey;
@@ -28,6 +33,7 @@
     var f = document.createElement("iframe");
     f.width = w; f.height = h; f.title = "Advertisement";
     f.setAttribute("scrolling", "no"); f.setAttribute("frameborder", "0");
+    f.setAttribute("sandbox", "allow-scripts allow-popups allow-popups-to-escape-sandbox");
     f.style.cssText = "border:0;max-width:100%;height:auto;aspect-ratio:" + w + "/" + h + ";display:block;margin:0 auto";
     f.src = "/ad-frame.html?key=" + encodeURIComponent(key) + "&w=" + w + "&h=" + h;
     slot.appendChild(f);

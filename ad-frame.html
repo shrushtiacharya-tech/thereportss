@@ -8,16 +8,20 @@
 </head>
 <body>
 <script>
-/* Adsterra banner frame (28 Dec 2026 fix).
-   Banners used to load inside an iframe srcdoc document. Inside srcdoc
-   the ad script sees location "about:srcdoc" with no real hostname or
-   referrer, and impressions collapsed from 795 (23 Dec, original inline
-   code) to single digits per day after the lazy-srcdoc change.
-   This same-origin frame gives the ad script a real thereports.co.in
-   URL and the article/homepage as referrer, exactly like the original
-   inline placement, while the main page stays free of document.write. */
+/* Adsterra ad frame. Loaded by assets/js/ads.js inside a sandboxed
+   iframe (no allow-top-navigation, no allow-same-origin) so ad code
+   can never redirect or modify the news page — 28 Dec 2026 pages
+   auto-redirected to ipee.here when the native script ran in-page
+   and banner frames were unsandboxed. Banner mode: ?key=&w=&h=
+   Native mode: ?native=<key>. */
 (function () {
   var q = new URLSearchParams(location.search);
+  var native = q.get("native") || "";
+  if (/^[a-f0-9]{32}$/.test(native)) {
+    document.write('<div id="container-' + native + '"></div>');
+    document.write('<script async data-cfasync="false" src="https://bauval.org/21/' + native + '"><\/script>');
+    return;
+  }
   var key = q.get("key") || "";
   var w = parseInt(q.get("w") || "0", 10);
   var h = parseInt(q.get("h") || "0", 10);

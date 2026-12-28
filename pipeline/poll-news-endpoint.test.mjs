@@ -109,7 +109,7 @@ test("selectDistinctClusters blocks seen events and same-run repeats", () => {
     seenHeadlines: ["India Summons Pakistani Diplomat Over Border Clash in Punjab"],
   });
   assert.ok(!seenHeadline.selected.some((c) => c.lead.title.includes("Border")));
-  // Nothing seen: all 4 distinct events (cap is 10/run now), no skips.
+  // Nothing seen: all 4 distinct events (cap is 5/run now), no skips.
   const clean = selectDistinctClusters(clusters, {});
   assert.equal(clean.selected.length, 4);
   assert.equal(clean.duplicatesSkipped, 0);
@@ -766,9 +766,9 @@ test("Hindi MP headlines get unique cluster slugs, not bare 'story'", () => {
   assert.ok(selected.some((c) => c.category === "Madhya Pradesh"));
 });
 
-test("selection fills 10 drafts: 2 MP reserved, spread across sections", async () => {
+test("selection fills 5 drafts: MP represented, spread across sections", async () => {
   const { MAX_DRAFTS_PER_RUN } = await import("../api/poll-news.js");
-  assert.equal(MAX_DRAFTS_PER_RUN, 10);
+  assert.equal(MAX_DRAFTS_PER_RUN, 5);
   const mk = (title, i, extra = {}) => ({
     title, url: `https://src-${i}.example/story`, sourceName: `Source ${i}`,
     publishedAt: now, description: "", hash: `h-${i}`, ...extra,
@@ -795,12 +795,12 @@ test("selection fills 10 drafts: 2 MP reserved, spread across sections", async (
   items.push(mk("जबलपुर में नया अस्पताल खुला", 26, { forceCategory: "Madhya Pradesh" }));
   const clusters = clusterItems(items);
   const { selected } = selectDistinctClusters(clusters, {});
-  assert.equal(selected.length, 10);
-  assert.equal(selected.filter((c) => c.category === "Madhya Pradesh").length, 2,
-    "exactly 2 MP drafts reserved");
+  assert.equal(selected.length, 5);
+  assert.ok(selected.filter((c) => c.category === "Madhya Pradesh").length >= 1,
+    "MP represented in the 5");
   const cats = new Set(selected.map((c) => c.category));
-  assert.ok(cats.size >= 5, `spread across sections, got ${[...cats]}`);
-  assert.ok(selected.filter((c) => c.category === "India").length <= 4,
+  assert.ok(cats.size >= 4, `spread across sections, got ${[...cats]}`);
+  assert.ok(selected.filter((c) => c.category === "India").length <= 2,
     "India does not flood the queue");
 });
 
@@ -822,3 +822,62 @@ test("mapWithConcurrency caps parallelism at 5 and settles all", async () => {
   assert.equal(results[9].value, 18); // order preserved
 });
 
+
+test("same event reworded days later matches; new developments do not", () => {
+  const same = (a, b) => sameEventTokens(titleTokens(a), titleTokens(b));
+  // Reworded same event, different newspaper, different day.
+  assert.ok(same(
+    "Mohammed Shami joins Rashtriya Lok Dal in Uttar Pradesh",
+    "Shami enters political arena, joins RLD ahead of polls"));
+  assert.ok(same(
+    "Virat Kohli slams fans who mobbed his car in Kabini",
+    "Kohli hits out after fans stopped car during Kabini family trip"));
+  assert.ok(same(
+    "Six young cricketers die in Kurnool road collision",
+    "Andhra Pradesh tragedy: 6 cricketers killed in Kurnool crash"));
+  // New development: different match score / daily rate numbers.
+  assert.ok(!same(
+    "India beat Sri Lanka by 17 runs in Pune T20I",
+    "India beat Sri Lanka by 5 wickets in Colombo T20I"));
+  assert.ok(!same(
+    "Gold rate today 108690 rupees per 10 grams",
+    "Gold rate today 109240 rupees per 10 grams"));
+  // Same person, different action: arrest vs sentencing is new news.
+  assert.ok(!same(
+    "Actor arrested in Mumbai fraud case probe",
+    "Actor sentenced in Mumbai fraud case verdict"));
+});
+
+test("quality gate keeps top recent news, drops junk", async () => {
+  const { assessQuality, applyQualityGate } = await import("../api/poll-news.js");
+  const mk = (title, extra = {}) => ({
+    lead: { title, publishedAt: now }, items: [{ title, publishedAt: now }],
+    category: "India", score: 70, crossChecked: false, sourceCount: 1, ...extra,
+  });
+  assert.equal(assessQuality(mk("Parliament passes key bill after debate")).ok, true);
+  assert.equal(assessQuality(mk("[EXPLAINER] Can recruits save money in military service?",
+    { category: "World", score: 60 })).reason, "foreign-explainer");
+  assert.equal(assessQuality(mk("Residents flee flooded homes in Paraguay as river rises",
+    { category: "World", score: 60 })).reason, "minor-foreign");
+  assert.equal(assessQuality(mk("Veteran producer passes away at 74",
+    { category: "Entertainment", score: 70 })).reason, "foreign-obituary");
+  assert.equal(assessQuality(mk("Makers drop new poster featuring actor in rugged avatar",
+    { category: "Entertainment", score: 70 })).reason, "minor-entertainment");
+  assert.equal(assessQuality(mk("How to check your exam result online step by step")).reason,
+    "tutorial");
+  const stale = mk("Parliament passes key bill after debate");
+  stale.lead.publishedAt = new Date(Date.now() - 72 * 3.6e6).toISOString();
+  stale.items[0].publishedAt = stale.lead.publishedAt;
+  assert.equal(assessQuality(stale).reason, "stale-source");
+  assert.equal(assessQuality(mk("Local council debates park benches",
+    { score: 45 })).reason, "below-score-floor");
+  // Cross-checked major world story passes.
+  assert.equal(assessQuality(mk("Ceasefire agreement signed after summit talks",
+    { category: "World", score: 72, crossChecked: true, sourceCount: 3 })).ok, true);
+  const { kept, qualitySkipped } = applyQualityGate([
+    mk("Parliament passes key bill after debate"),
+    mk("Top 10 best phones under 20000 rupees"),
+  ]);
+  assert.equal(kept.length, 1);
+  assert.equal(qualitySkipped, 1);
+});

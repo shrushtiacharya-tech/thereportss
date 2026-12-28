@@ -144,3 +144,109 @@ revoke execute on function public.poll_seen(text) from public;
 revoke execute on function public.poll_insert(text, jsonb, jsonb) from public;
 grant execute on function public.poll_seen(text) to anon, authenticated;
 grant execute on function public.poll_insert(text, jsonb, jsonb) to anon, authenticated;
+
+-- 28 Dec 2026: one news, one time + queue cleanup support.
+-- poll_seen now returns ALL relevant slugs/headlines (published stories
+-- + pending/rejected drafts, generous limits) so the poll dedupes by
+-- event against everything already posted or queued, not the last 50.
+-- poll_queue / poll_reject give the secret-gated cleanup script
+-- (pipeline/queue-cleanup.mjs) a safe route: read pending drafts'
+-- minimal fields, and reject pending drafts by id (status change only,
+-- published stories can never be touched through these functions).
+create or replace function public.poll_seen(p_secret text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_hash text;
+begin
+  select secret_hash into v_hash from public.poll_secrets where id = 1;
+  if v_hash is null
+     or encode(sha256(coalesce(p_secret, '')::bytea), 'hex') <> v_hash then
+    raise exception 'unauthorized' using errcode = '28000';
+  end if;
+  return jsonb_build_object(
+    'hashes', coalesce((
+      select jsonb_agg(hash) from (
+        select hash from public.candidates order by seen_at desc limit 2000
+      ) h
+    ), '[]'::jsonb),
+    'slugs', coalesce((
+      select jsonb_agg(slug) from (
+        (select slug from public.drafts order by created_at desc limit 2000)
+        union all
+        (select slug from public.stories order by published_at desc limit 2000)
+      ) s
+    ), '[]'::jsonb),
+    'headlines', coalesce((
+      select jsonb_agg(headline) from (
+        (select headline from public.drafts
+          where status in ('pending', 'rejected')
+          order by created_at desc limit 2000)
+        union all
+        (select headline from public.stories
+          order by published_at desc limit 2000)
+      ) hd
+    ), '[]'::jsonb)
+  );
+end;
+$$;
+
+create or replace function public.poll_queue(p_secret text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_hash text;
+begin
+  select secret_hash into v_hash from public.poll_secrets where id = 1;
+  if v_hash is null
+     or encode(sha256(coalesce(p_secret, '')::bytea), 'hex') <> v_hash then
+    raise exception 'unauthorized' using errcode = '28000';
+  end if;
+  return coalesce((
+    select jsonb_agg(row_to_json(d)) from (
+      select id, headline, slug, category, author, score, cross_checked,
+             ai_assisted, image_url, sources, created_at, updated_at
+      from public.drafts
+      where status = 'pending'
+      order by created_at desc
+      limit 3000
+    ) d
+  ), '[]'::jsonb);
+end;
+$$;
+
+create or replace function public.poll_reject(p_secret text, p_ids uuid[])
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_hash text;
+  v_count int;
+begin
+  select secret_hash into v_hash from public.poll_secrets where id = 1;
+  if v_hash is null
+     or encode(sha256(coalesce(p_secret, '')::bytea), 'hex') <> v_hash then
+    raise exception 'unauthorized' using errcode = '28000';
+  end if;
+  -- Pending drafts only: published stories live in public.stories and
+  -- are unreachable here; approved/published drafts are untouched.
+  update public.drafts
+     set status = 'rejected', updated_at = now()
+   where id = any(p_ids) and status = 'pending';
+  get diagnostics v_count = row_count;
+  return jsonb_build_object('rejected', v_count);
+end;
+$$;
+
+revoke execute on function public.poll_queue(text) from public;
+revoke execute on function public.poll_reject(text, uuid[]) from public;
+grant execute on function public.poll_queue(text) to anon, authenticated;
+grant execute on function public.poll_reject(text, uuid[]) to anon, authenticated;

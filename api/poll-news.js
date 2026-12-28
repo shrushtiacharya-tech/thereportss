@@ -16,9 +16,11 @@ import { slugify, storyHash, guessCategory, scoreStory } from "../pipeline/lib.m
 export const config = { maxDuration: 60 };
 
 const CATEGORIES = ["India", "Madhya Pradesh", "Politics", "World", "Business", "Technology", "Sports", "Entertainment", "Opinion"];
-// Editor wants a full queue to choose from, not just the top 3:
-// 10 drafts/run, drafted 5-at-a-time (see runPoll) inside the 60s limit.
-export const MAX_DRAFTS_PER_RUN = 10;
+// Editor instruction 28 Dec 2026: only top, recent, publishable news in
+// the draft queue and one news only once (no same-event repeats under a
+// different newspaper's wording, even days later). Fewer, better drafts:
+// max 5/run, drafted in parallel inside the 60s limit.
+export const MAX_DRAFTS_PER_RUN = 5;
 export const DRAFT_CONCURRENCY = 5;
 const INDIA_KEYWORDS = [
   "india", "indian", "delhi", "mumbai", "bengaluru", "chennai", "kolkata",
@@ -274,14 +276,51 @@ export function dedupeItems(items, seenHashes = new Set()) {
 // Pakistan border story re-entered the queue under a fresh headline
 // every run (exact-word overlap was only "india" + "border").
 const TOKEN_SYNONYMS = {
-  pakistani: "pakistan", indian: "india", envoy: "diplomat",
-  envoys: "diplomat", killed: "dead", dies: "dead", death: "dead",
-  toll: "dead", clash: "clash", clashes: "clash",
+  pakistani: "pakistan", pak: "pakistan", indian: "india",
+  envoy: "diplomat", envoys: "diplomat",
+  killed: "dead", dies: "dead", death: "dead", toll: "dead",
+  demise: "dead", deceased: "dead", fatal: "dead",
+  clash: "clash", clashes: "clash",
+  won: "win", beat: "win", beaten: "win", defeat: "win",
+  defeated: "win", victory: "win", triumph: "win",
+  arrested: "arrest", nabbed: "arrest", detained: "arrest",
+  custody: "arrest", jailed: "arrest",
+  resigns: "resign", resigned: "resign", quit: "resign",
+  launches: "launch", launched: "launch", unveils: "launch",
+  unveiled: "launch", introduces: "launch",
+  approves: "approve", approved: "approve", clears: "approve",
+  cleared: "approve", sanctions: "approve",
+  bans: "ban", banned: "ban", barred: "ban", prohibits: "ban",
+  suspends: "suspend", suspended: "suspend",
+  elected: "elect", elects: "elect", appointed: "appoint",
+  appoints: "appoint", charges: "charge", charged: "charge",
+  convicted: "convict", acquitted: "acquit", released: "release",
+  blaze: "fire", inferno: "fire",
+  collision: "crash", collided: "crash", derailed: "crash",
+  flooding: "flood", floods: "flood", inundated: "flood",
+  earthquake: "quake", tremors: "quake", tremor: "quake",
+  explosion: "blast", exploded: "blast",
+  attack: "attack", attacked: "attack", assault: "attack",
+  inaugurates: "inaugurate", inaugurated: "inaugurate",
+  agreement: "agree", agreed: "agree", pact: "agree", deal: "agree",
+  rejects: "reject", rejected: "reject",
+  dismissed: "dismiss", sacked: "dismiss", removed: "dismiss",
+  joins: "join", joined: "join",
+  crore: "crore", crores: "crore", lakh: "lakh", lakhs: "lakh",
+  rs: "rupee", rupees: "rupee", inr: "rupee",
+  govt: "government", centre: "center",
+  cm: "chiefminister", pm: "primeminister",
+  one: "1", two: "2", three: "3", four: "4", five: "5", six: "6",
+  seven: "7", eight: "8", nine: "9", ten: "10", eleven: "11",
+  twelve: "12", thirteen: "13", fourteen: "14", fifteen: "15",
+  sixteen: "16", seventeen: "17", eighteen: "18", nineteen: "19",
+  twenty: "20",
 };
 
 function stemToken(word) {
   let w = TOKEN_SYNONYMS[word] || word;
-  if (w.length > 5 && w.endsWith("ies")) w = `${w.slice(0, -3)}y`;
+  if (w.length > 7 && (w.endsWith("isation") || w.endsWith("ization"))) w = w.slice(0, -7);
+  else if (w.length > 5 && w.endsWith("ies")) w = `${w.slice(0, -3)}y`;
   else if (w.length > 6 && w.endsWith("ing")) w = w.slice(0, -3).replace(/(.)\1$/, "$1");
   else if (w.length > 5 && w.endsWith("ed")) w = w.slice(0, -2).replace(/(.)\1$/, "$1");
   else if (w.length > 4 && w.endsWith("es")) w = w.slice(0, -2);
@@ -289,24 +328,96 @@ function stemToken(word) {
   return TOKEN_SYNONYMS[w] || w;
 }
 
+// Acronym <-> full-name wording is a classic same-event miss across
+// newspapers ("joins RLD" vs "joins Rashtriya Lok Dal").
+const ACRONYM_EXPANSIONS = [
+  [/\brld\b/g, "rashtriya lok dal"],
+  [/\bbjp\b/g, "bharatiya janata party"],
+  [/\baap\b/g, "aam aadmi party"],
+  [/\btmc\b/g, "trinamool congress"],
+  [/\bnda\b/g, "national democratic alliance"],
+  [/\bupa\b/g, "united progressive alliance"],
+  [/\bisro\b/g, "indian space research organisation"],
+  [/\brbi\b/g, "reserve bank india"],
+  [/\bsebi\b/g, "securities exchange board india"],
+  [/\bimd\b/g, "india meteorological department"],
+  [/\bbsf\b/g, "border security force"],
+  [/\bcbi\b/g, "central bureau investigation"],
+  [/\bncb\b/g, "narcotics control bureau"],
+  [/\bipl\b/g, "indian premier league"],
+  [/\bicc\b/g, "international cricket council"],
+];
+
 export function titleTokens(title) {
+  let text = String(title).toLowerCase();
+  for (const [re, full] of ACRONYM_EXPANSIONS) text = text.replace(re, full);
   return new Set(
-    String(title).toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/)
+    text
+      .replace(/(\d),(\d)/g, "$1$2").replace(/(\d),(\d)/g, "$1$2")
+      // Keep Devanagari so Hindi MP headlines tokenise at all (they used
+      // to produce an empty set and could never dedupe against anything).
+      .replace(/[^a-z0-9\u0900-\u097F ]/g, " ").split(/\s+/)
       .filter((w) => (w.length > 2 || /^\d+$/.test(w)) && !STOPWORDS.has(w))
       .map(stemToken)
-      .filter((w) => w.length > 2 && !STOPWORDS.has(w)),
+      .filter((w) => (w.length > 2 || /^\d+$/.test(w)) && !STOPWORDS.has(w)),
   );
+}
+
+// Event-action tokens: two headlines about the same person/place but
+// different actions (arrested vs sentenced, wins vs loses the next
+// match) are different developments, not duplicates.
+const EVENT_TOKENS = new Set([
+  "arrest", "sentenc", "win", "lose", "lost", "dead", "resign",
+  "launch", "approve", "ban", "suspend", "elect", "appoint", "charge",
+  "convict", "acquit", "release", "bail", "strike", "protest", "crash",
+  "flood", "quake", "blast", "attack", "rescue", "inaugurate", "sign",
+  "agree", "reject", "dismiss", "join", "return", "visit", "announce",
+  "warn", "order", "summon", "clash", "fire", "collapse", "seize",
+  "raid", "probe", "inquiry", "verdict", "hearing", "plea",
+]);
+
+function eventNumbers(tokens) {
+  // Years and small date/day numbers are not event identity; prices,
+  // scores, tolls, amounts and ages are. Two headlines whose event
+  // numbers are completely disjoint are a new development (tomorrow's
+  // gold rate, the next match score), not a repeat.
+  return new Set([...tokens].filter((t) =>
+    /^\d+$/.test(t) && !(Number(t) >= 2020 && Number(t) <= 2030)));
 }
 
 // Same-event test on stemmed token sets. Overlap coefficient (shared /
 // smaller set) rather than Jaccard: a short headline fully contained in
 // a longer one is the same story even if the longer adds detail.
+// Guards keep genuinely new developments out of the duplicate bucket:
+// disjoint event numbers or disjoint event actions => not the same.
 export function sameEventTokens(a, b) {
   if (!a.size || !b.size) return false;
-  const overlap = [...a].filter((t) => b.has(t)).length;
+  const shared = [...a].filter((t) => b.has(t));
+  const overlap = shared.length;
   const coeff = overlap / Math.min(a.size, b.size);
+  const numsA = eventNumbers(a); const numsB = eventNumbers(b);
+  // Neither number set containing the other = different figures
+  // (108690 vs 109240 gold, 17 runs vs 5 wickets), even if a measure
+  // number like "10 grams" is shared. A subset (6 dead -> 6 dead,
+  // 3 injured) is the same event with extra detail.
+  if (numsA.size && numsB.size &&
+      ![...numsA].every((n) => numsB.has(n)) &&
+      ![...numsB].every((n) => numsA.has(n))) {
+    return false;
+  }
+  const evA = shared.length ? [...a].filter((t) => EVENT_TOKENS.has(t)) : [];
+  const evB = [...b].filter((t) => EVENT_TOKENS.has(t));
+  if (evA.length && evB.length && !evA.some((t) => evB.includes(t))) {
+    return false;
+  }
+  // Long shared tokens are usually entities/places (srinagar, parliament,
+  // sooryavanshi): three shared with two long ones is the same event even
+  // when both headlines pad with different detail words.
+  const sharedLong = shared.filter((t) => t.length >= 7).length;
   return (overlap >= 3 && coeff >= 0.45) ||
     (overlap >= 4 && coeff >= 0.35) ||
+    (overlap >= 5 && coeff >= 0.3) ||
+    (overlap >= 3 && coeff >= 0.38 && sharedLong >= 2) ||
     (overlap >= 2 && coeff >= 0.8);
 }
 
@@ -502,6 +613,81 @@ export function clusterItems(items) {
   }).sort((a, b) => b.score - a.score);
 }
 
+
+/* ---------------- quality gate (28 Dec 2026) ----------------
+   Only top + recent + publishable news reaches the draft queue.
+   Returns { ok, reason } with a stable reason code so run summaries and
+   the queue-cleanup script can report why items were skipped. */
+const JUNK_PATTERNS = [
+  ["tutorial", /\bhow to\b|\btutorial\b|step[- ]by[- ]step|\btips (to|for)\b|\bguide to\b/i],
+  ["listicle", /\btop \d+\b|\bbest [^.]{0,40}\bunder\b|\b\d+ (best|ways|things|reasons)\b/i],
+  ["astrology", /horoscope|astrology|zodiac|rashifal|numerology/i],
+  ["shopping", /\bdeal of the day\b|\bprice drop\b|\bdiscount(ed)? (price|offer)\b|\bbuy (now|online)\b/i],
+];
+const MINOR_ENTERTAINMENT = /\b(poster|teaser|first look|trailer|birthday wishes|wishes .* on (his|her) birthday|looks stunning|stuns in|shares (a )?(photo|picture|selfie)|spotted at)\b/i;
+const OBITUARY = /\b(passes away|passed away|dies|died|death|demise|no more|breathes his last|breathes her last)\b/i;
+
+export function assessQuality(cluster, nowMs = Date.now()) {
+  const titles = (cluster.items?.length ? cluster.items : [cluster.lead])
+    .map((i) => i.title || i.headline || "").join(" | ");
+  const lower = titles.toLowerCase();
+  const indiaRelevant = INDIA_KEYWORDS.some((k) => lower.includes(k)) ||
+    MP_KEYWORDS.some((k) => lower.includes(k)) ||
+    cluster.category === "Madhya Pradesh";
+  // Recency: source publishedAt where available. News older than ~2 days
+  // is not "recent" for a fresh-news queue, however good it once was.
+  const times = (cluster.items?.length ? cluster.items : [cluster.lead])
+    .map((i) => Date.parse(i.publishedAt || "")).filter(Number.isFinite);
+  const newest = times.length ? Math.max(...times) : null;
+  const ageHours = newest ? (nowMs - newest) / 3.6e6 : null;
+  if (ageHours !== null && ageHours > 48) return { ok: false, reason: "stale-source" };
+  if (ageHours !== null && ageHours > 30 && !cluster.crossChecked) {
+    return { ok: false, reason: "old-single-source" };
+  }
+  for (const [reason, re] of JUNK_PATTERNS) {
+    if (re.test(titles)) return { ok: false, reason };
+  }
+  if (/\[?explainer\]?|\bexplained\b/i.test(titles) && !indiaRelevant) {
+    return { ok: false, reason: "foreign-explainer" };
+  }
+  // Foreign obituaries / minor foreign local news filled the queue
+  // (Serbian politics, Paraguay floods, Korean explainers). A major
+  // world story is cross-checked or scores high; a single-source minor
+  // one does not enter.
+  if (OBITUARY.test(titles) && !indiaRelevant && !cluster.crossChecked) {
+    return { ok: false, reason: "foreign-obituary" };
+  }
+  if (cluster.category === "World" && !indiaRelevant &&
+      !cluster.crossChecked && (cluster.score || 0) < 75) {
+    return { ok: false, reason: "minor-foreign" };
+  }
+  if (cluster.category === "Entertainment" && MINOR_ENTERTAINMENT.test(titles) &&
+      !cluster.crossChecked && (cluster.score || 0) < 80) {
+    return { ok: false, reason: "minor-entertainment" };
+  }
+  // Score floor: MP local news and cross-checked stories get a lower
+  // floor (they are the sub-brand / verified core); everything else
+  // must be genuinely top-of-the-hour material.
+  const floor = cluster.category === "Madhya Pradesh" ? 52
+    : cluster.crossChecked ? 55 : 62;
+  if ((cluster.score || 0) < floor) return { ok: false, reason: "below-score-floor" };
+  if (ageHours === null && !cluster.crossChecked && (cluster.score || 0) < 68) {
+    return { ok: false, reason: "undated-weak" };
+  }
+  return { ok: true, reason: "ok" };
+}
+
+export function applyQualityGate(clusters, nowMs = Date.now()) {
+  const kept = [];
+  const reasons = {};
+  for (const cluster of clusters) {
+    const verdict = assessQuality(cluster, nowMs);
+    if (verdict.ok) kept.push(cluster);
+    else reasons[verdict.reason] = (reasons[verdict.reason] || 0) + 1;
+  }
+  return { kept, qualitySkipped: clusters.length - kept.length, reasons };
+}
+
 // Pick the run's drafts as DISTINCT events, and keep events already in
 // the queue/published from re-entering under a new headline.
 //
@@ -510,9 +696,11 @@ export function clusterItems(items) {
 // ("india-pakistan-summon-diplomats-border-gunfire"), so token-comparing
 // candidates against slug tokens catches reworded repeats. Recent
 // published headlines (public REST read) are compared the same way.
-// Only the most recent slugs/headlines are used, so a genuinely new
-// development on a similar theme weeks later is not blocked forever.
-const SEEN_SLUG_LIMIT = 120;
+// ALL returned slugs/headlines are compared (published + pending +
+// rejected drafts), so a story already posted or queued never re-enters
+// under another newspaper's wording on a later day. The numeric/action
+// guards in sameEventTokens keep genuinely new developments eligible.
+const SEEN_SLUG_LIMIT = 4000; // all published + pending + rejected slugs/headlines poll_seen returns
 
 export function selectDistinctClusters(clusters, {
   seenSlugs = new Set(),
@@ -544,9 +732,10 @@ export function selectDistinctClusters(clusters, {
   // stories never outscore cross-checked national ones, so MP had zero
   // stories.
   const selected = [];
-  // Reserve up to 2 slots for the best fresh Madhya Pradesh clusters.
+  // Reserve 1 slot for the best fresh Madhya Pradesh cluster (of max 5;
+  // round-robin below can still add a second MP story on merit).
   for (const cluster of eligible) {
-    if (selected.length >= Math.min(2, max)) break;
+    if (selected.length >= Math.min(1, max)) break;
     if (cluster.category === "Madhya Pradesh") selected.push(cluster);
   }
   // Fill the rest round-robin by category: one story per section first
@@ -605,19 +794,24 @@ function supabaseRpc(env) {
       const [seenResult, headlinesResult] = await Promise.allSettled([
         rpc("poll_seen", { p_secret: secret }),
         fetchJson(
-          `${url}/rest/v1/stories?select=headline&order=published_at.desc&limit=500`,
+          `${url}/rest/v1/stories?select=headline&order=published_at.desc&limit=1000`,
           { headers: { apikey: key, Accept: "application/json" } }, 8000),
       ]);
       if (seenResult.status === "rejected") throw seenResult.reason;
       const data = seenResult.value;
-      const headlines = headlinesResult.status === "fulfilled" &&
+      const restHeadlines = headlinesResult.status === "fulfilled" &&
           Array.isArray(headlinesResult.value)
         ? headlinesResult.value.map((r) => r?.headline).filter(Boolean)
         : [];
+      // Newer poll_seen also returns pending+rejected draft headlines;
+      // older deployments return none, so merge fail-soft. ALL of them
+      // are compared — no last-50 slice (that slice let already-posted
+      // stories re-enter days later under new wording).
+      const rpcHeadlines = Array.isArray(data?.headlines) ? data.headlines : [];
       return {
         hashes: new Set(data?.hashes || []),
         slugs: new Set(data?.slugs || []),
-        headlines: headlines.slice(0, 50),
+        headlines: [...new Set([...rpcHeadlines, ...restHeadlines])],
       };
     },
     async insertCandidateDraft(candidate, draft) {
@@ -984,8 +1178,11 @@ export async function runPoll({ env = process.env, dryRun = false } = {}) {
   const seen = await db.loadSeen();
 
   const fresh = dedupeItems(pool, seen.hashes);
+  const allClusters = clusterItems(fresh);
+  const { kept: qualityClusters, qualitySkipped, reasons: qualityReasons } =
+    applyQualityGate(allClusters);
   const { selected: clusters, duplicatesSkipped } = selectDistinctClusters(
-    clusterItems(fresh),
+    qualityClusters,
     { seenSlugs: seen.slugs, seenHeadlines: seen.headlines || [] },
   );
 
@@ -995,7 +1192,9 @@ export async function runPoll({ env = process.env, dryRun = false } = {}) {
     fetched: pool.length,
     sourceCounts,
     fresh: fresh.length,
-    clustersConsidered: clusters.length,
+    clustersConsidered: allClusters.length,
+    qualitySkipped,
+    qualityReasons,
     duplicatesSkipped,
     feedErrors,
     drafts: [],
@@ -1019,6 +1218,8 @@ export async function runPoll({ env = process.env, dryRun = false } = {}) {
   // limit (504 FUNCTION_INVOCATION_TIMEOUT), while all-10-at-once risks
   // free-tier rate limits. One shared modelState means the first model
   // that works is reused and 404 models are not re-probed.
+  const seenHeadlineTokenSets = (seen.headlines || [])
+    .map((h) => titleTokens(h)).filter((t) => t.size >= 3);
   const modelState = createModelState();
   // Shared drafting deadline: feeds+seen already spent part of the 60s
   // function budget, so all 10 drafts (5 at a time, two waves) must
@@ -1028,6 +1229,13 @@ export async function runPoll({ env = process.env, dryRun = false } = {}) {
     // Draft first: if Gemini fails we skip without marking the story seen,
     // so a later run can retry and the queue stays clean.
     const draft = await generateDraft(env, cluster, modelState, runDeadline);
+    // Final guard: Gemini's own headline can land closer to an already
+    // published/queued headline than the source wording did. One news,
+    // one time — skip the insert if it matches a seen event.
+    const draftTokens = titleTokens(draft.headline);
+    if (seenHeadlineTokenSets.some((seenSet) => sameEventTokens(draftTokens, seenSet))) {
+      throw new Error("draft headline duplicates a published/queued story; skipped");
+    }
     // No auto photo (editor removed the system 2026-12-25:
     // "Photo bakwas or irrelevant hai sari" / "Hatao yeh system").
     // Drafts insert with no image; only her manual admin upload

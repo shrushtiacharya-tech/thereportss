@@ -203,9 +203,14 @@ export async function fetchShell(site, name) {
 
 export function sendHtml(res, status, html, cache) {
   const c = cache || "public, s-maxage=300, stale-while-revalidate=86400";
+  /* Browsers must revalidate HTML (max-age=0) so no visitor keeps a
+     stale template pointing at old cached JS — 28 Dec 2026 a browser
+     with pre-fix HTML kept hitting the ad redirect after the fix.
+     CDN caching (s-maxage) is unchanged via the CDN headers below. */
+  const browser = c.startsWith("public") ? "public, max-age=0, must-revalidate, " + c.slice(8) : c;
   res.writeHead(status, {
     "Content-Type": "text/html; charset=utf-8",
-    "Cache-Control": c,
+    "Cache-Control": browser,
     "CDN-Cache-Control": c,
     "Vercel-CDN-Cache-Control": c,
   });

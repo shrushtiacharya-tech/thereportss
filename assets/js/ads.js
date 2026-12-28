@@ -1,6 +1,9 @@
-/* Lazy Adsterra: units load after content, near viewport / idle.
-   Banner units use an iframe srcdoc so document.write never blocks
-   the page parser. Same keys/sizes as before. */
+/* Lazy Adsterra: units load near viewport, after DOM ready.
+   Banner units load in a same-origin /ad-frame.html iframe so the ad
+   script sees a real thereports.co.in URL + page referrer. The old
+   iframe-srcdoc version gave it location "about:srcdoc" and counted
+   impressions collapsed 795/day -> single digits (23-24 Dec 2026).
+   Same keys/sizes as before; no popunder/social bar. */
 (function () {
   "use strict";
   function loadSlot(slot) {
@@ -26,9 +29,7 @@
     f.width = w; f.height = h; f.title = "Advertisement";
     f.setAttribute("scrolling", "no"); f.setAttribute("frameborder", "0");
     f.style.cssText = "border:0;max-width:100%;height:auto;aspect-ratio:" + w + "/" + h + ";display:block;margin:0 auto";
-    f.srcdoc = "<!doctype html><body style='margin:0;text-align:center'>" +
-      "<script>atOptions={'key':'" + key + "','format':'iframe','height':" + h + ",'width':" + w + ",'params':{}};<\/script>" +
-      "<script src='https://bauval.org/22/" + key + "'><\/script></body>";
+    f.src = "/ad-frame.html?key=" + encodeURIComponent(key) + "&w=" + w + "&h=" + h;
     slot.appendChild(f);
   }
   window.TheReportsAds = { loadSlot: loadSlot, loadNative: function (slot) { loadSlot(slot); } };
@@ -37,13 +38,25 @@
     if (!("IntersectionObserver" in window)) { slots.forEach(loadSlot); return; }
     var io = new IntersectionObserver(function (es) {
       es.forEach(function (e) { if (e.isIntersecting) { io.unobserve(e.target); loadSlot(e.target); } });
-    }, { rootMargin: "500px 0px" });
+    }, { rootMargin: "800px 0px" });
     slots.forEach(function (s) { io.observe(s); });
+    /* Safety net: if the observer never fires for a slot already on
+       screen (hidden-then-shown layouts), load visible slots anyway. */
+    setTimeout(function () {
+      slots.forEach(function (s) {
+        if (s.dataset.adLoaded) return;
+        var r = s.getBoundingClientRect();
+        if (r.bottom > -800 && r.top < window.innerHeight + 800) loadSlot(s);
+      });
+    }, 4000);
   }
   function idle(fn) {
-    if (window.requestIdleCallback) requestIdleCallback(fn, { timeout: 2500 });
-    else setTimeout(fn, 1200);
+    if (window.requestIdleCallback) requestIdleCallback(fn, { timeout: 800 });
+    else setTimeout(fn, 300);
   }
-  if (document.readyState === "complete") idle(init);
-  else window.addEventListener("load", function () { idle(init); }, { once: true });
+  /* Start at DOMContentLoaded, not full window load: waiting for every
+     image meant short visits never requested an ad at all. */
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () { idle(init); }, { once: true });
+  } else idle(init);
 })();

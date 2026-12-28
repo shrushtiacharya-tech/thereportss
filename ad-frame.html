@@ -58,34 +58,79 @@
 </script>
 <script>
 /* Fill detection for empty-slot collapse: tell the parent page when
-   a creative actually renders, so ads.js can keep this slot open
-   (and collapse it if nothing ever fills). Signals: a nested ad
-   iframe with a real src, an image, a link, native container
-   children, or visible text. Polls for up to 30s so a late fill
-   still re-opens a collapsed slot. */
+   a creative actually renders, so ads.js keeps this slot open
+   forever (and collapses it only if nothing ever fills).
+   28 Dec 2026 night bug: display banner creatives render inside a
+   nested iframe whose src is about:blank/srcdoc (the ad script
+   writes the creative into it), so the old "real src only" check
+   never fired, filled top/mid slots collapsed after 4.5s and
+   never came back on scroll-up. Detection is now broad:
+   - nested iframe with a real cross-origin src, sized >= 50x30
+   - nested about:blank/srcdoc/no-src iframe whose document has
+     actual content (elements or text) — an empty placeholder
+     iframe alone does not count, so no-fill still collapses
+   - any img/canvas/video/link/div with real rendered size
+   - native container children, or visible body text
+   Polls + MutationObserver for up to 60s so a late fill still
+   re-opens a collapsed slot. */
 (function () {
   var token = new URLSearchParams(location.search).get("slot") || "";
   if (!token || window.parent === window) return;
   var sent = false;
+  function sized(el, minW, minH) {
+    var r = el.getBoundingClientRect();
+    return r.width >= minW && r.height >= minH;
+  }
+  function frameHasContent(f) {
+    try {
+      var d = f.contentDocument;
+      if (!d || !d.body) return false;
+      if (d.body.querySelector("img, canvas, video, a[href], iframe")) return true;
+      if (d.body.children.length > 0) return true;
+      return (d.body.innerText || "").trim().length > 0;
+    } catch (e) {
+      /* Cross-origin document we cannot inspect: a sized nested
+         frame the ad script created is itself the creative. */
+      return true;
+    }
+  }
   function filled() {
-    var els = document.querySelectorAll("iframe, img, a[href]");
-    for (var i = 0; i < els.length; i++) {
-      var el = els[i], src = el.getAttribute("src") || el.getAttribute("href") || "";
-      if (!src || src === "about:blank" || src.indexOf("javascript:") === 0) continue;
-      var r = el.getBoundingClientRect();
-      if (r.width >= 50 && r.height >= 30) return true;
+    var frames = document.querySelectorAll("iframe");
+    for (var i = 0; i < frames.length; i++) {
+      var f = frames[i];
+      if (!sized(f, 50, 30)) continue;
+      var src = f.getAttribute("src") || "";
+      if (src && src !== "about:blank" && src.indexOf("javascript:") !== 0) return true;
+      if (f.hasAttribute("srcdoc") && (f.getAttribute("srcdoc") || "").trim()) return true;
+      if (frameHasContent(f)) return true;
+    }
+    var els = document.querySelectorAll("img, canvas, video, a[href]");
+    for (var j = 0; j < els.length; j++) {
+      if (sized(els[j], 50, 30)) return true;
     }
     var c = document.querySelector("[id^='container-']");
     if (c && c.children.length && c.getBoundingClientRect().height >= 30) return true;
+    if (document.body && document.body.scrollHeight >= 40 &&
+        (document.body.innerText || "").trim().length > 0) return true;
     return false;
+  }
+  function check() {
+    if (sent) return true;
+    if (!filled()) return false;
+    sent = true;
+    try { window.parent.postMessage({ type: "tr-ad-filled", token: token }, location.origin); } catch (e) {}
+    return true;
   }
   var started = Date.now();
   var iv = setInterval(function () {
-    if (filled()) {
-      sent = true; clearInterval(iv);
-      try { window.parent.postMessage({ type: "tr-ad-filled", token: token }, location.origin); } catch (e) {}
-    } else if (Date.now() - started > 30000) clearInterval(iv);
+    if (check() || Date.now() - started > 60000) clearInterval(iv);
   }, 250);
+  if ("MutationObserver" in window && document.body) {
+    var mo = new MutationObserver(function () { if (check()) mo.disconnect(); });
+    mo.observe(document.body, { childList: true, subtree: true, attributes: true });
+    setTimeout(function () { mo.disconnect(); }, 60000);
+  }
+  check();
 })();
 </script>
 </body>

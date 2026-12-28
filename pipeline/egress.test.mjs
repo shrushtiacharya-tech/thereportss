@@ -16,4 +16,8 @@ assert.ok(sitemap.includes("serveStoriesJson"), "stories JSON route exists");
 assert.ok(sitemap.includes("s-maxage=3600"), "sitemap CDN cache 1h");
 const image = read("api/image.js");
 assert.ok(image.includes("fetchStoryImage"), "image proxy slim lookup");
+assert.ok(!admin.includes("limit(300)"), "admin lists must not cap at 300 (854 vs 300 bug)");
+assert.ok(admin.includes(".range("), "admin lists use server pagination range()");
+assert.ok(admin.includes("published-search-input"), "admin published search exists");
+assert.ok(admin.includes("of \" + pubPg.total + \" published stories"), "admin shows X of Y published");
 console.log("egress tests ok");

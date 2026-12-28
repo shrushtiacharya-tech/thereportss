@@ -14,7 +14,7 @@ export default async function handler(req, res) {
     /* One light list query (no bodies) also fills Top Stories and
        every section block below, so the raw homepage links into
        each section's stories, not only the newest nine. The page
-       is CDN-cached 5 min, so this is not a per-visitor query. */
+       is CDN-cached 1 min, so this is not a per-visitor query. */
     fetchLatestStories({ limit: 50 }),
   ]);
   if (!shell) {
@@ -105,5 +105,5 @@ export default async function handler(req, res) {
       }
     }
   }
-  sendHtml(res, 200, html, "public, s-maxage=300, stale-while-revalidate=86400");
+  sendHtml(res, 200, html, "public, s-maxage=60, stale-while-revalidate=300");
 }

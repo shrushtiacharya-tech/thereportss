@@ -27,7 +27,7 @@
       nf.setAttribute("scrolling", "no"); nf.setAttribute("frameborder", "0");
       nf.setAttribute("sandbox", "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");
       nf.style.cssText = "border:0;width:100%;height:340px;max-width:100%;display:block;margin:0 auto";
-      nf.src = "/ad-frame.html?native=" + encodeURIComponent(slot.dataset.adNative);
+      nf.loading = "eager"; nf.src = "/ad-frame.html?native=" + encodeURIComponent(slot.dataset.adNative);
       slot.appendChild(nf);
       return;
     }
@@ -41,7 +41,7 @@
     f.setAttribute("scrolling", "no"); f.setAttribute("frameborder", "0");
     f.setAttribute("sandbox", "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");
     f.style.cssText = "border:0;width:" + w + "px;max-width:100%;height:auto;aspect-ratio:" + w + "/" + h + ";display:block;margin:0 auto";
-    f.src = "/ad-frame.html?key=" + encodeURIComponent(key) + "&w=" + w + "&h=" + h;
+    f.loading = "eager"; f.src = "/ad-frame.html?key=" + encodeURIComponent(key) + "&w=" + w + "&h=" + h;
     slot.appendChild(f);
   }
   window.TheReportsAds = { loadSlot: loadSlot, loadNative: function (slot) { loadSlot(slot); } };
@@ -50,17 +50,17 @@
     if (!("IntersectionObserver" in window)) { slots.forEach(loadSlot); return; }
     var io = new IntersectionObserver(function (es) {
       es.forEach(function (e) { if (e.isIntersecting) { io.unobserve(e.target); loadSlot(e.target); } });
-    }, { rootMargin: "800px 0px" });
-    slots.forEach(function (s) { io.observe(s); });
+    }, { rootMargin: "1500px 0px" });
+    slots.forEach(function (s, i) { if (i < 2) loadSlot(s); else io.observe(s); });
     /* Safety net: if the observer never fires for a slot already on
        screen (hidden-then-shown layouts), load visible slots anyway. */
     setTimeout(function () {
       slots.forEach(function (s) {
         if (s.dataset.adLoaded) return;
         var r = s.getBoundingClientRect();
-        if (r.bottom > -800 && r.top < window.innerHeight + 800) loadSlot(s);
+        if (r.bottom > -1500 && r.top < window.innerHeight + 1500) loadSlot(s);
       });
-    }, 4000);
+    }, 1500);
   }
   /* Start at DOMContentLoaded, not full window load and with no idle
      delay: waiting meant short visits never requested an ad and the

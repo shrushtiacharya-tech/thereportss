@@ -6,7 +6,9 @@
    code could navigate the top window. The sandbox has no
    allow-top-navigation and no allow-same-origin, so ad code cannot
    redirect or touch the page; allow-popups keeps normal ad clicks
-   opening in a new tab. Same keys/sizes/slots as before; still no
+   opening in a new tab, but allow-popups-to-escape-sandbox was
+   dropped 28 Dec evening: an escaped popup is unsandboxed and
+   could navigate its opener. Same keys/sizes/slots; still no
    popunder/social bar unit. */
 (function () {
   "use strict";
@@ -19,7 +21,7 @@
       var nf = document.createElement("iframe");
       nf.title = "Advertisement";
       nf.setAttribute("scrolling", "no"); nf.setAttribute("frameborder", "0");
-      nf.setAttribute("sandbox", "allow-scripts allow-popups allow-popups-to-escape-sandbox");
+      nf.setAttribute("sandbox", "allow-scripts allow-popups");
       nf.style.cssText = "border:0;width:100%;height:340px;max-width:100%;display:block;margin:0 auto";
       nf.src = "/ad-frame.html?native=" + encodeURIComponent(slot.dataset.adNative);
       slot.appendChild(nf);
@@ -33,8 +35,8 @@
     var f = document.createElement("iframe");
     f.width = w; f.height = h; f.title = "Advertisement";
     f.setAttribute("scrolling", "no"); f.setAttribute("frameborder", "0");
-    f.setAttribute("sandbox", "allow-scripts allow-popups allow-popups-to-escape-sandbox");
-    f.style.cssText = "border:0;max-width:100%;height:auto;aspect-ratio:" + w + "/" + h + ";display:block;margin:0 auto";
+    f.setAttribute("sandbox", "allow-scripts allow-popups");
+    f.style.cssText = "border:0;width:" + w + "px;max-width:100%;height:auto;aspect-ratio:" + w + "/" + h + ";display:block;margin:0 auto";
     f.src = "/ad-frame.html?key=" + encodeURIComponent(key) + "&w=" + w + "&h=" + h;
     slot.appendChild(f);
   }
@@ -56,13 +58,10 @@
       });
     }, 4000);
   }
-  function idle(fn) {
-    if (window.requestIdleCallback) requestIdleCallback(fn, { timeout: 800 });
-    else setTimeout(fn, 300);
-  }
-  /* Start at DOMContentLoaded, not full window load: waiting for every
-     image meant short visits never requested an ad at all. */
+  /* Start at DOMContentLoaded, not full window load and with no idle
+     delay: waiting meant short visits never requested an ad and the
+     top slot sat blank. IntersectionObserver still gates each slot. */
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function () { idle(init); }, { once: true });
-  } else idle(init);
+    document.addEventListener("DOMContentLoaded", init, { once: true });
+  } else init();
 })();

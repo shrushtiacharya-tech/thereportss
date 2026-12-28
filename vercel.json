@@ -4,6 +4,19 @@
   "framework": null,
   "headers": [
     {
+      "source": "/api/stories",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, s-maxage=60, stale-while-revalidate=300"
+        },
+        {
+          "key": "CDN-Cache-Control",
+          "value": "public, s-maxage=60, stale-while-revalidate=300"
+        }
+      ]
+    },
+    {
       "headers": [
         {
           "key": "X-Robots-Tag",

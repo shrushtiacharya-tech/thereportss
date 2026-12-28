@@ -24,6 +24,7 @@ const dist = path.join(root, "dist");
 // to the shell, so public URLs are unchanged.
 const files = [
   "search.html",
+  "ad-frame.html",
   "admin.html",
   "about.html",
   "privacy.html",

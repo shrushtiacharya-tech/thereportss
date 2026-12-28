@@ -8,11 +8,11 @@
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "public, s-maxage=60, stale-while-revalidate=300"
+          "value": "public, max-age=0, must-revalidate, s-maxage=30, stale-while-revalidate=30"
         },
         {
           "key": "CDN-Cache-Control",
-          "value": "public, s-maxage=60, stale-while-revalidate=300"
+          "value": "public, max-age=0, must-revalidate, s-maxage=30, stale-while-revalidate=30"
         }
       ]
     },
@@ -61,7 +61,7 @@
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "public, max-age=0, must-revalidate, s-maxage=60, stale-while-revalidate=300"
+          "value": "public, max-age=0, must-revalidate, s-maxage=30, stale-while-revalidate=30"
         }
       ]
     },
@@ -70,7 +70,7 @@
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "public, max-age=0, must-revalidate, s-maxage=1800, stale-while-revalidate=3600"
+          "value": "public, max-age=0, must-revalidate, s-maxage=300, stale-while-revalidate=60"
         }
       ]
     },
@@ -79,7 +79,7 @@
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "public, max-age=0, must-revalidate, s-maxage=120, stale-while-revalidate=600"
+          "value": "public, max-age=0, must-revalidate, s-maxage=60, stale-while-revalidate=60"
         }
       ]
     }

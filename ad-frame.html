@@ -56,5 +56,37 @@
   document.write('<script src="https://bauval.org/22/' + key + '"><\/script>');
 })();
 </script>
+<script>
+/* Fill detection for empty-slot collapse: tell the parent page when
+   a creative actually renders, so ads.js can keep this slot open
+   (and collapse it if nothing ever fills). Signals: a nested ad
+   iframe with a real src, an image, a link, native container
+   children, or visible text. Polls for up to 30s so a late fill
+   still re-opens a collapsed slot. */
+(function () {
+  var token = new URLSearchParams(location.search).get("slot") || "";
+  if (!token || window.parent === window) return;
+  var sent = false;
+  function filled() {
+    var els = document.querySelectorAll("iframe, img, a[href]");
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i], src = el.getAttribute("src") || el.getAttribute("href") || "";
+      if (!src || src === "about:blank" || src.indexOf("javascript:") === 0) continue;
+      var r = el.getBoundingClientRect();
+      if (r.width >= 50 && r.height >= 30) return true;
+    }
+    var c = document.querySelector("[id^='container-']");
+    if (c && c.children.length && c.getBoundingClientRect().height >= 30) return true;
+    return false;
+  }
+  var started = Date.now();
+  var iv = setInterval(function () {
+    if (filled()) {
+      sent = true; clearInterval(iv);
+      try { window.parent.postMessage({ type: "tr-ad-filled", token: token }, location.origin); } catch (e) {}
+    } else if (Date.now() - started > 30000) clearInterval(iv);
+  }, 250);
+})();
+</script>
 </body>
 </html>

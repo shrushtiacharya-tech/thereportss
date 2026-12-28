@@ -202,7 +202,7 @@ export async function fetchShell(site, name) {
 }
 
 export function sendHtml(res, status, html, cache) {
-  const c = cache || "public, s-maxage=60, stale-while-revalidate=300";
+  const c = cache || "public, s-maxage=30, stale-while-revalidate=30";
   /* Browsers must revalidate HTML (max-age=0) so no visitor keeps a
      stale template pointing at old cached JS — 28 Dec 2026 a browser
      with pre-fix HTML kept hitting the ad redirect after the fix.

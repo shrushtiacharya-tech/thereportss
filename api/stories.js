@@ -1,7 +1,7 @@
 // Cached public-stories proxy: browsers used to query Supabase REST
 // directly on every page view (homepage 80 rows, article + related),
 // so every visitor/bot cost Supabase egress. This endpoint serves the
-// same light rows through Vercel's CDN cache (3 min fresh, stale while
+// same light rows through Vercel's CDN cache (30s fresh, brief stale while
 // revalidate), so Supabase is hit at most once per cache window per
 // query variant. Only whitelisted params; published stories only
 // (same public read the browser had). Falls back to [] on error and
@@ -33,8 +33,9 @@ export default async function handler(req, res) {
     });
     if (!r.ok) throw new Error("stories read failed: " + r.status);
     const rows = await r.json();
-    res.setHeader("Cache-Control", "public, s-maxage=180, stale-while-revalidate=86400");
-    res.setHeader("CDN-Cache-Control", "public, s-maxage=180, stale-while-revalidate=86400");
+    res.setHeader("Cache-Control", "public, max-age=0, must-revalidate, s-maxage=30, stale-while-revalidate=30");
+    res.setHeader("CDN-Cache-Control", "public, s-maxage=30, stale-while-revalidate=30");
+    res.setHeader("Vercel-CDN-Cache-Control", "public, s-maxage=30, stale-while-revalidate=30");
     res.status(200).json(Array.isArray(rows) ? rows : []);
   } catch {
     res.setHeader("Cache-Control", "no-store");

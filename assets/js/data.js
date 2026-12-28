@@ -777,11 +777,11 @@
   /* Light list fetch: no article bodies (was select=* on all stories,
      ~714KB gz). Homepage needs ~80, section its category, search light. */
   /* Egress fix 2026-12-28: read via the CDN-cached /api/stories route
-     (Vercel s-maxage=300) instead of hitting Supabase on every view;
+     (Vercel s-maxage=30) instead of hitting Supabase on every view;
      direct REST stays as a failure-only fallback. */
   function cachedStories(params) {
     if (!window.fetch) return Promise.resolve(null);
-    return fetch("/api/stories?" + params)
+    return fetch("/api/stories?" + params, { cache: "no-cache" })
       .then(function (r) { return r.ok ? r.json() : null; })
       .catch(function () { return null; });
   }

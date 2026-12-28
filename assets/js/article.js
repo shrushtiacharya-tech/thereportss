@@ -192,16 +192,16 @@
   function loadNativeAd() {
     var slot = document.getElementById("ad-native-slot");
     if (!slot) return;
-    var box = document.createElement("div");
-    box.id = "container-affc937ba3c2262596b9e139e3d8366a";
-    var s = document.createElement("script");
-    s.async = true;
-    s.setAttribute("fetchpriority", "low");
-    s.setAttribute("data-cfasync", "false");
-    s.src = "https://bauval.org/21/affc937ba3c2262596b9e139e3d8366a";
-    if (window.TheReportsAds) { slot.dataset.adNative = "affc937ba3c2262596b9e139e3d8366a"; window.TheReportsAds.loadSlot(slot); return; }
-    slot.appendChild(box);
-    slot.appendChild(s);
+    /* Native unit loads only via ads.js, inside a sandboxed iframe.
+       Never inject the ad script into the page itself: in-page ad
+       code auto-redirected readers to ipee.here on 28 Dec 2026. */
+    slot.dataset.adNative = "affc937ba3c2262596b9e139e3d8366a";
+    if (window.TheReportsAds) { window.TheReportsAds.loadSlot(slot); return; }
+    var tries = 0;
+    var iv = setInterval(function () {
+      if (window.TheReportsAds) { clearInterval(iv); window.TheReportsAds.loadSlot(slot); }
+      else if (++tries > 20) clearInterval(iv);
+    }, 250);
   }
 
   var staticStory = TR.findStaticStory(slug);

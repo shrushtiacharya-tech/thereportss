@@ -58,6 +58,10 @@
   },
   "rewrites": [
     {
+      "source": "/api/stories",
+      "destination": "/api/sitemap?feed=stories"
+    },
+    {
       "source": "/rss.xml",
       "destination": "/api/sitemap?feed=rss"
     },

@@ -55,7 +55,7 @@ export default async function handler(req, res) {
         name: st.headline })) } };
     html = html.replace("</head>", '<script type="application/ld+json">' +
       JSON.stringify(ld).replace(/</g, "\\u003c") + "</script>\n</head>");
-    sendHtml(res, 200, html, "public, s-maxage=300, stale-while-revalidate=86400");
+    sendHtml(res, 200, html, "public, s-maxage=900, stale-while-revalidate=86400");
     return;
   }
   const slugMap = {"india":"India","madhya-pradesh":"Madhya Pradesh","politics":"Politics","world":"World","business":"Business","technology":"Technology","tech":"Technology","sports":"Sports","entertainment":"Entertainment","opinion":"Opinion"};
@@ -115,5 +115,5 @@ export default async function handler(req, res) {
         renderCards(stories) + "</div>");
     }
   }
-  sendHtml(res, 200, html, "public, s-maxage=300, stale-while-revalidate=86400");
+  sendHtml(res, 200, html, "public, s-maxage=900, stale-while-revalidate=86400");
 }

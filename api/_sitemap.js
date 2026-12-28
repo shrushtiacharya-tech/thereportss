@@ -78,12 +78,13 @@ function validDate(value) {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-export async function fetchPublishedStories({ since = null, cap = MAX_SITEMAP_STORIES } = {}) {
+export async function fetchPublishedStories({ since = null, cap = MAX_SITEMAP_STORIES,
+  fields = "slug,headline,category,tags,published_at,updated_at,image_url" } = {}) {
   const stories = [];
   const pageSize = 1000;
   for (let offset = 0; offset < cap; offset += pageSize) {
     const params = new URLSearchParams({
-      select: "slug,headline,summary,category,author,tags,published_at,updated_at,image_url",
+      select: fields,
       order: "published_at.desc",
       limit: String(Math.min(pageSize, cap - offset)),
       offset: String(offset),
@@ -251,7 +252,8 @@ export async function serveSitemap(kind, res) {
   const xml = buildSitemapXml(stories, now);
   res.writeHead(200, {
     "Content-Type": "application/xml; charset=utf-8",
-    "Cache-Control": "public, s-maxage=900, stale-while-revalidate=86400",
+    "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
+    "CDN-Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
   });
   res.end(xml);
 }
@@ -289,7 +291,8 @@ export function buildRssXml(stories = [], { title, link, description } = {}, now
 export async function serveFeed(res, sectionSlug = "") {
   const section = SECTIONS.find((x) => x.toLowerCase().replace(/\s+/g, "-") === sectionSlug) || "";
   let stories = [];
-  try { stories = await fetchPublishedStories({ cap: 500 }); } catch { stories = []; }
+  try { stories = await fetchPublishedStories({ cap: section ? 200 : 60,
+    fields: "slug,headline,summary,category,author,published_at,updated_at,image_url" }); } catch { stories = []; }
   if (section) stories = stories.filter((s) => s.category === section);
   const xml = buildRssXml(stories, section ? {
     title: section + " News | The Reports",
@@ -298,8 +301,44 @@ export async function serveFeed(res, sectionSlug = "") {
   } : {});
   res.writeHead(200, {
     "Content-Type": "application/rss+xml; charset=utf-8",
-    "Cache-Control": "public, s-maxage=300, stale-while-revalidate=86400",
+    "Cache-Control": "public, s-maxage=900, stale-while-revalidate=86400",
+    "CDN-Cache-Control": "public, s-maxage=900, stale-while-revalidate=86400",
     "Last-Modified": new Date().toUTCString(),
   });
   res.end(xml);
+}
+
+/* CDN-cached public story JSON (egress fix 2026-12-28): browsers used
+   to read Supabase REST directly on every page view (~76KB homepage
+   list, uncached). This route serves the same light rows through
+   Vercel's CDN (s-maxage=300 + SWR), so Supabase is hit at most once
+   per cache window per variant instead of once per visitor/bot. */
+const LIGHT_FIELDS = "slug,headline,summary,category,author,image_url,image_caption,published_at,updated_at,tags";
+export async function serveStoriesJson(req, res) {
+  const q = (req && req.query) || {};
+  const slug = String(q.slug || "").trim();
+  const category = String(q.category || "").trim();
+  const limit = Math.min(80, Math.max(1, parseInt(q.limit || "80", 10) || 80));
+  const params = new URLSearchParams({
+    select: slug ? LIGHT_FIELDS + ",body,sources,meta_title,meta_description" : LIGHT_FIELDS,
+    order: "published_at.desc",
+    limit: String(slug ? 1 : limit),
+  });
+  if (slug) params.set("slug", "eq." + slug);
+  if (category && !slug) params.set("category", "eq." + category);
+  let rows = [];
+  try {
+    const r = await fetch(SUPABASE_URL + "/rest/v1/stories?" + params, {
+      headers: { apikey: PUBLISHABLE_KEY, Authorization: "Bearer " + PUBLISHABLE_KEY },
+    });
+    if (r.ok) rows = await r.json();
+  } catch { rows = []; }
+  const cache = "public, s-maxage=300, stale-while-revalidate=86400";
+  res.writeHead(200, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": cache,
+    "CDN-Cache-Control": cache,
+    "Vercel-CDN-Cache-Control": cache,
+  });
+  res.end(JSON.stringify(Array.isArray(rows) ? rows : []));
 }

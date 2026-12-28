@@ -791,18 +791,10 @@ function supabaseRpc(env) {
       // Recent published headlines via the public REST read (RLS allows
       // reading published stories) for same-event dedupe. Fail-soft:
       // slug-token comparison still applies if this read fails.
-      const [seenResult, headlinesResult] = await Promise.allSettled([
-        rpc("poll_seen", { p_secret: secret }),
-        fetchJson(
-          `${url}/rest/v1/stories?select=headline&order=published_at.desc&limit=1000`,
-          { headers: { apikey: key, Accept: "application/json" } }, 8000),
-      ]);
-      if (seenResult.status === "rejected") throw seenResult.reason;
-      const data = seenResult.value;
-      const restHeadlines = headlinesResult.status === "fulfilled" &&
-          Array.isArray(headlinesResult.value)
-        ? headlinesResult.value.map((r) => r?.headline).filter(Boolean)
-        : [];
+      /* Egress fix 2026-12-28: poll_seen already returns published +
+         draft headlines; the extra REST read of 1000 headlines every
+         30 min (~92KB x 48/day) was pure duplicate egress. */
+      const data = await rpc("poll_seen", { p_secret: secret });
       // Newer poll_seen also returns pending+rejected draft headlines;
       // older deployments return none, so merge fail-soft. ALL of them
       // are compared — no last-50 slice (that slice let already-posted
@@ -811,7 +803,7 @@ function supabaseRpc(env) {
       return {
         hashes: new Set(data?.hashes || []),
         slugs: new Set(data?.slugs || []),
-        headlines: [...new Set([...rpcHeadlines, ...restHeadlines])],
+        headlines: [...new Set(rpcHeadlines)],
       };
     },
     async insertCandidateDraft(candidate, draft) {

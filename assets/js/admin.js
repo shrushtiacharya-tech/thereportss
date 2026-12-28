@@ -318,7 +318,8 @@
   function render() {
     var pending = drafts.filter(function (d) { return d.status === "pending"; });
     document.getElementById("stat-pending").textContent = pending.length;
-    document.getElementById("stat-published").textContent = published.length;
+    document.getElementById("stat-published").textContent =
+      (typeof publishedTotal === "number" ? publishedTotal : published.length);
     document.getElementById("stat-flagged").textContent =
       pending.filter(function (d) { return !d.cross_checked; }).length;
 
@@ -373,18 +374,41 @@
 
   /* ---------- data ---------- */
 
+  /* Egress fix 2026-12-28: was select("*") on ALL drafts (every status)
+     + ALL stories incl. bodies on every load/approve/reject — several
+     MB per click. Now light fields, pending drafts only, capped lists;
+     a row's body is fetched on demand for approve/edit only. */
+  var DRAFT_LIGHT = "id,slug,headline,summary,category,author,sources,tags," +
+    "meta_title,meta_description,image_url,image_caption,ai_assisted," +
+    "cross_checked,score,status,created_at";
+  var STORY_LIGHT = "id,draft_id,slug,headline,summary,category,author,tags," +
+    "image_url,image_caption,published_at";
+  var publishedTotal = null;
   function loadAll() {
     return Promise.all([
-      sb.from("drafts").select("*").order("created_at", { ascending: false }),
-      sb.from("stories").select("*").order("published_at", { ascending: false })
+      sb.from("drafts").select(DRAFT_LIGHT).eq("status", "pending")
+        .order("created_at", { ascending: false }).limit(300),
+      sb.from("stories").select(STORY_LIGHT)
+        .order("published_at", { ascending: false }).limit(300),
+      sb.from("stories").select("id", { count: "exact", head: true })
     ]).then(function (results) {
-      var dRes = results[0], sRes = results[1];
+      var dRes = results[0], sRes = results[1], cRes = results[2];
       if (dRes.error) throw new Error("Could not load drafts: " + dRes.error.message);
       if (sRes.error) throw new Error("Could not load published stories: " + sRes.error.message);
       drafts = dRes.data || [];
       published = sRes.data || [];
+      publishedTotal = (cRes && typeof cRes.count === "number") ? cRes.count : published.length;
       render();
     });
+  }
+  function ensureBody(table, row) {
+    if (!row || row.body) return Promise.resolve(row);
+    return sb.from(table).select("body").eq("id", row.id).single()
+      .then(function (res) {
+        if (res.error) throw new Error("Could not load story body: " + res.error.message);
+        row.body = res.data && res.data.body;
+        return row;
+      });
   }
 
   function recordApproval(draftId, action, note) {
@@ -415,7 +439,8 @@
       "This draft has a single source and is flagged for cross-check. Publish anyway?")) return;
     var now = new Date().toISOString();
     guard(
-      sb.from("stories").insert({
+      ensureBody("drafts", d).then(function () {
+        return sb.from("stories").insert({
         draft_id: d.id,
         slug: d.slug,
         headline: d.headline,
@@ -432,6 +457,7 @@
         ai_assisted: d.ai_assisted !== false,
         published_at: now,
         updated_at: now
+        });
       }).then(function (res) {
         if (res.error) throw new Error("publish failed: " + res.error.message);
         return sb.from("drafts")
@@ -470,7 +496,10 @@
       return d.id === s.draft_id || d.slug === s.slug;
     });
     guard(
-      sb.from("stories").delete().eq("id", storyId)
+      (draft ? Promise.resolve(draft)
+        : sb.from("drafts").select("id").eq("slug", s.slug).limit(1)
+            .then(function (res) { draft = res.data && res.data[0]; }))
+      .then(function () { return sb.from("stories").delete().eq("id", storyId); })
         .then(function (res) {
           if (res.error) throw new Error("unpublish failed: " + res.error.message);
           if (!draft) return null;
@@ -537,9 +566,17 @@
     if (action === "approve") approve(id);
     else if (action === "reject") reject(id);
     else if (action === "unpublish") unpublish(id);
-    else if (action === "edit") { editingId = id; render(); }
+    else if (action === "edit") {
+      var dRow = drafts.find(function (x) { return x.id === id; });
+      ensureBody("drafts", dRow).then(function () { editingId = id; render(); })
+        .catch(function (err) { toast(err.message); });
+    }
     else if (action === "cancel-edit") { editingId = null; render(); }
-    else if (action === "edit-published") { editingPublishedId = id; render(); }
+    else if (action === "edit-published") {
+      var sRow = published.find(function (x) { return x.id === id; });
+      ensureBody("stories", sRow).then(function () { editingPublishedId = id; render(); })
+        .catch(function (err) { toast(err.message); });
+    }
     else if (action === "cancel-edit-published") { editingPublishedId = null; render(); }
   });
 

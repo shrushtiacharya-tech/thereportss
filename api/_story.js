@@ -110,6 +110,24 @@ async function fetchStaticStory(slug) {
   };
 }
 
+/* Slim lookup for the image proxy: slug/headline/photo only, never the
+   article body (egress fix 2026-12-28). */
+export async function fetchStoryImage(slug) {
+  if (!slug || slug.length > 200) return null;
+  try {
+    const q = SUPABASE_URL + "/rest/v1/stories?select=slug,headline,image_url" +
+      "&slug=eq." + encodeURIComponent(slug) + "&limit=1";
+    const r = await fetch(q, {
+      headers: { apikey: PUBLISHABLE_KEY, Authorization: "Bearer " + PUBLISHABLE_KEY },
+    });
+    if (!r.ok) return null;
+    const rows = await r.json().catch(() => []);
+    const s = Array.isArray(rows) ? rows[0] : null;
+    if (!s) return null;
+    return { slug: s.slug, headline: s.headline, image: editorPhoto(s.image_url) };
+  } catch { return null; }
+}
+
 export async function fetchStory(slug) {
   if (!slug || slug.length > 200) return null;
   try {
@@ -129,7 +147,7 @@ export async function fetchTopicStories(slug, limit = 24) {
   try {
     const q = SUPABASE_URL + "/rest/v1/stories?select=" +
       "slug,headline,summary,category,author,tags,image_url,image_caption,published_at,updated_at" +
-      "&order=published_at.desc&limit=500";
+      "&order=published_at.desc&limit=300";
     const r = await fetch(q, { headers: { apikey: PUBLISHABLE_KEY, Authorization: "Bearer " + PUBLISHABLE_KEY } });
     if (!r.ok) return { tag: "", stories: [] };
     const rows = await r.json().catch(() => []);

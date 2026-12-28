@@ -8,7 +8,7 @@
 // weserv-resized WebP with long CDN cache so Supabase egress is hit
 // only on cache misses.
 
-import { fetchStory } from "./_story.js";
+import { fetchStoryImage } from "./_story.js";
 
 export default async function handler(req, res) {
   const file = String((req.query && req.query.file) || "");
@@ -19,7 +19,7 @@ export default async function handler(req, res) {
   if (!slug || slug.length > 200 || !/^[a-z0-9-]+$/i.test(slug)) {
     res.statusCode = 404; res.end("Not found"); return;
   }
-  const story = await fetchStory(slug);
+  const story = await fetchStoryImage(slug);
   if (!story || !story.image) {
     res.statusCode = 404; res.end("Not found"); return;
   }

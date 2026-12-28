@@ -776,21 +776,38 @@
   }
   /* Light list fetch: no article bodies (was select=* on all stories,
      ~714KB gz). Homepage needs ~80, section its category, search light. */
+  /* Egress fix 2026-12-28: read via the CDN-cached /api/stories route
+     (Vercel s-maxage=300) instead of hitting Supabase on every view;
+     direct REST stays as a failure-only fallback. */
+  function cachedStories(params) {
+    if (!window.fetch) return Promise.resolve(null);
+    return fetch("/api/stories?" + params)
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; });
+  }
   function fetchDbStories(opts) {
     opts = opts || {};
-    var limit = Math.min(500, opts.limit || 80);
-    var q = "stories?select=" + LIGHT + "&order=published_at.desc&limit=" + limit;
-    if (opts.category) q += "&category=eq." + encodeURIComponent(opts.category);
-    return rest(q).then(function (rows) {
-      return Array.isArray(rows) ? rows.map(rowToStory) : [];
+    var limit = Math.min(80, opts.limit || 80);
+    var p = "limit=" + limit;
+    if (opts.category) p += "&category=" + encodeURIComponent(opts.category);
+    return cachedStories(p).then(function (rows) {
+      if (Array.isArray(rows)) return rows.map(rowToStory);
+      var q = "stories?select=" + LIGHT + "&order=published_at.desc&limit=" + limit;
+      if (opts.category) q += "&category=eq." + encodeURIComponent(opts.category);
+      return rest(q).then(function (r2) {
+        return Array.isArray(r2) ? r2.map(rowToStory) : [];
+      });
     });
   }
   function fetchDbStory(slug) {
     if (!slug) return Promise.resolve(null);
-    var q = "stories?select=" + LIGHT + ",body,sources,meta_title,meta_description&slug=eq." +
-      encodeURIComponent(slug) + "&limit=1";
-    return rest(q).then(function (rows) {
-      return Array.isArray(rows) && rows[0] ? rowToStory(rows[0]) : null;
+    return cachedStories("slug=" + encodeURIComponent(slug)).then(function (rows) {
+      if (Array.isArray(rows)) return rows[0] ? rowToStory(rows[0]) : null;
+      var q = "stories?select=" + LIGHT + ",body,sources,meta_title,meta_description&slug=eq." +
+        encodeURIComponent(slug) + "&limit=1";
+      return rest(q).then(function (r2) {
+        return Array.isArray(r2) && r2[0] ? rowToStory(r2[0]) : null;
+      });
     });
   }
 

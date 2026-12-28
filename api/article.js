@@ -226,9 +226,9 @@ export default async function handler(req, res) {
     // while repeat views do not re-run the function every time.
     // Body and related links are server-rendered above; page JS
     // refreshes them live after load.
-    "Cache-Control": "public, s-maxage=300, stale-while-revalidate=86400",
-    "CDN-Cache-Control": "public, s-maxage=300, stale-while-revalidate=86400",
-    "Vercel-CDN-Cache-Control": "public, s-maxage=300, stale-while-revalidate=86400",
+    "Cache-Control": "public, s-maxage=1800, stale-while-revalidate=86400",
+    "CDN-Cache-Control": "public, s-maxage=1800, stale-while-revalidate=86400",
+    "Vercel-CDN-Cache-Control": "public, s-maxage=1800, stale-while-revalidate=86400",
   });
   res.end(html);
 }

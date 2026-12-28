@@ -13,8 +13,13 @@
   var editingId = null;
   var editingPublishedId = null;
   var busy = false;
-  var drafts = [];       // all drafts, newest first
-  var published = [];    // stories rows, newest first
+  var drafts = [];       // current page of pending drafts, newest first
+  var published = [];    // current page of stories, newest first
+  var queueTotal = 0, flaggedTotal = 0;
+  var queueCounts = { all: 0, photo: 0, nophoto: 0 };
+  var publishedCounts = { all: 0, photo: 0, nophoto: 0 };
+  var publishedFilteredTotal = 0;
+  var publishedSearch = "";
   var PAGE_SIZE = 10;    // editor asked: 10 news per page
   var queuePage = 1, publishedPage = 1;
   var queueFilter = "all", publishedFilter = "all"; // all | photo | nophoto
@@ -101,16 +106,10 @@
       '<span class="badge warn photo-badge">\u2715 Photo nahi hai</span>' +
       '<span class="photo-caption">Photo nahi hai — Edit karke upload kar sakti ho</span></div>';
   }
-  function applyPhotoFilter(rows, filter) {
-    if (filter === "photo") return rows.filter(hasPhoto);
-    if (filter === "nophoto") return rows.filter(function (r) { return !hasPhoto(r); });
-    return rows;
-  }
-  function filterBar(rows, filter, kind) {
-    var withPhoto = rows.filter(hasPhoto).length;
-    var opts = [["all", "Sab news", rows.length],
-                ["photo", "Photo hai", withPhoto],
-                ["nophoto", "Photo nahi hai", rows.length - withPhoto]];
+  function filterBar(counts, filter, kind) {
+    var opts = [["all", "Sab news", counts.all],
+                ["photo", "Photo hai", counts.photo],
+                ["nophoto", "Photo nahi hai", counts.nophoto]];
     return '<div class="admin-filter" role="group" aria-label="Photo filter">' +
       opts.map(function (o) {
         return '<button type="button" class="btn-ghost filter-btn' +
@@ -118,14 +117,16 @@
           o[0] + '" aria-pressed="' + (filter === o[0]) + '">' + o[1] + " (" + o[2] + ")</button>";
       }).join("") + "</div>";
   }
-  /* Slice one page of 10; clamps page into range. Returns {items,page,pages,total,from,to} */
-  function paginate(rows, page) {
-    var pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  /* Server-side pagination (2026-12-28): lists fetch ONE page of 10
+     light rows at a time via range(), so every story is reachable
+     without loading all 850+ rows (egress). pgInfo describes the
+     fetched page against the exact filtered total. */
+  function pgInfo(page, total, itemCount) {
+    var pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
     var p = Math.min(Math.max(1, page), pages);
     var start = (p - 1) * PAGE_SIZE;
-    return { items: rows.slice(start, start + PAGE_SIZE), page: p, pages: pages,
-             total: rows.length, from: rows.length ? start + 1 : 0,
-             to: Math.min(rows.length, start + PAGE_SIZE) };
+    return { page: p, pages: pages, total: total,
+             from: itemCount ? start + 1 : 0, to: start + itemCount };
   }
   function paginationBar(pg, kind) {
     if (!pg.total) return "";
@@ -316,31 +317,42 @@
   }
 
   function render() {
-    var pending = drafts.filter(function (d) { return d.status === "pending"; });
-    document.getElementById("stat-pending").textContent = pending.length;
+    document.getElementById("stat-pending").textContent = queueTotal;
     document.getElementById("stat-published").textContent =
       (typeof publishedTotal === "number" ? publishedTotal : published.length);
-    document.getElementById("stat-flagged").textContent =
-      pending.filter(function (d) { return !d.cross_checked; }).length;
+    document.getElementById("stat-flagged").textContent = flaggedTotal;
 
     var queue = document.getElementById("queue");
-    var queueRows = applyPhotoFilter(pending, queueFilter);
-    var queuePg = paginate(queueRows, queuePage);
+    var queuePg = pgInfo(queuePage, queueCounts[queueFilter] || 0, drafts.length);
     queuePage = queuePg.page;
-    queue.innerHTML = pending.length
-      ? filterBar(pending, queueFilter, "queue") +
-        (queuePg.items.length ? queuePg.items.map(draftCard).join("")
+    queue.innerHTML = queueTotal
+      ? filterBar(queueCounts, queueFilter, "queue") +
+        '<p class="page-info">Showing ' + queuePg.from + "\u2013" + queuePg.to +
+        " of " + queuePg.total + " pending drafts</p>" +
+        (drafts.length ? drafts.map(draftCard).join("")
           : '<p class="empty">Is filter mein koi news nahi hai.</p>') +
         paginationBar(queuePg, "queue")
       : '<p class="empty">Approval queue is empty. New AI drafts will appear here for review.</p>';
 
     var pub = document.getElementById("published-list");
-    var pubRows = applyPhotoFilter(published, publishedFilter);
-    var pubPg = paginate(pubRows, publishedPage);
+    var pubPg = pgInfo(publishedPage, publishedFilteredTotal, published.length);
     publishedPage = pubPg.page;
-    pub.innerHTML = published.length
-      ? filterBar(published, publishedFilter, "published") +
-        (pubPg.items.length ? pubPg.items.map(function (s) {
+    var searchBar =
+      '<form class="admin-search" data-published-search-form>' +
+      '<label>Search published news <input id="published-search-input" type="search" ' +
+      'placeholder="Headline likho\u2026" value="' + esc(publishedSearch) + '"></label>' +
+      '<button type="submit" class="btn-ghost">Search</button>' +
+      (publishedSearch
+        ? '<button type="button" class="btn-ghost" data-action="published-search-clear">Clear</button>'
+        : "") + "</form>";
+    pub.innerHTML = searchBar +
+      (publishedTotal
+      ? filterBar(publishedCounts, publishedFilter, "published") +
+        '<p class="page-info">Showing ' + pubPg.from + "\u2013" + pubPg.to +
+        " of " + pubPg.total + " published stories" +
+        (publishedSearch ? ' matching \u201c' + esc(publishedSearch) + '\u201d' : "") +
+        (publishedFilter !== "all" ? " (photo filter on)" : "") + "</p>" +
+        (published.length ? published.map(function (s) {
           var editForm = "";
           if (editingPublishedId === s.id) {
             editForm =
@@ -367,37 +379,83 @@
             '<button class="btn-ghost" data-action="edit-published" data-id="' + esc(s.id) + '">Edit</button>' +
             '<button class="btn-reject" data-action="unpublish" data-id="' + esc(s.id) +
             '">Unpublish</button></div>' + editForm + "</article>";
-        }).join("") : '<p class="empty">Is filter mein koi news nahi hai.</p>') +
+        }).join("") : '<p class="empty">Is search/filter mein koi news nahi hai.</p>') +
         paginationBar(pubPg, "published")
-      : '<p class="empty">No stories in the database yet. Approved stories will be listed here and on the homepage.</p>';
+      : '<p class="empty">No stories in the database yet. Approved stories will be listed here and on the homepage.</p>');
   }
 
   /* ---------- data ---------- */
 
   /* Egress fix 2026-12-28: was select("*") on ALL drafts (every status)
      + ALL stories incl. bodies on every load/approve/reject — several
-     MB per click. Now light fields, pending drafts only, capped lists;
-     a row's body is fetched on demand for approve/edit only. */
+     MB per click. Now light fields, pending drafts only, one server
+     page of 10 at a time (range queries + exact head counts, so the
+     854 total and the list always agree); a row's body is fetched on
+     demand for approve/edit only. */
   var DRAFT_LIGHT = "id,slug,headline,summary,category,author,sources,tags," +
     "meta_title,meta_description,image_url,image_caption,ai_assisted," +
     "cross_checked,score,status,created_at";
   var STORY_LIGHT = "id,draft_id,slug,headline,summary,category,author,tags," +
     "image_url,image_caption,published_at";
   var publishedTotal = null;
+  /* Photo filter server-side: only her Storage uploads count as photo. */
+  function photoQuery(q, filter) {
+    if (filter === "photo") return q.ilike("image_url", "%/storage/v1/object/public/story-images/%");
+    if (filter === "nophoto") return q.or("image_url.is.null,image_url.not.ilike.*story-images*");
+    return q;
+  }
+  function searchQuery(q) {
+    var term = publishedSearch.replace(/[%_\\]/g, "").trim();
+    return term ? q.ilike("headline", "%" + term + "%") : q;
+  }
+  function headCount(table, build) {
+    var q = sb.from(table).select("id", { count: "exact", head: true });
+    return build(q).then(function (res) {
+      return (!res.error && typeof res.count === "number") ? res.count : 0;
+    }, function () { return 0; });
+  }
   function loadAll() {
+    var qFrom = (queuePage - 1) * PAGE_SIZE;
+    var pFrom = (publishedPage - 1) * PAGE_SIZE;
     return Promise.all([
-      sb.from("drafts").select(DRAFT_LIGHT).eq("status", "pending")
-        .order("created_at", { ascending: false }).limit(300),
-      sb.from("stories").select(STORY_LIGHT)
-        .order("published_at", { ascending: false }).limit(300),
-      sb.from("stories").select("id", { count: "exact", head: true })
+      photoQuery(sb.from("drafts").select(DRAFT_LIGHT, { count: "exact" })
+        .eq("status", "pending"), queueFilter)
+        .order("created_at", { ascending: false }).range(qFrom, qFrom + PAGE_SIZE - 1),
+      photoQuery(searchQuery(sb.from("stories").select(STORY_LIGHT, { count: "exact" })),
+        publishedFilter)
+        .order("published_at", { ascending: false }).range(pFrom, pFrom + PAGE_SIZE - 1),
+      headCount("stories", function (q) { return q; }),
+      headCount("drafts", function (q) { return q.eq("status", "pending"); }),
+      headCount("drafts", function (q) {
+        return q.eq("status", "pending").eq("cross_checked", false); }),
+      headCount("drafts", function (q) {
+        return photoQuery(q.eq("status", "pending"), "photo"); }),
+      headCount("stories", function (q) { return searchQuery(q); }),
+      headCount("stories", function (q) { return photoQuery(searchQuery(q), "photo"); })
     ]).then(function (results) {
-      var dRes = results[0], sRes = results[1], cRes = results[2];
+      var dRes = results[0], sRes = results[1];
       if (dRes.error) throw new Error("Could not load drafts: " + dRes.error.message);
       if (sRes.error) throw new Error("Could not load published stories: " + sRes.error.message);
       drafts = dRes.data || [];
       published = sRes.data || [];
-      publishedTotal = (cRes && typeof cRes.count === "number") ? cRes.count : published.length;
+      publishedTotal = results[2];
+      queueTotal = results[3];
+      flaggedTotal = results[4];
+      queueCounts = { all: queueTotal, photo: results[5],
+                      nophoto: Math.max(0, queueTotal - results[5]) };
+      publishedCounts = { all: results[6], photo: results[7],
+                          nophoto: Math.max(0, results[6] - results[7]) };
+      publishedFilteredTotal = (typeof sRes.count === "number")
+        ? sRes.count : published.length;
+      /* Page went past the end (approve/reject shrank the list): step
+         back to the last real page and refetch that one page only. */
+      var qPages = Math.max(1, Math.ceil((queueCounts[queueFilter] || 0) / PAGE_SIZE));
+      var pPages = Math.max(1, Math.ceil(publishedFilteredTotal / PAGE_SIZE));
+      if (queuePage > qPages || publishedPage > pPages) {
+        queuePage = Math.min(queuePage, qPages);
+        publishedPage = Math.min(publishedPage, pPages);
+        return loadAll();
+      }
       render();
     });
   }
@@ -552,16 +610,26 @@
     var id = btn.getAttribute("data-id");
     var action = btn.getAttribute("data-action");
     if (action === "queue-prev" || action === "queue-next") {
-      queuePage += action === "queue-next" ? 1 : -1; render(); scrollToSection("pending-head"); return;
+      queuePage = Math.max(1, queuePage + (action === "queue-next" ? 1 : -1));
+      loadAll().then(function () { scrollToSection("pending-head"); })
+        .catch(function (err) { toast(err.message); }); return;
     }
     if (action === "published-prev" || action === "published-next") {
-      publishedPage += action === "published-next" ? 1 : -1; render(); scrollToSection("published-head"); return;
+      publishedPage = Math.max(1, publishedPage + (action === "published-next" ? 1 : -1));
+      loadAll().then(function () { scrollToSection("published-head"); })
+        .catch(function (err) { toast(err.message); }); return;
     }
     if (action === "queue-filter") {
-      queueFilter = btn.getAttribute("data-filter") || "all"; queuePage = 1; render(); return;
+      queueFilter = btn.getAttribute("data-filter") || "all"; queuePage = 1;
+      loadAll().catch(function (err) { toast(err.message); }); return;
     }
     if (action === "published-filter") {
-      publishedFilter = btn.getAttribute("data-filter") || "all"; publishedPage = 1; render(); return;
+      publishedFilter = btn.getAttribute("data-filter") || "all"; publishedPage = 1;
+      loadAll().catch(function (err) { toast(err.message); }); return;
+    }
+    if (action === "published-search-clear") {
+      publishedSearch = ""; publishedPage = 1;
+      loadAll().catch(function (err) { toast(err.message); }); return;
     }
     if (action === "approve") approve(id);
     else if (action === "reject") reject(id);
@@ -581,6 +649,15 @@
   });
 
   document.addEventListener("submit", function (e) {
+    var searchForm = e.target.closest("[data-published-search-form]");
+    if (searchForm) {
+      e.preventDefault();
+      var input = document.getElementById("published-search-input");
+      publishedSearch = input ? input.value.trim() : "";
+      publishedPage = 1;
+      loadAll().catch(function (err) { toast(err.message); });
+      return;
+    }
     var pubForm = e.target.closest("[data-edit-published-form]");
     if (pubForm) {
       e.preventDefault();

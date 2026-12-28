@@ -284,7 +284,6 @@ footer .footer-social .social-inner{display:flex;align-items:center;justify-cont
 .ad-slot{text-align:center;margin:18px auto;width:100%;max-width:100%;overflow:hidden;contain:layout paint}
 .ad-label{display:block;font:600 10px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:#9a958c;margin-bottom:5px}
 .ad-slot iframe{max-width:100%;border:0}
-.ad-slot.ad-collapsed{display:none!important}
 .ad-leaderboard{min-height:110px}
 .ad-rect{min-height:270px}
 .ad-banner468{min-height:80px}

@@ -122,7 +122,7 @@ export function photoFigure(story, cls, eager) {
   return '<figure class="story-photo ' + esc(cls || "") + '">' +
     '<img src="' + esc(displayPhoto(story, eager ? 1200 : 600)) + '" alt="' + esc(story.headline || "Story photo") + '"' +
     (eager ? ' loading="eager" fetchpriority="high"' : ' loading="lazy" fetchpriority="low"') + ' decoding="async" width="1200" height="675"' +
-    ' onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src=\'' + esc(displayPhoto(story, 1200)) + '\';}">' +
+    ' onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src=\'' + esc(displayPhoto(story, 1200)) + '\';}else if(!this.dataset.fb2){this.dataset.fb2=1;this.src=\'/api/og-image?slug=' + encodeURIComponent(story.slug || story.id || "") + '\';}else{this.closest(\'figure\').remove();}">' +
     (caption ? "<figcaption>" + esc(caption) + "</figcaption>" : "") + "</figure>";
 }
 

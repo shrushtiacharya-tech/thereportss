@@ -6,7 +6,8 @@
 // query variant. Only whitelisted params; published stories only
 // (same public read the browser had). Falls back to [] on error and
 // the client then tries Supabase directly.
-import { SUPABASE_URL, PUBLISHABLE_KEY } from "./_story.js";
+import { SUPABASE_URL, PUBLISHABLE_KEY, SITE } from "./_story.js";
+import { loadSnapshot, snapshotSelect } from "./_snapshot.js";
 
 const LIGHT = "slug,headline,summary,category,author,image_url,image_caption,published_at,updated_at,tags";
 const CATEGORIES = new Set(["India","Madhya Pradesh","Politics","World","Business","Technology","Sports","Entertainment","Opinion"]);
@@ -38,7 +39,9 @@ export default async function handler(req, res) {
     res.setHeader("Vercel-CDN-Cache-Control", "public, s-maxage=30, stale-while-revalidate=30");
     res.status(200).json(Array.isArray(rows) ? rows : []);
   } catch {
-    res.setHeader("Cache-Control", "no-store");
-    res.status(502).json([]);
+    const snap = snapshotSelect(await loadSnapshot(SITE),
+      { slug, category: slug ? "" : category, limit: slug ? 1 : limit });
+    res.setHeader("Cache-Control", "public, max-age=0, must-revalidate, s-maxage=30, stale-while-revalidate=30");
+    res.status(200).json(snap);
   }
 }

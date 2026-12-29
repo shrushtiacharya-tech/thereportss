@@ -16,7 +16,13 @@
    ad every 40s while the tab is visible; a filled slot is left
    completely alone and never hidden, in any scroll pattern.
    ad-frame.html postMessages when a creative renders so retries
-   stop once filled. */
+   stop once filled.
+   Width-gated slots (skyscraper 160x600, footer 468x60) used to be
+   display:none'd below their data-ad-min width — on phones they
+   rendered on first paint, then vanished and never returned
+   (28 Dec night). They are permanent too: below the gate they load
+   their mobile unit (data-ad-key-mobile/-w-mobile/-h-mobile)
+   instead of hiding. No slot is ever removed at any width. */
 (function () {
   "use strict";
   var slotSeq = 0;
@@ -38,16 +44,29 @@
     var slot = watched[d.token];
     slot.dataset.adFilled = "1"; /* permanent: never retry/hide again */
   });
+  /* Effective unit for this viewport. A slot with a mobile unit
+     swaps to it below its data-ad-min gate (or 768px when no gate);
+     it is never hidden for being narrow. */
+  function unitFor(slot) {
+    var u = { key: slot.dataset.adKey,
+      w: parseInt(slot.dataset.adW, 10), h: parseInt(slot.dataset.adH, 10) };
+    if (slot.dataset.adKeyMobile) {
+      var gate = parseInt(slot.dataset.adMin || "768", 10);
+      if (!window.matchMedia("(min-width:" + gate + "px)").matches) {
+        u.key = slot.dataset.adKeyMobile;
+        u.w = parseInt(slot.dataset.adWMobile || "320", 10);
+        u.h = parseInt(slot.dataset.adHMobile || "50", 10);
+      }
+    }
+    return u;
+  }
   function frameSrc(slot, token) {
     if (slot.dataset.adNative) {
       return "/ad-frame.html?native=" + encodeURIComponent(slot.dataset.adNative) +
         "&slot=" + encodeURIComponent(token);
     }
-    var w = parseInt(slot.dataset.adW, 10), h = parseInt(slot.dataset.adH, 10), key = slot.dataset.adKey;
-    if (slot.dataset.adKeyMobile && !window.matchMedia("(min-width:768px)").matches) {
-      key = slot.dataset.adKeyMobile; w = 320; h = 50;
-    }
-    return "/ad-frame.html?key=" + encodeURIComponent(key) + "&w=" + w + "&h=" + h +
+    var u = unitFor(slot);
+    return "/ad-frame.html?key=" + encodeURIComponent(u.key) + "&w=" + u.w + "&h=" + u.h +
       "&slot=" + encodeURIComponent(token);
   }
   function buildFrame(slot) {
@@ -59,8 +78,7 @@
     if (slot.dataset.adNative) {
       f.style.cssText = "border:0;width:100%;height:340px;max-width:100%;display:block;margin:0 auto";
     } else {
-      var w = parseInt(slot.dataset.adW, 10), h = parseInt(slot.dataset.adH, 10);
-      if (slot.dataset.adKeyMobile && !window.matchMedia("(min-width:768px)").matches) { w = 320; h = 50; }
+      var u = unitFor(slot), w = u.w, h = u.h;
       f.width = w; f.height = h;
       f.style.cssText = "border:0;width:" + w + "px;max-width:100%;height:auto;aspect-ratio:" + w + "/" + h + ";display:block;margin:0 auto";
     }
@@ -70,8 +88,6 @@
   function loadSlot(slot) {
     if (!slot || slot.dataset.adLoaded) return;
     slot.dataset.adLoaded = "1";
-    var min = parseInt(slot.dataset.adMin || "0", 10);
-    if (min && !window.matchMedia("(min-width:" + min + "px)").matches) { slot.style.display = "none"; return; }
     if (!slot.dataset.adNative && !slot.dataset.adKey) return;
     slot.appendChild(buildFrame(slot));
     scheduleRetry(slot);

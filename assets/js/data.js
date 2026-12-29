@@ -762,7 +762,7 @@
     return '<figure class="story-photo ' + esc(cls || "") + '">' +
       '<img src="' + esc(displayPhoto(story, eager ? 900 : 600)) + '" alt="' + esc(story.headline || "Story photo") + '"' +
       (eager ? ' loading="eager" fetchpriority="high"' : ' loading="lazy" fetchpriority="low"') + ' decoding="async" width="1200" height="675"' +
-      ' onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src=\'' + esc(displayPhoto(story, 1200)) + '\';}else{this.closest(\'figure\').remove();}">' +
+      ' onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src=\'' + esc(displayPhoto(story, 1200)) + '\';}else if(!this.dataset.fb2){this.dataset.fb2=1;this.src=\'/api/og-image?slug=' + encodeURIComponent(story.slug || story.id || "") + '\';}else{this.closest(\'figure\').remove();}">' +
       (caption ? "<figcaption>" + esc(caption) + "</figcaption>" : "") + "</figure>";
   }
 
@@ -785,28 +785,52 @@
       .then(function (r) { return r.ok ? r.json() : null; })
       .catch(function () { return null; });
   }
+  /* Static snapshot fallback (2026-12-29): if Supabase is restricted
+     (402) the API route already serves the snapshot; this covers the
+     API route itself failing, so stories stay readable either way. */
+  var snapshotPromise = null;
+  function snapshotStories() {
+    if (!window.fetch) return Promise.resolve([]);
+    if (!snapshotPromise) {
+      snapshotPromise = fetch("/assets/data/stories-snapshot-20261229.json")
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) { return d && Array.isArray(d.stories) ? d.stories : []; })
+        .catch(function () { return []; });
+    }
+    return snapshotPromise;
+  }
   function fetchDbStories(opts) {
     opts = opts || {};
     var limit = Math.min(80, opts.limit || 80);
     var p = "limit=" + limit;
     if (opts.category) p += "&category=" + encodeURIComponent(opts.category);
     return cachedStories(p).then(function (rows) {
-      if (Array.isArray(rows)) return rows.map(rowToStory);
-      var q = "stories?select=" + LIGHT + "&order=published_at.desc&limit=" + limit;
-      if (opts.category) q += "&category=eq." + encodeURIComponent(opts.category);
-      return rest(q).then(function (r2) {
-        return Array.isArray(r2) ? r2.map(rowToStory) : [];
+      if (Array.isArray(rows) && rows.length) return rows.map(rowToStory);
+      return snapshotStories().then(function (snap) {
+        var out = snap.filter(function (s) {
+          return !opts.category || s.category === opts.category;
+        }).slice(0, limit);
+        if (out.length) return out.map(rowToStory);
+        var q = "stories?select=" + LIGHT + "&order=published_at.desc&limit=" + limit;
+        if (opts.category) q += "&category=eq." + encodeURIComponent(opts.category);
+        return rest(q).then(function (r2) {
+          return Array.isArray(r2) ? r2.map(rowToStory) : [];
+        });
       });
     });
   }
   function fetchDbStory(slug) {
     if (!slug) return Promise.resolve(null);
     return cachedStories("slug=" + encodeURIComponent(slug)).then(function (rows) {
-      if (Array.isArray(rows)) return rows[0] ? rowToStory(rows[0]) : null;
-      var q = "stories?select=" + LIGHT + ",body,sources,meta_title,meta_description&slug=eq." +
-        encodeURIComponent(slug) + "&limit=1";
-      return rest(q).then(function (r2) {
-        return Array.isArray(r2) && r2[0] ? rowToStory(r2[0]) : null;
+      if (Array.isArray(rows) && rows[0]) return rowToStory(rows[0]);
+      return snapshotStories().then(function (snap) {
+        var hit = snap.filter(function (s) { return s.slug === slug; })[0];
+        if (hit) return rowToStory(hit);
+        var q = "stories?select=" + LIGHT + ",body,sources,meta_title,meta_description&slug=eq." +
+          encodeURIComponent(slug) + "&limit=1";
+        return rest(q).then(function (r2) {
+          return Array.isArray(r2) && r2[0] ? rowToStory(r2[0]) : null;
+        });
       });
     });
   }

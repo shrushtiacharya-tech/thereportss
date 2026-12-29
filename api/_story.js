@@ -8,6 +8,8 @@
 // (Wikimedia Commons/Openverse) she approved in admin counts as the
 // article image. Other asset/stock/agency URLs never appear.
 
+import { loadSnapshot, snapshotSelect } from "./_snapshot.js";
+
 const ENV = typeof process !== "undefined" && process.env ? process.env : {};
 export const SUPABASE_URL = (ENV.SUPABASE_URL ||
   "https://avmyhdzoemnpnmrrtfov.supabase.co").replace(/\/$/, "");
@@ -120,18 +122,42 @@ export async function fetchStoryImage(slug) {
     const r = await fetch(q, {
       headers: { apikey: PUBLISHABLE_KEY, Authorization: "Bearer " + PUBLISHABLE_KEY },
     });
-    if (!r.ok) return null;
-    const rows = await r.json().catch(() => []);
-    const s = Array.isArray(rows) ? rows[0] : null;
-    if (!s) return null;
-    return { slug: s.slug, headline: s.headline, image: editorPhoto(s.image_url) };
-  } catch { return null; }
+    if (r.ok) {
+      const rows = await r.json().catch(() => []);
+      const s = Array.isArray(rows) ? rows[0] : null;
+      if (s) return { slug: s.slug, headline: s.headline, image: editorPhoto(s.image_url) };
+    }
+  } catch { /* fall through to snapshot */ }
+  const snap = snapshotSelect(await loadSnapshot(SITE), { slug })[0];
+  return snap ? { slug: snap.slug, headline: snap.headline, image: editorPhoto(snap.image_url) } : null;
+}
+
+function mapSnapshotStory(s) {
+  return {
+    slug: s.slug,
+    headline: s.headline,
+    summary: s.meta_description || s.summary || "",
+    summaryRaw: s.summary || "",
+    body: s.body || [],
+    sources: s.sources || [],
+    tags: Array.isArray(s.tags) ? s.tags : [],
+    category: s.category || "",
+    author: s.author || "The Reports Desk",
+    image: editorPhoto(s.image_url, s.image_caption),
+    imageCaption: s.image_caption || "",
+    publishedAt: s.published_at || "",
+    updatedAt: s.updated_at || s.published_at || "",
+  };
 }
 
 export async function fetchStory(slug) {
   if (!slug || slug.length > 200) return null;
   try {
-    return (await fetchDbStory(slug)) || (await fetchStaticStory(slug));
+    const db = await fetchDbStory(slug).catch(() => null);
+    if (db) return db;
+    const snap = snapshotSelect(await loadSnapshot(SITE), { slug })[0];
+    if (snap) return mapSnapshotStory(snap);
+    return await fetchStaticStory(slug);
   } catch {
     return null;
   }
@@ -143,35 +169,56 @@ export function topicSlug(tag) {
     .replace(/^-+|-+$/g, "").slice(0, 80);
 }
 /* Topic hub stories: match a tag slug against recent published tags. */
+function topicFromRows(rows, slug, limit) {
+  let tag = "";
+  const stories = [];
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const tags = Array.isArray(row.tags) ? row.tags : [];
+    const hit = tags.find((t) => topicSlug(t) === slug);
+    if (!hit || !row.slug || !row.headline) continue;
+    if (!tag) tag = String(hit);
+    stories.push({ slug: row.slug, headline: row.headline, summary: row.summary || "",
+      summaryRaw: row.summary || "", category: row.category || "",
+      author: row.author || "The Reports Desk", tags,
+      image: editorPhoto(row.image_url, row.image_caption),
+      imageCaption: row.image_caption || "",
+      publishedAt: row.published_at || "", updatedAt: row.updated_at || row.published_at || "" });
+    if (stories.length >= limit) break;
+  }
+  return { tag, stories };
+}
+
 export async function fetchTopicStories(slug, limit = 24) {
   try {
     const q = SUPABASE_URL + "/rest/v1/stories?select=" +
       "slug,headline,summary,category,author,tags,image_url,image_caption,published_at,updated_at" +
       "&order=published_at.desc&limit=300";
     const r = await fetch(q, { headers: { apikey: PUBLISHABLE_KEY, Authorization: "Bearer " + PUBLISHABLE_KEY } });
-    if (!r.ok) return { tag: "", stories: [] };
-    const rows = await r.json().catch(() => []);
-    let tag = "";
-    const stories = [];
-    for (const row of Array.isArray(rows) ? rows : []) {
-      const tags = Array.isArray(row.tags) ? row.tags : [];
-      const hit = tags.find((t) => topicSlug(t) === slug);
-      if (!hit || !row.slug || !row.headline) continue;
-      if (!tag) tag = String(hit);
-      stories.push({ slug: row.slug, headline: row.headline, summary: row.summary || "",
-        summaryRaw: row.summary || "", category: row.category || "",
-        author: row.author || "The Reports Desk", tags,
-        image: editorPhoto(row.image_url, row.image_caption),
-        imageCaption: row.image_caption || "",
-        publishedAt: row.published_at || "", updatedAt: row.updated_at || row.published_at || "" });
-      if (stories.length >= limit) break;
+    if (r.ok) {
+      const out = topicFromRows(await r.json().catch(() => []), slug, limit);
+      if (out.stories.length) return out;
     }
-    return { tag, stories };
-  } catch { return { tag: "", stories: [] }; }
+  } catch { /* fall through to snapshot */ }
+  return topicFromRows(await loadSnapshot(SITE), slug, limit);
 }
 
 /* Latest published stories for server-rendered homepage/section/
    related link blocks. Optional category filter and slug exclusion. */
+function mapLatestRow(s) {
+  return {
+    slug: s.slug,
+    headline: s.headline,
+    summary: s.summary || "",
+    summaryRaw: s.summary || "",
+    category: s.category || "",
+    author: s.author || "The Reports Desk",
+    image: editorPhoto(s.image_url, s.image_caption),
+    imageCaption: s.image_caption || "",
+    publishedAt: s.published_at || "",
+    updatedAt: s.updated_at || s.published_at || "",
+  };
+}
+
 export async function fetchLatestStories({ limit = 12, category = "", excludeSlug = "" } = {}) {
   try {
     let q = SUPABASE_URL + "/rest/v1/stories?select=" +
@@ -181,25 +228,15 @@ export async function fetchLatestStories({ limit = 12, category = "", excludeSlu
     const r = await fetch(q, {
       headers: { apikey: PUBLISHABLE_KEY, Authorization: "Bearer " + PUBLISHABLE_KEY },
     });
-    if (!r.ok) return [];
-    const rows = await r.json().catch(() => []);
-    if (!Array.isArray(rows)) return [];
-    return rows
-      .filter((s) => s && s.slug && s.headline && s.slug !== excludeSlug)
-      .slice(0, limit)
-      .map((s) => ({
-        slug: s.slug,
-        headline: s.headline,
-        summary: s.summary || "",
-        summaryRaw: s.summary || "",
-        category: s.category || "",
-        author: s.author || "The Reports Desk",
-        image: editorPhoto(s.image_url, s.image_caption),
-        imageCaption: s.image_caption || "",
-        publishedAt: s.published_at || "",
-        updatedAt: s.updated_at || s.published_at || "",
-      }));
-  } catch {
-    return [];
-  }
+    if (r.ok) {
+      const rows = await r.json().catch(() => []);
+      const out = (Array.isArray(rows) ? rows : [])
+        .filter((s) => s && s.slug && s.headline && s.slug !== excludeSlug)
+        .slice(0, limit).map(mapLatestRow);
+      if (out.length) return out;
+    }
+  } catch { /* fall through to snapshot */ }
+  return snapshotSelect(await loadSnapshot(SITE), { category })
+    .filter((s) => s.slug !== excludeSlug)
+    .slice(0, limit).map(mapLatestRow);
 }

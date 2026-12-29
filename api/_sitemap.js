@@ -16,6 +16,7 @@
 // never 500, or Google may drop the whole list.
 
 import { SITE, SUPABASE_URL, PUBLISHABLE_KEY } from "./_story.js";
+import { loadSnapshot, snapshotSelect } from "./_snapshot.js";
 
 export const SECTIONS = [
   "India",
@@ -79,6 +80,15 @@ function validDate(value) {
 }
 
 export async function fetchPublishedStories({ since = null, cap = MAX_SITEMAP_STORIES,
+  fields = "slug,headline,category,tags,published_at,updated_at,image_url" } = {}) {
+  try {
+    const stories = await fetchPublishedStoriesDb({ since, cap, fields });
+    if (stories.length) return stories;
+  } catch { /* fall through to snapshot */ }
+  return snapshotSelect(await loadSnapshot(SITE), { since, limit: cap });
+}
+
+async function fetchPublishedStoriesDb({ since = null, cap = MAX_SITEMAP_STORIES,
   fields = "slug,headline,category,tags,published_at,updated_at,image_url" } = {}) {
   const stories = [];
   const pageSize = 1000;
@@ -333,6 +343,20 @@ export async function serveStoriesJson(req, res) {
     });
     if (r.ok) rows = await r.json();
   } catch { rows = []; }
+  if (!Array.isArray(rows) || rows.length === 0) {
+    // Supabase restricted/down: serve the static snapshot instead so
+    // homepage/section/search/article stay readable.
+    const snap = snapshotSelect(await loadSnapshot(SITE),
+      { slug, category: slug ? "" : category, limit: slug ? 1 : limit });
+    const keep = slug
+      ? LIGHT_FIELDS.split(",").concat(["body", "sources", "meta_title", "meta_description"])
+      : LIGHT_FIELDS.split(",");
+    rows = snap.map((s) => {
+      const o = {};
+      for (const k of keep) o[k] = s[k] === undefined ? null : s[k];
+      return o;
+    });
+  }
   const cache = "public, max-age=0, must-revalidate, s-maxage=30, stale-while-revalidate=30";
   res.writeHead(200, {
     "Content-Type": "application/json; charset=utf-8",

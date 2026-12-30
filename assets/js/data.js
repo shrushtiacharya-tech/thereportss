@@ -785,14 +785,14 @@
       .then(function (r) { return r.ok ? r.json() : null; })
       .catch(function () { return null; });
   }
-  /* Static snapshot fallback (2026-12-29): if Supabase is restricted
+  /* Static snapshot fallback (refreshed 2026-12-30): if Supabase is restricted
      (402) the API route already serves the snapshot; this covers the
      API route itself failing, so stories stay readable either way. */
   var snapshotPromise = null;
   function snapshotStories() {
     if (!window.fetch) return Promise.resolve([]);
     if (!snapshotPromise) {
-      snapshotPromise = fetch("/assets/data/stories-snapshot-20261229.json")
+      snapshotPromise = fetch("/assets/data/stories-snapshot-20261230.json")
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (d) { return d && Array.isArray(d.stories) ? d.stories : []; })
         .catch(function () { return []; });

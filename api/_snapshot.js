@@ -1,16 +1,16 @@
-// Static published-stories snapshot fallback (2026-12-29).
+// Static published-stories snapshot fallback (refreshed 2026-12-30).
 //
 // Supabase free-plan egress was exceeded and support refused a grace
 // extension: from 30 Dec 2026 affected API requests may return 402
 // until usage resets on 19 Jan 2027. This snapshot of every published
-// story (taken 29 Dec 2026 while Supabase still worked) is served as
+// story (refreshed 30 Dec 2026 while Supabase still worked, incl. that morning's utility stories) is served as
 // a static file from the site itself, so homepage/section/article/
 // search/sitemap/RSS keep showing readable stories during the
 // restriction. Normal operation is unchanged: the snapshot is only
 // read when a Supabase read fails or returns nothing. Publishing and
 // the approval queue still need Supabase and pause during restriction.
 
-export const SNAPSHOT_PATH = "/assets/data/stories-snapshot-20261229.json";
+export const SNAPSHOT_PATH = "/assets/data/stories-snapshot-20261230.json";
 
 let cached = null;
 

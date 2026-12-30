@@ -280,7 +280,7 @@
         '<form class="edit-form" data-edit-form="' + esc(d.id) + '">' +
         '<label>Headline<input name="headline" value="' + esc(d.headline) + '" required></label>' +
         '<label>Summary<textarea name="summary" rows="3" required>' + esc(d.summary) + "</textarea></label>" +
-        '<label>Body (one paragraph per blank line; ## for a heading)<textarea name="body" rows="12" required>' +
+        '<label>Body (one paragraph per blank line; ## for a heading; paste an X or Instagram post link to embed it)<textarea name="body" rows="12" required>' +
           esc(bodyToText(d.body)) + "</textarea></label>" +
         '<label>Category<select name="category">' +
           ["India", "Madhya Pradesh", "Politics", "World", "Business", "Technology", "Sports", "Entertainment", "Opinion"].map(function (c) {
@@ -359,7 +359,7 @@
               '<form class="edit-form" data-edit-published-form="' + esc(s.id) + '">' +
               '<label>Headline<input name="headline" value="' + esc(s.headline) + '" required></label>' +
               '<label>Summary<textarea name="summary" rows="3" required>' + esc(s.summary) + "</textarea></label>" +
-              '<label>Body (one paragraph per blank line; ## for a heading)<textarea name="body" rows="14" required>' +
+              '<label>Body (one paragraph per blank line; ## for a heading; paste an X or Instagram post link to embed it)<textarea name="body" rows="14" required>' +
                 esc(bodyToText(s.body)) + "</textarea></label>" +
               '<label>Category<select name="category">' +
                 ["India", "Madhya Pradesh", "Politics", "World", "Business", "Technology", "Sports", "Entertainment", "Opinion"].map(function (c) {

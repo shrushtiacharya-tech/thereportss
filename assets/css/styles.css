@@ -297,3 +297,13 @@ footer .footer-social .social-inner{display:flex;align-items:center;justify-cont
 @media(max-width:499px){.ad-banner468{min-height:70px}}
 
 .skip-link{position:absolute;left:-9999px;top:0;background:#111;color:#fff;padding:8px 14px;z-index:99}.skip-link:focus{left:8px;top:8px}
+
+/* X / Instagram post embeds in article body (30 Dec 2026). The
+   blockquote is the no-script fallback link card; official embed
+   scripts replace it in place. */
+.article .body .post-embed{max-width:550px;margin:24px auto;width:100%}
+.article .body .post-embed blockquote{margin:0;padding:16px 18px;border:1px solid #d9d9d9;border-left:3px solid var(--accent);border-radius:8px;background:#fafafa;font-family:var(--sans);font-size:15px;line-height:1.5;min-height:120px}
+.article .body .post-embed-instagram blockquote{min-height:320px}
+.article .body .post-embed iframe{max-width:100%!important;margin:0 auto!important}
+.article .body .embed-source{font-family:var(--sans);font-size:13px;margin:8px 0 0;text-align:center}
+.article .body .embed-source a{color:#555;text-decoration:underline}

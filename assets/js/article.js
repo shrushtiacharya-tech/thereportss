@@ -39,6 +39,101 @@
       '<a class="buy-btn" href="$2" target="_blank" rel="sponsored nofollow noopener">$1</a>');
   }
 
+  /* X / Instagram embeds (editor, 30 Dec 2026): a markdown link or a
+     bare post URL in the body renders the official embed in place.
+     Strict allowlist of URL shapes only — every other link keeps the
+     existing buy-btn rendering and all other body HTML stays escaped.
+     t.co shortlinks are never embedded (destination unknown). */
+  function parseEmbed(url) {
+    var m = String(url || "").match(/^https:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/([A-Za-z0-9_]{1,15})\/status\/(\d{5,25})(?:[/?#].*)?$/);
+    if (m) return { type: "x", url: "https://x.com/" + m[1] + "/status/" + m[2] };
+    m = String(url || "").match(/^https:\/\/(?:www\.)?instagram\.com\/(p|reel|reels)\/([A-Za-z0-9_-]{5,30})\/?(?:[?#].*)?$/);
+    if (m) return { type: "instagram", url: "https://www.instagram.com/" + (m[1] === "p" ? "p" : "reel") + "/" + m[2] + "/" };
+    return null;
+  }
+
+  function embedHtml(embed, label) {
+    var text = label && String(label).trim() ? String(label).trim()
+      : (embed.type === "x" ? "View post on X" : "View post on Instagram");
+    var inner = embed.type === "x"
+      ? '<blockquote class="twitter-tweet" data-dnt="true"><a href="' + esc(embed.url) +
+        '" target="_blank" rel="noopener">' + esc(text) + "</a></blockquote>"
+      : '<blockquote class="instagram-media" data-instgrm-permalink="' + esc(embed.url) +
+        '" data-instgrm-version="14"><a href="' + esc(embed.url) +
+        '" target="_blank" rel="noopener">' + esc(text) + "</a></blockquote>";
+    return '<div class="post-embed post-embed-' + embed.type + '">' + inner +
+      '<p class="embed-source"><a href="' + esc(embed.url) +
+      '" target="_blank" rel="noopener">' + esc(text) + "</a></p></div>";
+  }
+
+  /* Paragraph -> HTML: embed links become embed blocks, the text
+     around them stays normal paragraphs. */
+  function renderParagraph(text) {
+    var re = /\[([^\]]+)\]\((https:\/\/[^)\s]+)\)|(https:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/[A-Za-z0-9_]{1,15}\/status\/\d{5,25}[^\s)]*|https:\/\/(?:www\.)?instagram\.com\/(?:p|reel|reels)\/[A-Za-z0-9_-]{5,30}\/?[^\s)]*)/g;
+    var out = "", buf = "", last = 0, m;
+    function flush() {
+      if (buf.trim()) out += "<p>" + bodyText(buf.trim()) + "</p>";
+      buf = "";
+    }
+    while ((m = re.exec(text)) !== null) {
+      var rawUrl = (m[2] || m[3] || "").replace(/[.,!?;:]+$/, "");
+      var embed = parseEmbed(rawUrl);
+      if (!embed) continue; /* ordinary link: stays in the text buffer */
+      buf += text.slice(last, m.index);
+      flush();
+      out += embedHtml(embed, m[1] || "");
+      last = m.index + m[0].length - ((m[2] || m[3] || "").length - rawUrl.length);
+      re.lastIndex = last;
+    }
+    buf += text.slice(last);
+    flush();
+    return out;
+  }
+
+
+  /* Official X / Instagram embed scripts, loaded once and only on
+     article pages that actually contain embeds, when an embed nears
+     the viewport. If a script is blocked, the blockquote link card
+     stays as the fallback. */
+  var embedScripts = {};
+  function loadEmbedScript(type) {
+    if (embedScripts[type]) return embedScripts[type];
+    embedScripts[type] = new Promise(function (resolve) {
+      var s = document.createElement("script");
+      s.async = true;
+      s.src = type === "x" ? "https://platform.twitter.com/widgets.js"
+                           : "https://www.instagram.com/embed.js";
+      s.onload = function () { resolve(true); };
+      s.onerror = function () { resolve(false); };
+      document.head.appendChild(s);
+    });
+    return embedScripts[type];
+  }
+  function processEmbed(el) {
+    var type = el.classList.contains("post-embed-x") ? "x" : "instagram";
+    loadEmbedScript(type).then(function (ok) {
+      if (!ok) return;
+      try {
+        if (type === "x" && window.twttr && window.twttr.widgets) window.twttr.widgets.load(el);
+        if (type === "instagram" && window.instgrm && window.instgrm.Embeds) window.instgrm.Embeds.process();
+      } catch (e) { /* fallback link card stays */ }
+    });
+  }
+  function loadEmbeds() {
+    var els = document.querySelectorAll("#article-root .post-embed");
+    if (!els.length) return;
+    if (!("IntersectionObserver" in window)) {
+      els.forEach(processEmbed);
+      return;
+    }
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting) { io.unobserve(en.target); processEmbed(en.target); }
+      });
+    }, { rootMargin: "600px 0px" });
+    els.forEach(function (el) { io.observe(el); });
+  }
+
   function shareRow(story) {
     var links = TR.shareUrls(story);
     return '<div class="share" aria-label="Share this story">' +
@@ -145,7 +240,7 @@
       var text = item && typeof item === "object" ? (item.p != null ? item.p : "") : item;
       if (!text) return "";
       paraCount += 1;
-      var html = "<p>" + bodyText(text) + "</p>";
+      var html = renderParagraph(text);
       if (paraCount === 3) {
         html += '<div class="ad-slot ad-native" id="ad-native-slot" aria-label="Advertisement">' +
           '<span class="ad-label">Advertisement</span></div>';
@@ -184,6 +279,7 @@
     }).join("");
     wireShare(story);
     loadNativeAd();
+    loadEmbeds();
   }
 
   /* Adsterra native banner, injected after render (scripts set via

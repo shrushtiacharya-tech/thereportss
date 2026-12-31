@@ -134,6 +134,23 @@
     els.forEach(function (el) { io.observe(el); });
   }
 
+  /* WhatsApp Channel callout at the end of every article (editor,
+     31 Dec 2026). Mirror of api/_ssr.js whatsappCallout(); the client
+     render replaces the server render, so both must carry it. */
+  function whatsappCallout() {
+    return '<p class="wa-callout"><strong>Get breaking news alerts on WhatsApp:</strong> ' +
+      'join The Reports WhatsApp Channel for the latest updates. ' +
+      '<a class="wa-callout-btn" href="https://whatsapp.com/channel/0029Vb9xYldIiRp1mtIxKP3Z" ' +
+      'target="_blank" rel="noopener">Join WhatsApp Channel</a></p>';
+  }
+
+  var SECTION_SLUGS = {
+    "India": "india", "Madhya Pradesh": "madhya-pradesh",
+    "Politics": "politics", "World": "world", "Business": "business",
+    "Technology": "technology", "Sports": "sports",
+    "Entertainment": "entertainment", "Opinion": "opinion"
+  };
+
   function shareRow(story) {
     var links = TR.shareUrls(story);
     return '<div class="share" aria-label="Share this story">' +
@@ -248,8 +265,11 @@
       return html;
     }).join("");
 
+    var secSlug = SECTION_SLUGS[story.category];
     document.getElementById("article-root").innerHTML =
-      '<p class="eyebrow">' + esc(story.category || "News") + "</p>" +
+      '<p class="eyebrow">' + (secSlug
+        ? '<a href="/section/' + secSlug + '">' + esc(story.category) + "</a>"
+        : esc(story.category || "News")) + "</p>" +
       "<h1>" + esc(story.headline) + "</h1>" +
       '<p class="standfirst">' + esc(story.summary || "") + "</p>" +
       '<div class="meta"><span>By <strong>' + esc(story.author || "The Reports Desk") + "</strong></span>" +
@@ -257,11 +277,12 @@
         "<span>Updated: " + esc(fmt(updatedAt)) + "</span></div>" + shareRow(story) +
       TR.photoFigure(story, "hero-photo", true) +
       '<div class="body">' + body + "</div>" +
+      whatsappCallout() +
       '<div class="disclosure">Edited by <strong>Shrushti Acharya</strong> (editor@thereports.co.in). ' +
         'Errors can be reported via our <a href="/corrections.html">Corrections</a> page.</div>' +
       '<p class="source-credit"><strong>Sources:</strong> ' + (sourceLinks || "The Reports Desk") + "</p>" +
       '<nav class="tags" aria-label="Tags">' + tags.map(function (t) {
-        return '<a href="/search.html?q=' + encodeURIComponent(t) + '">' + esc(t) + "</a>";
+        return '<a href="/topic/' + encodeURIComponent(String(t).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")) + '">' + esc(t) + "</a>";
       }).join("") + "</nav>";
 
     var others = (TR.dedupeStories ? TR.dedupeStories(pool) : pool).filter(function (s) {

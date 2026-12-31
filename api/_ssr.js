@@ -181,6 +181,30 @@ export function articleUrl(slug) {
   return "/news/" + encodeURIComponent(slug);
 }
 
+/* WhatsApp Channel callout at the end of every article (editor,
+   31 Dec 2026): one bold line + Join link, in normal page flow after
+   the body — never a pop-up, never inside/over an ad slot. Mirror of
+   the client render in assets/js/article.js; keep both in step. */
+export const WHATSAPP_CHANNEL_URL =
+  "https://whatsapp.com/channel/0029Vb9xYldIiRp1mtIxKP3Z";
+export function whatsappCallout() {
+  return '<p class="wa-callout"><strong>Get breaking news alerts on WhatsApp:</strong> ' +
+    'join The Reports WhatsApp Channel for the latest updates. ' +
+    '<a class="wa-callout-btn" href="' + WHATSAPP_CHANNEL_URL +
+    '" target="_blank" rel="noopener">Join WhatsApp Channel</a></p>';
+}
+
+const SECTION_SLUGS = {
+  "India": "india", "Madhya Pradesh": "madhya-pradesh",
+  "Politics": "politics", "World": "world", "Business": "business",
+  "Technology": "technology", "Sports": "sports",
+  "Entertainment": "entertainment", "Opinion": "opinion",
+};
+export function sectionUrl(category) {
+  const slug = SECTION_SLUGS[category];
+  return slug ? "/section/" + slug : "";
+}
+
 /* Full article markup for #article-root (JS replaces it on load). */
 export function renderArticle(story) {
   const body = normalizeBody(story.body).map((item) => {
@@ -204,7 +228,10 @@ export function renderArticle(story) {
   const tags = Array.isArray(story.tags) ? story.tags : [];
   const published = story.publishedAt || "";
   const updated = story.updatedAt || published;
-  return '<p class="eyebrow">' + esc(story.category || "News") + "</p>" +
+  const secUrl = sectionUrl(story.category);
+  return '<p class="eyebrow">' + (secUrl
+      ? '<a href="' + secUrl + '">' + esc(story.category) + "</a>"
+      : esc(story.category || "News")) + "</p>" +
     "<h1>" + esc(story.headline) + "</h1>" +
     '<p class="standfirst">' + esc(story.summaryRaw || story.summary || "") + "</p>" +
     '<div class="meta"><span>By <strong>' + esc(story.author || "The Reports Desk") + "</strong></span>" +
@@ -212,6 +239,7 @@ export function renderArticle(story) {
     (updated ? "<span>Updated: " + esc(fmtIst(updated)) + "</span>" : "") + "</div>" +
     photoFigure(story, "hero-photo", true) +
     '<div class="body">' + body + "</div>" +
+    whatsappCallout() +
     '<div class="disclosure">Edited by <strong><a href="/author.html">Shrushti Acharya</a></strong> (editor@thereports.co.in). ' +
     'Errors can be reported via our <a href="/corrections.html">Corrections</a> page.</div>' +
     '<p class="source-credit"><strong>Sources:</strong> ' + (sourceLinks || "The Reports Desk") + "</p>" +

@@ -12,9 +12,9 @@
 import { titleTokens, sameEventTokens, assessQuality } from "../api/poll-news.js";
 
 const SUPABASE_URL = (process.env.SUPABASE_URL ||
-  "https://avmyhdzoemnpnmrrtfov.supabase.co").replace(/\/$/, "");
+  "https://nkmyiszaxslfbiomquic.supabase.co").replace(/\/$/, "");
 const KEY = process.env.SUPABASE_PUBLISHABLE_KEY ||
-  "sb_publishable_0TCyluwNGkS0eiI5ChWIQA_xMZSaV2S";
+  "sb_publishable_qFomC65d3orSqw38NN9KLw_c_-umWAQ";
 const SECRET = process.env.CRON_SECRET || "";
 const APPLY = process.argv.includes("--apply");
 // Fresh-news queue: pending drafts older than this are stale. Manual

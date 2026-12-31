@@ -12,9 +12,9 @@
 import { findCommonsImage } from "../api/poll-news.js";
 
 const SUPABASE_URL = (process.env.SUPABASE_URL ||
-  "https://avmyhdzoemnpnmrrtfov.supabase.co").replace(/\/$/, "");
+  "https://nkmyiszaxslfbiomquic.supabase.co").replace(/\/$/, "");
 const PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY ||
-  "sb_publishable_0TCyluwNGkS0eiI5ChWIQA_xMZSaV2S";
+  "sb_publishable_qFomC65d3orSqw38NN9KLw_c_-umWAQ";
 const apply = process.argv.includes("--apply");
 const limit = Number(process.argv.find((a) => a.startsWith("--limit="))?.split("=")[1] || 50);
 

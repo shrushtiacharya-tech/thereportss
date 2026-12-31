@@ -5,7 +5,7 @@
    account below can read or change drafts. NEVER put the secret /
    service-role key in this file or anywhere in the front end. */
 window.TheReportsConfig = {
-  SUPABASE_URL: "https://avmyhdzoemnpnmrrtfov.supabase.co",
-  SUPABASE_PUBLISHABLE_KEY: "sb_publishable_0TCyluwNGkS0eiI5ChWIQA_xMZSaV2S",
+  SUPABASE_URL: "https://nkmyiszaxslfbiomquic.supabase.co",
+  SUPABASE_PUBLISHABLE_KEY: "sb_publishable_qFomC65d3orSqw38NN9KLw_c_-umWAQ",
   EDITOR_EMAILS: ["shrushtiacharya@gmail.com", "h4rsvardhan@gmail.com"]
 };

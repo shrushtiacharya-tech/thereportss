@@ -32,6 +32,16 @@ const INDIA_KEYWORDS = [
 const MP_KEYWORDS = [
   "madhya pradesh", "indore", "bhopal", "jabalpur", "gwalior", "ujjain",
   "mohan yadav", "mp police", "mp board",
+  // More MP cities/districts so hyper-local stories are recognised as
+  // MP (31 Dec 2026). Whole-word matched in categorySignals, so short
+  // names like "guna"/"dhar" cannot fire inside other words there.
+  "satna", "rewa", "sagar", "ratlam", "dewas", "khandwa", "burhanpur",
+  "chhindwara", "betul", "seoni", "mandla", "shahdol", "sidhi",
+  "singrauli", "damoh", "panna", "chhatarpur", "tikamgarh", "datia",
+  "shivpuri", "guna", "ashoknagar", "mandsaur", "neemuch", "jhabua",
+  "alirajpur", "barwani", "khargone", "dhar", "sehore", "raisen",
+  "vidisha", "rajgarh", "narmadapuram", "hoshangabad", "itarsi",
+  "omkareshwar", "maheshwar", "pachmarhi", "orchha", "khajuraho",
 ];
 const STOPWORDS = new Set([
   "the", "and", "for", "with", "from", "that", "this", "after", "over",
@@ -453,11 +463,26 @@ const CATEGORY_SIGNALS = {
     "chief minister", "prime minister", "minister", "ministers", "mla",
     "voting", "voters", "campaign", "manifesto", "opposition",
     "ruling party", "assembly session", "constituency",
+    ["delimitation", 2], "panchayat", "municipal election", "governor",
+    "cabinet", "ordinance", "diplomat", "diplomats", "diplomacy",
+    "impeachment", "no-confidence", "floor test", "rajya sabha mp",
   ],
   India: [
     "india", "indian", "delhi", "mumbai", "bengaluru", "chennai", "kolkata",
     "hyderabad", "supreme court", "high court", "bsf", "army", "isro",
     ["goa",2], "cab", "cabs", "taxi", "transport", "tourists", "visitors", "airport", "railway", "train", "flight", "flights",
+    // Indian states/cities + national institutions (audit 31 Dec 2026:
+    // Jaipur/Bengal/Meghalaya stories were landing in World/Tech/Business).
+    "jaipur", "lucknow", "patna", "guwahati", "pune", "ahmedabad",
+    "surat", "kochi", "bhubaneswar", "ranchi", "raipur", "dehradun",
+    "shimla", "srinagar", "jammu", "kashmir", "ladakh", "punjab",
+    "haryana", "rajasthan", "gujarat", "maharashtra", "karnataka",
+    "kerala", "tamil nadu", "telangana", "andhra pradesh", "west bengal",
+    "bihar", "uttar pradesh", "bengal", "asansol", "assam", "meghalaya", "manipur", "mizoram",
+    "nagaland", "tripura", "arunachal pradesh", "sikkim", "uttarakhand",
+    "himachal pradesh", "jharkhand", "chhattisgarh", "odisha",
+    ["mea", 2], ["foreign secretary", 2], "external affairs", "cbi", "ncb",
+    "imd", "weather", "arrested", "drug seizure", "rainfall", "dense fog", "heatwave", "monsoon",
   ],
   World: [
     ["serbia", 2], ["serbian", 2], ["ukraine", 2], ["russia", 2],
@@ -466,8 +491,26 @@ const CATEGORY_SIGNALS = {
     ["london", 2], ["nato", 2], ["united nations", 2],
     "explosives", "blast", "bomb", "missile", "airstrike", "ceasefire",
     "summit", "climate", "europe", "european", "america", "american",
-    "britain", "france", "germany", "japan", "australia", "canada",
-    "bangladesh", "nepal", "sri lanka", "afghanistan",
+    ["britain", 2], ["france", 2], ["germany", 2], ["japan", 2],
+    ["australia", 2], ["canada", 2],
+    ["bangladesh", 2], ["nepal", 2], ["sri lanka", 2], ["afghanistan", 2],
+    // Wider country list (audit: Cameroon/Nigeria/Egypt/Cuba/Maldives/
+    // South Korea stories missed World entirely). Foreign place names
+    // count double, same as the original list.
+    ["pakistan", 2], ["cameroon", 2], ["nigeria", 2], ["egypt", 2],
+    ["cuba", 2], ["maldives", 2], ["south korea", 2], ["north korea", 2],
+    ["turkey", 2], ["saudi arabia", 2], ["qatar", 2], ["kuwait", 2],
+    ["iraq", 2], ["syria", 2], ["lebanon", 2], ["yemen", 2],
+    ["venezuela", 2], ["brazil", 2], ["mexico", 2], ["argentina", 2],
+    ["spain", 2], ["italy", 2], ["portugal", 2], ["netherlands", 2],
+    ["sweden", 2], ["norway", 2], ["denmark", 2], ["finland", 2],
+    ["poland", 2], ["greece", 2], ["myanmar", 2], ["thailand", 2],
+    ["vietnam", 2], ["indonesia", 2], ["malaysia", 2], ["singapore", 2],
+    ["philippines", 2], ["new zealand", 2], ["south africa", 2],
+    ["kenya", 2], ["ethiopia", 2], ["sudan", 2], ["libya", 2],
+    ["algeria", 2], ["morocco", 2], ["tunisia", 2], ["ghana", 2],
+    ["zimbabwe", 2], ["tanzania", 2], ["uganda", 2], ["somalia", 2],
+    ["bhutan", 2], ["embassy", 1], ["ambassador", 1],
   ],
   Business: [
     "sensex", "nifty", "stock", "stocks", "shares", "market", "markets",
@@ -476,6 +519,14 @@ const CATEGORY_SIGNALS = {
     "tax", "gst", "trade", "export", "exports", "import", "imports",
     "oil prices", "gold price", "merger", "ipo", "investors",
     "quarterly", "interest rate", "interest rates", "tariff", "tariffs",
+    // Searched-topic + company signals (audit: gold/silver, dividend,
+    // lease and airline stories missed Business). "gold medal" is
+    // weighted in Sports so a medal story does not become Business.
+    "gold", "silver", "petrol", "diesel", "lpg", ["dividend", 2], ["dividends", 2],
+    "lease", "shareholders", ["agm", 2], "acquisition", "acquires", "stake",
+    "valuation", "funding", ["automaker", 2], ["automakers", 2], "airline",
+    "airlines", "dollar", "crude oil", "brent", "income tax",
+    "customs duty", "net profit", "board meeting",
   ],
   Technology: [
     "ai", "artificial intelligence", "smartphone", "iphone", "android",
@@ -483,18 +534,35 @@ const CATEGORY_SIGNALS = {
     "google", "microsoft", "apple", "meta", "openai", "chatgpt",
     "internet", "5g", "gadget", "gadgets", "laptop", "satellite",
     "rocket", "spacecraft", "whatsapp", "instagram", "youtube",
+    ["nasa", 2], "scientist", "scientists", "video game", "gaming", ["gta", 2],
+    "playstation", "xbox", "nintendo", "research",
+    "esports", "robot", "robotics", "drone", "drones", "quantum",
+    "cybersecurity", "hacker", "data breach", "foldable", "processor",
+    "gpu", "nvidia", "intel", "samsung", "xiaomi", "oneplus", "6g",
   ],
   Sports: [
-    "cricket", "ipl", "match", "tournament", "olympic", "olympics",
+    ["cricket", 2], "ipl", "match", "tournament", "olympic", "olympics",
     "football", "tennis", "world cup", "wicket", "wickets", "century",
     "odi", "test match", "badminton", "hockey", "kabaddi", "medal",
     "athlete", "stadium", "goal", "goals",
+    ["gold medal", 2], ["silver medal", 2], ["bronze medal", 2],
+    "batsman", "batter", "bowler", "bowling", "batting", "innings",
+    "t20", "t20i", "asia cup", "champions trophy", "ranji", "test series",
+    "squad", "playing xi", "wicketkeeper", "all-rounder", "footballer",
+    "fifa", "afc", "asian cup", "uefa", "premier league", "la liga", ["nba", 2], ["f1", 2],
+    ["mcg", 2], "eden gardens", "wankhede",
+    "formula 1", "grand prix", "chess", "wrestling", "wrestler",
+    "boxer", "boxing", "weightlifting", "archery", "table tennis",
+    "squash", "golf", "golfer", "marathon", "sprinter", "anti-doping",
+    "goalkeeper", "striker", "ipl auction", "cricketer", "cricketers",
   ],
   Entertainment: [
     "film", "films", "movie", "movies", "box office", "actor", "actress",
     "trailer", "bollywood", "music", "song", "songs", "streaming", "ott",
     "netflix", "cinema", "director", "celebrity", "tv show", "serial",
     "web series", "album",
+    ["singer", 2], "singers", "rapper", ["bigg boss", 2], ["reality show", 2],
+    "comedian", "comedy", "concert", "concerts", "daily soap",
   ],
   Opinion: ["opinion", "editorial", "comment", "viewpoint"],
 };
@@ -521,15 +589,50 @@ export function categorySignals(text) {
 
 const STRONG_CONTRARY_HITS = 2;
 
+// Tie-break order when two categories score equally: a subject section
+// (Sports/Entertainment/Business/Technology) beats the generic India
+// signal, so "India cricketer scores century" is Sports, not India
+// (audit 31 Dec 2026). MP and Politics stay ahead: local/political
+// subject matter is the sub-brand / Political Reports core.
+const CATEGORY_PRIORITY = [
+  "Madhya Pradesh", "Politics", "Sports", "Entertainment",
+  "Business", "Technology", "World", "India", "Opinion",
+];
+function rankSignals(signals, exclude = null) {
+  return Object.entries(signals)
+    .filter(([cat]) => cat !== exclude)
+    .sort((a, b) => b[1] - a[1] ||
+      CATEGORY_PRIORITY.indexOf(a[0]) - CATEGORY_PRIORITY.indexOf(b[0]));
+}
+
 // Resolve a cluster's category from its forced feed category (if any),
 // MP keywords, headline signals and the source hint, per the rules above.
 export function resolveCategory({ text, forced = null, hint = "India" }) {
   const signals = categorySignals(text);
   const mpSignal = signals["Madhya Pradesh"] > 0;
-  // MP geography beats everything: MP feeds are genuinely local (Hindi
-  // headlines match no English list), and an MP political story is an
-  // MP Reports story first.
-  if (forced === "Madhya Pradesh" || mpSignal) return "Madhya Pradesh";
+  // MP geography beats almost everything: MP feeds are genuinely local
+  // (Hindi headlines match no English list), and an MP political story
+  // is an MP Reports story first. Two audit-proven exceptions
+  // (31 Dec 2026):
+  // - an MP-feed item with NO MP place signal but a strong other-place
+  //   signal is not MP news (Rajasthan panchayat elections and a
+  //   Rajasthan drug seizure arrived via MP feeds labelled MP);
+  // - a section-feed story whose own subject signal is strong and
+  //   whose only MP signal is a passing city mention stays in its
+  //   section (an Indore-born cricketer's IPL century is Sports).
+  if (forced === "Madhya Pradesh" && !mpSignal) {
+    const contrary = rankSignals(signals, "Madhya Pradesh")[0];
+    if (contrary && contrary[1] >= STRONG_CONTRARY_HITS) return contrary[0];
+    return "Madhya Pradesh";
+  }
+  if (mpSignal) {
+    const subjectSections = ["Sports", "Entertainment", "Business", "Technology"];
+    if (forced && subjectSections.includes(forced) &&
+        (signals[forced] || 0) >= 3 && signals["Madhya Pradesh"] <= 1) {
+      return forced;
+    }
+    return "Madhya Pradesh";
+  }
   // Strong politics signal overrides a section feed's forced label
   // (Priyanka Gandhi via the Technology feed is Politics, not Tech).
   if (forced !== "Politics" &&
@@ -538,23 +641,50 @@ export function resolveCategory({ text, forced = null, hint = "India" }) {
     return "Politics";
   }
   if (forced && CATEGORIES.includes(forced)) {
-    const strongContrary = Object.entries(signals)
-      .filter(([cat]) => cat !== forced)
-      .sort((a, b) => b[1] - a[1])[0];
-    if (strongContrary && strongContrary[1] >= 3 &&
-        strongContrary[1] > (signals[forced] || 0) + 1) return strongContrary[0];
-    if ((signals[forced] || 0) >= 1) return forced; // plausible match
-    // No supporting keywords: only a strong contrary signal overrules
-    // the section-specific feed (Serbian explosives via Business).
-    const contrary = Object.entries(signals)
-      .filter(([cat]) => cat !== forced)
-      .sort((a, b) => b[1] - a[1])[0];
-    if (contrary && contrary[1] >= STRONG_CONTRARY_HITS) return contrary[0];
+    // A strong contrary signal overrules the section feed when it
+    // outweighs the forced category's own supporting keywords
+    // (Serbian explosives via Business; a dividend story via World).
+    // An equal-or-weaker contrary signal does not: the feed is
+    // section-specific and its label stands.
+    const contrary = rankSignals(signals, forced)[0];
+    if (contrary && contrary[1] >= STRONG_CONTRARY_HITS &&
+        contrary[1] > (signals[forced] || 0)) return contrary[0];
     return forced;
   }
-  const best = Object.entries(signals).sort((a, b) => b[1] - a[1])[0];
+  const best = rankSignals(signals)[0];
   if (best && best[1] > 0) return best[0];
   return guessCategory(text, CATEGORIES.includes(hint) ? hint : "India");
+}
+
+// Last category guardrail, applied to the drafted English headline
+// before a draft enters the queue (31 Dec 2026). The cluster category
+// stays authoritative unless the headline itself clearly belongs to
+// another section: no supporting signal for its own category plus a
+// strong contrary signal, or a contrary signal that overwhelms its
+// own. MP geography in the headline protects an MP label, and a
+// headline with a clear MP place signal is pulled into MP unless its
+// own subject signal is strong. Borderline cases keep the cluster
+// category for the editor to judge — this only fixes clear misses.
+export function validateDraftCategory(headline, category) {
+  if (!CATEGORIES.includes(category)) {
+    const anySignal = Object.values(categorySignals(headline)).some((v) => v > 0);
+    return anySignal ? resolveCategory({ text: headline, hint: "India" }) : "India";
+  }
+  const signals = categorySignals(headline);
+  const own = signals[category] || 0;
+  if (category === "Madhya Pradesh" && signals["Madhya Pradesh"] > 0) {
+    return category;
+  }
+  if (category !== "Madhya Pradesh" &&
+      ((signals["Madhya Pradesh"] >= 2 && own < 3) ||
+       (signals["Madhya Pradesh"] >= 1 && own < 2))) {
+    return "Madhya Pradesh";
+  }
+  const contrary = rankSignals(signals, category)[0];
+  if (!contrary) return category;
+  if (own === 0 && contrary[1] >= 2) return contrary[0];
+  if (contrary[1] >= 4 && contrary[1] > own + 2) return contrary[0];
+  return category;
 }
 
 export function clusterItems(items) {
@@ -582,7 +712,10 @@ export function clusterItems(items) {
     const hint = c.lead.categoryHint
       ? c.lead.categoryHint[0].toUpperCase() + c.lead.categoryHint.slice(1).toLowerCase()
       : "India";
-    const mpHits = MP_KEYWORDS.filter((k) => text.toLowerCase().includes(k)).length;
+    const lowerText = ` ${text.toLowerCase().replace(/[^a-z0-9\u0900-\u097F]+/g, " ")} `;
+    const mpHits = MP_KEYWORDS.filter((k) => lowerText.includes(` ${k} `)).length;
+    const indoreLocal = /\bindore\b/.test(text.toLowerCase()) ||
+      text.includes("इंदौर");
     const forced = c.items.find((i) => i.forceCategory)?.forceCategory || null;
     const category = resolveCategory({ text, forced, hint });
     const indiaHits = INDIA_KEYWORDS.filter((k) => text.toLowerCase().includes(k)).length;
@@ -593,6 +726,11 @@ export function clusterItems(items) {
     });
     const score = Math.max(0, Math.min(100,
       base + Math.min(15, indiaHits * 5) + Math.min(15, mpHits * 8) +
+      // Hyper-local boost (31 Dec 2026): an Indore story is the MP
+      // sub-brand's home turf, so it ranks ahead of a generic MP item
+      // of the same base score. Quality floor / max-5 / dedupe are
+      // untouched — this only orders eligible clusters.
+      (indoreLocal && category === "Madhya Pradesh" ? 6 : 0) +
       // Section-feed boost only when the forced label survived the
       // headline check; a corrected mislabel earns no boost.
       (forced && category === forced ? 10 : 0)));
@@ -854,8 +992,11 @@ export function validateDraft(raw, cluster) {
   // headline-signal resolution above (incl. the reserved MP slot), and
   // letting Gemini relabel would reintroduce exactly the mislabels that
   // resolution fixes. Gemini is told the same category as category_hint.
-  const category = CATEGORIES.includes(cluster.category) ? cluster.category
+  const clusterCategory = CATEGORIES.includes(cluster.category) ? cluster.category
     : (CATEGORIES.includes(raw.category) ? raw.category : "India");
+  // Clear-miss guardrail on the drafted headline (see
+  // validateDraftCategory); borderline drafts keep the cluster label.
+  const category = validateDraftCategory(headline, clusterCategory);
   const tags = (Array.isArray(raw.tags) ? raw.tags : [])
     .map((t) => String(t).trim()).filter(Boolean).slice(0, 8);
   return {

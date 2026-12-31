@@ -89,9 +89,14 @@ export default async function handler(req, res) {
   let html = shell;
   if (brand) {
     const canonical = SITE + "/section/" + section.toLowerCase().replace(/\s+/g, "-");
-    const title = brand + " — Latest " + section + " News | The Reports";
-    const description = "Latest " + section +
-      " news from The Reports, updated through the day.";
+    /* MP is the hyper-local sub-brand: name its main cities in the
+       title/meta so Indore/Bhopal/Gwalior searches can match it. */
+    const title = section === "Madhya Pradesh"
+      ? "MP Reports — Latest Madhya Pradesh, Indore, Bhopal & Gwalior News | The Reports"
+      : brand + " — Latest " + section + " News | The Reports";
+    const description = section === "Madhya Pradesh"
+      ? "Latest Madhya Pradesh news from The Reports — Indore, Bhopal, Gwalior, Jabalpur and Ujjain updates through the day."
+      : "Latest " + section + " news from The Reports, updated through the day.";
     html = html.replace(/<title>[^<]*<\/title>/i, "<title>" + esc(title) + "</title>");
     html = html.replace(
       /(<link\s+rel="canonical"\s+href=")[^"]*(")/i, "$1" + canonical + "$2");

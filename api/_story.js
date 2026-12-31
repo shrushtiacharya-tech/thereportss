@@ -12,9 +12,9 @@ import { loadSnapshot, snapshotSelect } from "./_snapshot.js";
 
 const ENV = typeof process !== "undefined" && process.env ? process.env : {};
 export const SUPABASE_URL = (ENV.SUPABASE_URL ||
-  "https://avmyhdzoemnpnmrrtfov.supabase.co").replace(/\/$/, "");
+  "https://nkmyiszaxslfbiomquic.supabase.co").replace(/\/$/, "");
 export const PUBLISHABLE_KEY = (ENV.SUPABASE_PUBLISHABLE_KEY ||
-  "sb_publishable_0TCyluwNGkS0eiI5ChWIQA_xMZSaV2S").trim();
+  "sb_publishable_qFomC65d3orSqw38NN9KLw_c_-umWAQ").trim();
 
 export const SITE = "https://www.thereports.co.in";
 

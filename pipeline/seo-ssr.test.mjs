@@ -14,7 +14,7 @@ const story = {
   author: "The Reports Desk",
   publishedAt: "2026-12-25T08:00:00+00:00",
   updatedAt: "2026-12-25T09:00:00+00:00",
-  image: "https://avmyhdzoemnpnmrrtfov.supabase.co/storage/v1/object/public/story-images/x.jpg",
+  image: "https://nkmyiszaxslfbiomquic.supabase.co/storage/v1/object/public/story-images/x.jpg",
   imageCaption: "Editor photo <caption>",
   body: ["Pehla paragraph.", { h: "Sub heading" }, { p: "Doosra paragraph." },
     "AI-assisted draft disclosure para"],

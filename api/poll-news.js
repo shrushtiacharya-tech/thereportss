@@ -770,8 +770,8 @@ export function selectDistinctClusters(clusters, {
    against its stored sha256 hash, so no service-role/secret key is needed
    in Vercel. */
 
-const DEFAULT_SUPABASE_URL = "https://avmyhdzoemnpnmrrtfov.supabase.co";
-const DEFAULT_PUBLISHABLE_KEY = "sb_publishable_0TCyluwNGkS0eiI5ChWIQA_xMZSaV2S";
+const DEFAULT_SUPABASE_URL = "https://nkmyiszaxslfbiomquic.supabase.co";
+const DEFAULT_PUBLISHABLE_KEY = "sb_publishable_qFomC65d3orSqw38NN9KLw_c_-umWAQ";
 
 function supabaseRpc(env) {
   const url = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/$/, "");

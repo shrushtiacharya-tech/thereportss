@@ -21,9 +21,9 @@ export const config = { maxDuration: 60 };
 
 import { pingIndexNow } from "./_indexnow.js";
 const SUPABASE_URL = (process.env.SUPABASE_URL ||
-  "https://avmyhdzoemnpnmrrtfov.supabase.co").replace(/\/$/, "");
+  "https://nkmyiszaxslfbiomquic.supabase.co").replace(/\/$/, "");
 const PUBLISHABLE_KEY = (process.env.SUPABASE_PUBLISHABLE_KEY ||
-  "sb_publishable_0TCyluwNGkS0eiI5ChWIQA_xMZSaV2S").trim();
+  "sb_publishable_qFomC65d3orSqw38NN9KLw_c_-umWAQ").trim();
 const SECRET_KEY = (process.env.SUPABASE_SECRET_KEY || "").trim();
 
 /* ---------------- auth (same pattern as poll-news) ---------------- */

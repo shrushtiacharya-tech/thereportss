@@ -41,7 +41,7 @@ const vantaraRow = {
 };
 
 test("only editor-uploaded photos render, with caption (auto photo system removed 2026-12-25)", async () => {
-  const uploaded = "https://avmyhdzoemnpnmrrtfov.supabase.co/storage/v1/object/public/story-images/vantara/123-photo.jpg";
+  const uploaded = "https://nkmyiszaxslfbiomquic.supabase.co/storage/v1/object/public/story-images/vantara/123-photo.jpg";
   const row = { ...vantaraRow, image_url: uploaded, image_caption: "Vantara centre. Photo: Editor" };
   const { elements, sandbox } = loadPortal([row]);
   await new Promise((r) => setTimeout(r, 20));

@@ -1,7 +1,7 @@
 import assert from "node:assert";
 import { readFileSync } from "node:fs";
 import { displayPhoto, photoFigure } from "../api/_ssr.js";
-const url="https://avmyhdzoemnpnmrrtfov.supabase.co/storage/v1/object/public/story-images/x/1-photo.jpeg";
+const url="https://nkmyiszaxslfbiomquic.supabase.co/storage/v1/object/public/story-images/x/1-photo.jpeg";
 assert.ok(displayPhoto({headline:"My Headline",slug:"x"},800)==="/images/my-headline--x.webp?w=800","image link carries headline");
 const fig=photoFigure({headline:"H",slug:"x",image_url:url},"",false);
 assert.ok(fig.includes("/images/h--x.webp")&&fig.includes('loading="lazy"')&&fig.includes("decoding=\"async\""));
